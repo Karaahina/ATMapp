@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spectate"
+description = "Enables the spectate command without any pre-configured scope."
+commands.allow = ["spectate"]
+
+[[permission]]
+identifier = "deny-spectate"
+description = "Denies the spectate command without any pre-configured scope."
+commands.deny = ["spectate"]

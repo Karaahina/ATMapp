@@ -1,0 +1,14 @@
+# compilation
+src-tauri/target/
+src-tauri/gen/
+site/target/
+build-log.txt
+
+# donnees personnelles (cle Riot, reglages, historique, stats collectees, journal)
+donnees/
+site/cache/
+site/donnees/
+
+# divers
+*.log
+*.tmp

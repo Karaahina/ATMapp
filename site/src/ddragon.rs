@@ -1,0 +1,333 @@
+// Donnees du jeu (Data Dragon) : version, champions (nom FR, archetype), sorts d'invocateur, et images mises en cache sur le disque.
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::RwLock;
+use std::time::Duration;
+
+const DD: &str = "https://ddragon.leagueoflegends.com";
+
+#[derive(Clone, serde::Serialize)]
+pub struct Champ {
+    pub id: String,   // identifiant d'image : "LeeSin"
+    pub name: String, // nom affiche : "Lee Sin"
+    pub key: i64,     // numero : 64
+    pub tags: Vec<String>,
+}
+
+#[derive(Clone, serde::Serialize)]
+pub struct Item {
+    pub name: String,
+    pub boots: bool,
+    pub gold: i64,
+    pub complete: bool, // objet fini (ne se transforme plus)
+}
+#[derive(Clone, serde::Serialize)]
+pub struct Rune {
+    pub name: String,
+    pub icon: String, // chemin Data Dragon : perk-images/...
+}
+
+pub struct Dd {
+    pub version: RwLock<String>,
+    by_key: RwLock<HashMap<i64, Champ>>,
+    by_id: RwLock<HashMap<String, Champ>>,
+    spells: RwLock<HashMap<i64, String>>,
+    items: RwLock<HashMap<i64, Item>>,
+    runes: RwLock<HashMap<i64, Rune>>,
+    http: reqwest::Client,
+    cache: PathBuf,
+}
+
+// Liste de secours (mode demo ou pas d'internet) : les champions utilises par les donnees de demonstration.
+pub const BUILTIN: &[(&str, &str, i64, &str)] = &[
+    ("Ahri", "Ahri", 103, "Mage Assassin"), ("Zed", "Zed", 238, "Assassin"), ("Jinx", "Jinx", 222, "Marksman"),
+    ("Thresh", "Thresh", 412, "Support Fighter"), ("LeeSin", "Lee Sin", 64, "Fighter Assassin"), ("Garen", "Garen", 86, "Fighter Tank"),
+    ("Darius", "Darius", 122, "Fighter Tank"), ("Lux", "Lux", 99, "Mage Support"), ("Yasuo", "Yasuo", 157, "Fighter Assassin"),
+    ("Ezreal", "Ezreal", 81, "Marksman Mage"), ("Nautilus", "Nautilus", 111, "Tank Support"), ("Leona", "Leona", 89, "Tank Support"),
+    ("Kaisa", "Kai'Sa", 145, "Marksman"), ("Orianna", "Orianna", 61, "Mage"), ("Syndra", "Syndra", 134, "Mage"),
+    ("Fizz", "Fizz", 105, "Assassin Fighter"), ("Katarina", "Katarina", 55, "Assassin Mage"), ("Talon", "Talon", 91, "Assassin"),
+    ("Malphite", "Malphite", 54, "Tank Fighter"), ("Ornn", "Ornn", 516, "Tank Fighter"), ("Sett", "Sett", 875, "Fighter Tank"),
+    ("Fiora", "Fiora", 114, "Fighter Assassin"), ("Vi", "Vi", 254, "Fighter Assassin"), ("Viego", "Viego", 234, "Assassin Fighter"),
+    ("Sejuani", "Sejuani", 113, "Tank Fighter"), ("Graves", "Graves", 104, "Marksman"), ("Caitlyn", "Caitlyn", 51, "Marksman"),
+    ("Vayne", "Vayne", 67, "Marksman Assassin"), ("Lulu", "Lulu", 117, "Support Mage"), ("Nami", "Nami", 267, "Support Mage"),
+    ("Morgana", "Morgana", 25, "Mage Support"), ("Veigar", "Veigar", 45, "Mage"), ("Akali", "Akali", 84, "Assassin"),
+    ("Kayn", "Kayn", 141, "Fighter Assassin"), ("Jhin", "Jhin", 202, "Marksman Mage"),
+];
+const BUILTIN_SPELLS: &[(i64, &str)] = &[
+    (1, "SummonerBoost"), (3, "SummonerExhaust"), (4, "SummonerFlash"), (6, "SummonerHaste"), (7, "SummonerHeal"),
+    (11, "SummonerSmite"), (12, "SummonerTeleport"), (14, "SummonerDot"), (21, "SummonerBarrier"), (32, "SummonerSnowball"),
+];
+
+impl Dd {
+    pub fn new(cache: PathBuf) -> Self {
+        let d = Dd {
+            version: RwLock::new("15.1.1".into()),
+            by_key: RwLock::new(HashMap::new()),
+            by_id: RwLock::new(HashMap::new()),
+            spells: RwLock::new(BUILTIN_SPELLS.iter().map(|(k, v)| (*k, v.to_string())).collect()),
+            items: RwLock::new(HashMap::new()),
+            runes: RwLock::new(HashMap::new()),
+            http: reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("client http"),
+            cache,
+        };
+        let list: Vec<Champ> = BUILTIN
+            .iter()
+            .map(|(id, name, key, tags)| Champ { id: id.to_string(), name: name.to_string(), key: *key, tags: tags.split(' ').map(String::from).collect() })
+            .collect();
+        d.set_champs(list);
+        d
+    }
+
+    fn set_champs(&self, list: Vec<Champ>) {
+        let mut bk = self.by_key.write().unwrap();
+        let mut bi = self.by_id.write().unwrap();
+        for c in list {
+            bk.insert(c.key, c.clone());
+            bi.insert(c.id.to_lowercase(), c);
+        }
+    }
+
+    /// Telecharge la derniere version (champions en francais, sorts). Sans internet, la liste de secours reste en place.
+    pub async fn refresh(&self) -> bool {
+        let Ok(r) = self.http.get(format!("{DD}/api/versions.json")).send().await else { return false };
+        let Ok(vs) = r.json::<Value>().await else { return false };
+        let Some(v) = vs[0].as_str().map(String::from) else { return false };
+        if let Some(j) = self.json_cached(&format!("{DD}/cdn/{v}/data/fr_FR/champion.json"), "champion.json").await {
+            self.load_champs(&j);
+        }
+        if let Some(j) = self.json_cached(&format!("{DD}/cdn/{v}/data/en_US/summoner.json"), "summoner.json").await {
+            self.load_spells(&j);
+        }
+        if let Some(j) = self.json_cached(&format!("{DD}/cdn/{v}/data/fr_FR/item.json"), "item.json").await {
+            self.load_items(&j);
+        }
+        if let Some(j) = self.json_cached(&format!("{DD}/cdn/{v}/data/fr_FR/runesReforged.json"), "runes.json").await {
+            self.load_runes(&j);
+        }
+        let _ = std::fs::create_dir_all(self.cache.join("dd"));
+        let _ = std::fs::write(self.cache.join("dd").join("version.json"), Value::String(v.clone()).to_string());
+        eprintln!("Data Dragon : version {v}");
+        *self.version.write().unwrap() = v;
+        true
+    }
+
+    async fn json_cached(&self, url: &str, file: &str) -> Option<Value> {
+        let path = self.cache.join("dd").join(file);
+        if let Ok(r) = self.http.get(url).send().await {
+            if let Ok(j) = r.json::<Value>().await {
+                let _ = std::fs::create_dir_all(path.parent()?);
+                let _ = std::fs::write(&path, j.to_string());
+                return Some(j);
+            }
+        }
+        std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str(&s).ok())
+    }
+    /// Au demarrage : donnees gardees de la derniere fois (utile sans internet)
+    pub fn load_local(&self) {
+        let rd = |f: &str| std::fs::read_to_string(self.cache.join("dd").join(f)).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok());
+        if let Some(j) = rd("champion.json") {
+            self.load_champs(&j);
+        }
+        if let Some(j) = rd("summoner.json") {
+            self.load_spells(&j);
+        }
+        if let Some(v) = rd("version.json").and_then(|v| v.as_str().map(String::from)) {
+            *self.version.write().unwrap() = v;
+        }
+        if let Some(j) = rd("item.json") {
+            self.load_items(&j);
+        }
+        if let Some(j) = rd("runes.json") {
+            self.load_runes(&j);
+        }
+    }
+    fn load_champs(&self, j: &Value) {
+        let Some(data) = j["data"].as_object() else { return };
+        let list = data
+            .values()
+            .map(|c| Champ {
+                id: c["id"].as_str().unwrap_or("").into(),
+                name: c["name"].as_str().unwrap_or("").into(),
+                key: c["key"].as_str().and_then(|k| k.parse().ok()).unwrap_or(0),
+                tags: c["tags"].as_array().map(|a| a.iter().filter_map(|t| t.as_str().map(String::from)).collect()).unwrap_or_default(),
+            })
+            .collect();
+        self.set_champs(list);
+    }
+    fn load_spells(&self, j: &Value) {
+        let Some(data) = j["data"].as_object() else { return };
+        let mut sp = self.spells.write().unwrap();
+        for s in data.values() {
+            if let (Some(k), Some(id)) = (s["key"].as_str().and_then(|k| k.parse().ok()), s["id"].as_str()) {
+                sp.insert(k, id.to_string());
+            }
+        }
+    }
+
+    /// Telecharge une fois toutes les icones (champions, objets, sorts, runes, augments) dans cache/img :
+    /// ensuite le site les affiche directement depuis le disque, meme sans internet.
+    pub async fn prefetch(&self, augs: Vec<(String, String)>) {
+        let mut jobs: Vec<(String, String, Option<String>)> = vec![];
+        for c in self.by_id.read().unwrap().values() {
+            jobs.push(("champion".into(), format!("{}.png", c.id), None));
+        }
+        for (id, it) in self.items.read().unwrap().iter() {
+            if it.gold > 0 || it.boots {
+                jobs.push(("item".into(), format!("{id}.png"), None));
+            }
+        }
+        for s in self.spells.read().unwrap().values() {
+            jobs.push(("spell".into(), format!("{s}.png"), None));
+        }
+        for id in self.runes.read().unwrap().keys() {
+            jobs.push(("rune".into(), format!("{id}.png"), None));
+        }
+        for (id, url) in augs {
+            jobs.push(("aug".into(), format!("{id}.png"), Some(url)));
+        }
+        let todo: Vec<_> = jobs.into_iter().filter(|(k, f, _)| !self.cache.join("img").join(k).join(f).exists()).collect();
+        if todo.is_empty() {
+            return;
+        }
+        eprintln!("Icônes : téléchargement de {} images (une seule fois)...", todo.len());
+        use futures::stream::{self, StreamExt};
+        let ok = stream::iter(todo)
+            .map(|(k, f, u)| async move { self.image(&k, &f, u).await.is_some() })
+            .buffer_unordered(8)
+            .filter(|x| futures::future::ready(*x))
+            .count()
+            .await;
+        eprintln!("Icônes : {ok} images enregistrées dans site/cache/img.");
+    }
+
+    fn load_items(&self, j: &Value) {
+        let Some(data) = j["data"].as_object() else { return };
+        let mut m = self.items.write().unwrap();
+        for (id, it) in data {
+            let Ok(id) = id.parse::<i64>() else { continue };
+            let tags: Vec<&str> = it["tags"].as_array().map(|a| a.iter().filter_map(|t| t.as_str()).collect()).unwrap_or_default();
+            m.insert(id, Item {
+                name: it["name"].as_str().unwrap_or("").to_string(),
+                boots: tags.contains(&"Boots"),
+                gold: it["gold"]["total"].as_i64().unwrap_or(0),
+                complete: it.get("into").map(|x| x.as_array().map(|a| a.is_empty()).unwrap_or(true)).unwrap_or(true),
+            });
+        }
+    }
+    fn load_runes(&self, j: &Value) {
+        let mut m = self.runes.write().unwrap();
+        for st in j.as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+            let put = |m: &mut HashMap<i64, Rune>, x: &Value| {
+                if let Some(id) = x["id"].as_i64() {
+                    m.insert(id, Rune { name: x["name"].as_str().unwrap_or("").into(), icon: x["icon"].as_str().unwrap_or("").into() });
+                }
+            };
+            put(&mut m, st);
+            for sl in st["slots"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+                for r in sl["runes"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+                    put(&mut m, r);
+                }
+            }
+        }
+    }
+    /// Noms (champions, objets, runes, sorts) pour l'interface, envoyes une fois.
+    pub fn names(&self) -> serde_json::Value {
+        let items: serde_json::Map<String, Value> = self.items.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.name.clone()))).collect();
+        let runes: serde_json::Map<String, Value> = self.runes.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.name.clone()))).collect();
+        let spells: serde_json::Map<String, Value> = self.spells.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.clone()))).collect();
+        let champs: serde_json::Map<String, Value> = self.by_id.read().unwrap().values().map(|c| (c.id.clone(), serde_json::json!({ "n": c.name, "k": c.key }))).collect();
+        serde_json::json!({ "version": *self.version.read().unwrap(), "items": items, "runes": runes, "spells": spells, "champs": champs })
+    }
+    pub fn item(&self, id: i64) -> Option<Item> {
+        self.items.read().unwrap().get(&id).cloned()
+    }
+    pub fn rune(&self, id: i64) -> Option<Rune> {
+        self.runes.read().unwrap().get(&id).cloned()
+    }
+
+    pub fn champ_by_key(&self, key: i64) -> Option<Champ> {
+        self.by_key.read().unwrap().get(&key).cloned()
+    }
+    /// A partir du championName de match-v5 ("LeeSin", "FiddleSticks"...)
+    pub fn champ_by_id(&self, id: &str) -> Champ {
+        self.by_id.read().unwrap().get(&id.to_lowercase()).cloned().unwrap_or(Champ { id: id.into(), name: id.into(), key: 0, tags: vec![] })
+    }
+    pub fn archetype(&self, id: &str) -> String {
+        self.champ_by_id(id).tags.first().cloned().unwrap_or_else(|| "Fighter".into())
+    }
+    pub fn spell(&self, key: i64) -> String {
+        self.spells.read().unwrap().get(&key).cloned().unwrap_or_default()
+    }
+
+    /// Splash art d'un skin au hasard du champion (liste des skins et images gardees sur le disque).
+    /// Renvoie (image jpg, nom du skin).
+    pub async fn splash(&self, champ: &str) -> Option<(Vec<u8>, String)> {
+        if champ.is_empty() || champ.len() > 40 || !champ.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let id = self.champ_by_id(champ).id;
+        let v = self.version.read().unwrap().clone();
+        let file = format!("champ_{id}.json");
+        let skins: Vec<(i64, String)> = self
+            .json_cached(&format!("{DD}/cdn/{v}/data/fr_FR/champion/{id}.json"), &file)
+            .await
+            .and_then(|j| j["data"][&id]["skins"].as_array().cloned())
+            .map(|a| a.iter().filter_map(|s| Some((s["num"].as_i64()?, s["name"].as_str().unwrap_or("").to_string()))).collect())
+            .unwrap_or_default();
+        let dir = self.cache.join("img").join("splash");
+        let mut order: Vec<(i64, String)> = skins.clone();
+        {
+            use rand::seq::SliceRandom;
+            order.shuffle(&mut rand::thread_rng());
+        }
+        // d'abord un skin au hasard ; sans internet, n'importe quel splash deja enregistre pour ce champion
+        for (num, name) in order.iter().take(3) {
+            let path = dir.join(format!("{id}_{num}.jpg"));
+            if let Ok(b) = std::fs::read(&path) {
+                return Some((b, if *name == "default" { self.champ_by_id(&id).name } else { name.clone() }));
+            }
+            if let Ok(r) = self.http.get(format!("{DD}/cdn/img/champion/splash/{id}_{num}.jpg")).send().await {
+                if r.status().is_success() {
+                    if let Ok(b) = r.bytes().await {
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&path, &b);
+                        return Some((b.to_vec(), if *name == "default" { self.champ_by_id(&id).name } else { name.clone() }));
+                    }
+                }
+            }
+        }
+        let prefix = format!("{id}_");
+        let any = std::fs::read_dir(&dir).ok()?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).map(|n| n.starts_with(&prefix)).unwrap_or(false)).collect::<Vec<_>>();
+        let pick = { use rand::seq::SliceRandom; any.choose(&mut rand::thread_rng()).cloned()? };
+        Some((std::fs::read(pick).ok()?, self.champ_by_id(&id).name))
+    }
+
+    /// Image Data Dragon (champion, item, profileicon, spell), gardee sur le disque.
+    pub async fn image(&self, kind: &str, file: &str, aug_url: Option<String>) -> Option<Vec<u8>> {
+        let ok_kind = matches!(kind, "champion" | "item" | "profileicon" | "spell" | "rune" | "aug");
+        let ok_file = file.len() < 80 && file.ends_with(".png") && file.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_');
+        if !ok_kind || !ok_file {
+            return None;
+        }
+        let path = self.cache.join("img").join(kind).join(file);
+        if let Ok(b) = std::fs::read(&path) {
+            return Some(b);
+        }
+        let v = self.version.read().unwrap().clone();
+        let id: i64 = file.trim_end_matches(".png").parse().unwrap_or(0);
+        let url = match kind {
+            "rune" => format!("{DD}/cdn/img/{}", self.rune(id)?.icon),
+            "aug" => aug_url.filter(|u| u.starts_with("https://raw.communitydragon.org/"))?,
+            _ => format!("{DD}/cdn/{v}/img/{kind}/{file}"),
+        };
+        let r = self.http.get(url).send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        let b = r.bytes().await.ok()?.to_vec();
+        let _ = std::fs::create_dir_all(path.parent()?);
+        let _ = std::fs::write(&path, &b);
+        Some(b)
+    }
+}

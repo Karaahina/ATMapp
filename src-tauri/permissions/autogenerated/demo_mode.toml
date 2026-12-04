@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-demo-mode"
+description = "Enables the demo_mode command without any pre-configured scope."
+commands.allow = ["demo_mode"]
+
+[[permission]]
+identifier = "deny-demo-mode"
+description = "Denies the demo_mode command without any pre-configured scope."
+commands.deny = ["demo_mode"]

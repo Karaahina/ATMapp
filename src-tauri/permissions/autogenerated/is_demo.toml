@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-is-demo"
+description = "Enables the is_demo command without any pre-configured scope."
+commands.allow = ["is_demo"]
+
+[[permission]]
+identifier = "deny-is-demo"
+description = "Denies the is_demo command without any pre-configured scope."
+commands.deny = ["is_demo"]

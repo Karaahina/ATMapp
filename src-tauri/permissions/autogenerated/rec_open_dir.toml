@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rec-open-dir"
+description = "Enables the rec_open_dir command without any pre-configured scope."
+commands.allow = ["rec_open_dir"]
+
+[[permission]]
+identifier = "deny-rec-open-dir"
+description = "Denies the rec_open_dir command without any pre-configured scope."
+commands.deny = ["rec_open_dir"]

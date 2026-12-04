@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-display-count"
+description = "Enables the display_count command without any pre-configured scope."
+commands.allow = ["display_count"]
+
+[[permission]]
+identifier = "deny-display-count"
+description = "Denies the display_count command without any pre-configured scope."
+commands.deny = ["display_count"]

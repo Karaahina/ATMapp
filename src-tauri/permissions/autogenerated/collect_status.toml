@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-collect-status"
+description = "Enables the collect_status command without any pre-configured scope."
+commands.allow = ["collect_status"]
+
+[[permission]]
+identifier = "deny-collect-status"
+description = "Denies the collect_status command without any pre-configured scope."
+commands.deny = ["collect_status"]

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ATM App</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="panel">
+  <header id="bar">
+    <span id="mode">En attente d'une partie</span>
+    <span id="right"><span id="collect"></span><span id="mygold"></span><button id="mini-b" type="button" title="Basculer entre l'overlay complet et la version minimale">Mini</button><button id="grip" type="button" title="Déplacer / fermer l'overlay">⋯</button></span>
+  </header>
+  <div id="tools">
+    <button id="btn-lock" type="button">Verrouiller</button>
+    <button id="btn-hide" type="button">Masquer</button>
+    <button id="btn-view" type="button" title="Cartes / tableau (F9)">Vue cartes / tableau</button>
+    <button id="btn-ladder" type="button" title="Classement (F10)">Classement</button>
+    <button id="btn-hist" type="button" title="Historique de tes parties">Historique</button>
+    <button id="btn-set" type="button" title="Réglages">Réglages</button>
+    <button id="btn-quit" type="button">Quitter</button>
+    <button id="sz-" type="button" title="Plus petit">A−</button><button id="sz+" type="button" title="Plus grand">A+</button>
+    <button id="op-" type="button" title="Plus transparent">Opacité −</button><button id="op+" type="button" title="Moins transparent">Opacité +</button>
+    <span>Glisse le panneau avec la souris pour le déplacer.</span>
+  </div>
+  <nav id="tabs"><button type="button" data-tab="all">Tout</button><button type="button" data-tab="teams">Équipes</button><button type="button" data-tab="builds">Builds</button><button type="button" data-tab="buys">Achats</button></nav>
+  <div class="blk" id="blk-advice"><button type="button" class="blk-h" data-fold="advice"><i></i>Conseils et builds</button><div id="advice"></div></div>
+  <div id="timers"></div>
+  <div id="wp"></div>
+  <div id="buffs"></div>
+  <div id="skillup"></div>
+  <div id="bench"></div>
+  <div id="lanes"></div>
+  <div id="alerts"></div>
+  <section id="lobby"></section>
+  <section id="hist"></section>
+  <section id="settings"></section>
+  <section id="ladder"></section>
+  <section id="mini"></section>
+  <button type="button" class="blk-h" id="blk-board" data-fold="details"><i></i>Détails des joueurs <small>stats récentes · meilleurs champions · étiquettes · composition</small></button>
+  <section id="board"></section>
+  <div id="tip" hidden></div>
+  <div class="blk" id="blk-feed"><button type="button" class="blk-h" data-fold="feed"><i></i>Achats en direct</button><section id="feed"></section></div>
+  <p id="empty">Lance une partie : les deux équipes s'affichent ici dès que League envoie les données.</p>
+  <footer id="hint"></footer>
+</main>
+<script src="diag.js"></script>
+<script src="api.js"></script>
+<script src="renderer.js"></script>
+<script src="extras.js"></script>
+<script src="layout.js"></script>
+<script src="plus.js"></script>
+<script src="dpm.js"></script>
+<script src="hud.js"></script>
+</body>
+</html>

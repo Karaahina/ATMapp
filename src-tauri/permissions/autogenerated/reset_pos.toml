@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reset-pos"
+description = "Enables the reset_pos command without any pre-configured scope."
+commands.allow = ["reset_pos"]
+
+[[permission]]
+identifier = "deny-reset-pos"
+description = "Denies the reset_pos command without any pre-configured scope."
+commands.deny = ["reset_pos"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-next-display"
+description = "Enables the next_display command without any pre-configured scope."
+commands.allow = ["next_display"]
+
+[[permission]]
+identifier = "deny-next-display"
+description = "Denies the next_display command without any pre-configured scope."
+commands.deny = ["next_display"]

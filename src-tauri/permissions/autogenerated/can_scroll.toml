@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-can-scroll"
+description = "Enables the can_scroll command without any pre-configured scope."
+commands.allow = ["can_scroll"]
+
+[[permission]]
+identifier = "deny-can-scroll"
+description = "Denies the can_scroll command without any pre-configured scope."
+commands.deny = ["can_scroll"]

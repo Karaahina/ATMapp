@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quit-cmd"
+description = "Enables the quit_cmd command without any pre-configured scope."
+commands.allow = ["quit_cmd"]
+
+[[permission]]
+identifier = "deny-quit-cmd"
+description = "Denies the quit_cmd command without any pre-configured scope."
+commands.deny = ["quit_cmd"]
