@@ -23,3 +23,7 @@ riotkey*.txt
 *cookies*.txt
 *.zip
 *.tgz
+
+# Obsidian (reglages perso de chacun)
+.obsidian/
+.trash/
