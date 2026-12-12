@@ -1,36 +1,42 @@
-# ATM App
+# ATMapp
 
-Copie de DPM (dpm.lol) en **Rust (Tauri)** : une seule appli légère qui regroupe la fenêtre principale
-(tableau de bord, détail des parties, tierlist, classements…) et les overlays en jeu.
+Stats, builds et tierlist pour League of Legends, calculés à partir de nos propres données.
+Un site pour tout le monde, et une appli Windows (bientôt disponible) qui ajoute les overlays en jeu.
 
-## Lancer
-- **`ATMapp.bat`** : l'appli (fenêtre + overlays), sans collecte. Ferme ATMapp s'il est ouvert, le met à jour si le code a changé (journal dans `build-log.txt`), puis le lance.
-  En cas d'échec de la mise à jour, la version précédente se lance quand même.
-- `cle-riot.bat` : colle ta clé Riot du jour (copiée avec Ctrl+C).
-- `installer-ffmpeg.bat` (une fois) : pour enregistrer tes parties.
-- Fermer la fenêtre ATM ferme aussi les overlays (option « continuer en arrière-plan » dans Réglages).
-- **`Collector.bat`** : lance **Collector**, le programme à part qui collecte des parties (tous les rangs, 4 régions) dans `donnees/stats.json`. Sans fenêtre : icône près de l'horloge (nombre de parties, journal `donnees/collector.log`, Quitter). ATMapp lit ces statistiques et se met à jour tout seul.
+ATMapp collecte en continu des parties classées de tous les rangs sur plusieurs régions, via l'API officielle de Riot,
+et en tire ses propres statistiques : builds par rôle, runes, ordre des compétences, matchups, bans, one-tricks.
+
+## Sur le site
+- **Profils** : rang, forme du moment, champions, rôles, coéquipiers fréquents, note /100 de chaque partie et conseils du coach.
+- **Tierlist & Builds** par rang et par rôle (Classé, ARAM, Arena, Mayhem) : runes complètes, objets de départ, trois premiers objets, ordre des compétences.
+- **Matchups** : qui gagne la lane, écart d'or minute par minute, build conseillé contre chaque champion.
+- **Partie en direct** de n'importe quel joueur, **Recherche multiple** (coller un salon), **Duel** entre deux joueurs.
+- **Classements**, **Statistiques du patch**, **Équipes pros**, vidéos de Challengers.
+
+## Dans l'appli Windows (prochainement)
+- Overlays en jeu : objectifs, écart d'or, différence par voie, prochain objet, benchmarking.
+- Aide à la sélection des champions (build à importer, suggestions selon ton pool).
+- Enregistrement des parties avec les moments forts. Les vidéos restent sur ton PC.
+
+## Collector
+Programme à part qui lit les parties en continu et remplit `donnees/stats.json`. Le site et l'appli se mettent à jour tout seuls à partir de ces données.
+
+## Lancer (Windows)
+- `ATMapp.bat` : compile si besoin et lance l'appli (site intégré sur le port 7777). Journal dans `build-log.txt`.
+- `Collector.vbs` : lance Collector sans fenêtre (icône près de l'horloge).
+- `cle-riot.bat` : enregistre la clé Riot. Sur un serveur, utiliser la variable d'environnement `RIOT_API_KEY`.
+- `installer-ffmpeg.bat` (une fois) : pour l'enregistrement des parties.
 - Mode démo : `ATMapp.bat --demo` (données fictives).
+- Mise en ligne : voir `MISE-EN-LIGNE.txt`.
 
-## Fenêtre principale (comme DPM)
-- **Tableau de bord** : ton compte (relié au client League), 8 stats avec tendance, rang, 20 dernières parties.
-- **Détail d'une partie** (clic sur une partie) : tableau des scores (note /100, MVP/ACE, place, rangs),
-  Loadout (phase de lane à 15 min, vision, sorts lancés, pings, ordre d'achat, compétences), Détails, Runes.
-- **Tierlist & Builds** (Classé, ARAM, Arena, Mayhem), **Classements**, **Matchups**, **Data Studio**, **Équipes pros**.
-- **Sélection** : build complet à importer, proba de la draft, suggestions (selon ton pool), bans proposés.
-- **Partie en direct**, **Enregistrements** (vidéos + moments forts), **Regarder** (parties du top), **Collections**.
-- **Overlays** et **Réglages** : tout s'active/désactive là (pool de champions, liste de bans, Saut éclair D/F,
-  démarrage avec Windows, objectifs suivis, benchmarking…).
+## Riot Games
+ATMapp utilise uniquement l'API officielle de Riot et les API locales du client League publiées par Riot.
+Pas de suivi des sorts ou de l'ultime adverses, pas de joueurs masqués en sélection, pas de taux de victoire des augments d'Arena.
 
-## En jeu
-Objectifs, buffs Nashor/Ancien, écart d'or + proba de victoire, différence d'or par voie (Tab), benchmarking,
-montée de compétence, rappels d'objectifs, prochain objet (Alt+I), trinket / support / full clear, écran de chargement.
-
-Raccourcis : Tab écart d'or par voie · Alt+I prochain objet · Ctrl+X afficher/masquer · Ctrl+P déplacer ·
-Ctrl+Maj+Q quitter · F6/F7 sorts · F9 vue · F10 classement.
+ATMapp n'est ni approuvé ni soutenu par Riot Games et ne reflète pas l'avis de Riot Games ni de quiconque participe officiellement à la production ou à la gestion de ses propriétés. Riot Games et toutes les propriétés associées sont des marques commerciales ou déposées de Riot Games, Inc.
 
 ## Dossiers
-- `ui/` : interface de l'overlay. `site/` : serveur + pages de la fenêtre principale (intégrés dans l'exe).
-- `src-tauri/src/` : le moteur en Rust (overlay, client League, API Riot, collecte, enregistrement).
-- `donnees/` : clé Riot, stats collectées, réglages, historique, journal (`atmapp.log`).
-- Vidéos : `Vidéos\ATM`.
+- `site/` : serveur web (Rust, Axum) et pages du site.
+- `src-tauri/` : l'appli Windows (Rust, Tauri) et Collector.
+- `ui/` : interface des overlays.
+- `donnees/` (non publié) : clé Riot, statistiques collectées, réglages.

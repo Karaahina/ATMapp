@@ -402,7 +402,7 @@ async function otpShelf(root, key, name) {
     ${gm ? `<h3>Leurs dernières parties</h3><div class="otp-gs">${gm}</div>` : ''}
     <p class="legend">Joueurs qui jouent surtout ${esc(name)} (au moins 40 % de leurs parties) et joueurs Challenger des vidéos de la chaîne Challenger Replays. Toutes les parties viennent de l'API Riot.</p></section>`);
 }
-// ---- videos de Challengers (chaines YouTube lues par yt-dlp, sans telechargement) ----
+// ---- videos de Challengers (flux RSS publics des chaines YouTube, sans telechargement) ----
 // Vignette d'abord ; le lecteur YouTube officiel ne se charge qu'au clic.
 function videoCard(v) {
   const vs = v.vs ? ` <small>contre ${esc((typeof DDN !== 'undefined' && DDN && DDN.champs[v.vs] ? DDN.champs[v.vs].n : v.vs))}</small>` : '';

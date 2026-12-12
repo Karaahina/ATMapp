@@ -1,6 +1,6 @@
-// Videos de Challengers : liste de TOUTES les videos des chaines YouTube choisies (donnees/chaines-youtube.txt),
-// lue avec yt-dlp SANS rien telecharger (seulement titre, identifiant, duree, description), rangee par champion
-// et par matchup d'apres le titre. Les videos se regardent ensuite avec le lecteur YouTube officiel.
+// Videos de Challengers : les videos des chaines YouTube choisies (donnees/chaines-youtube.txt), lues par le flux RSS
+// public de YouTube (titre, identifiant, date, description ; aucun outil externe, rien n'est telecharge), rangees par
+// champion et par matchup d'apres le titre. Elles se regardent avec le lecteur YouTube officiel.
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -13,8 +13,9 @@ pub struct Videos {
     channels_file: PathBuf,
     pub list: Mutex<Vec<Value>>,
     pub state: Mutex<(bool, Option<Instant>, String)>, // en cours, derniere mise a jour, message
-    /// videos en cours de lecture par un des travailleurs de descriptions
-    claimed: Mutex<std::collections::HashSet<String>>,
+    /// identifiant des chaines donnees par @pseudo
+    ids: Mutex<std::collections::HashMap<String, String>>,
+    http: reqwest::Client,
 }
 
 impl Videos {
@@ -29,7 +30,8 @@ impl Videos {
                 format!("# Chaines YouTube dont ATMapp liste toutes les videos (une adresse par ligne).\n{DEFAULT_CHANNEL}\n"),
             );
         }
-        Videos { file, channels_file, list: Mutex::new(list), state: Mutex::new((false, None, String::new())), claimed: Mutex::new(Default::default()) }
+        let http = reqwest::Client::builder().user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) ATMapp").timeout(Duration::from_secs(30)).build().unwrap_or_default();
+        Videos { file, channels_file, list: Mutex::new(list), state: Mutex::new((false, None, String::new())), ids: Mutex::new(Default::default()), http }
     }
 
     pub fn channels(&self) -> Vec<String> {
@@ -41,38 +43,33 @@ impl Videos {
             .collect()
     }
 
-    /// yt-dlp : installe avec winget (dans le PATH) ou dans le dossier des raccourcis de winget
-    fn ytdlp() -> Option<PathBuf> {
-        let mut c: Vec<PathBuf> = vec![];
-        if let Ok(la) = std::env::var("LOCALAPPDATA") {
-            c.push(PathBuf::from(&la).join("Microsoft").join("WinGet").join("Links").join("yt-dlp.exe"));
+    /// Adresse du flux RSS officiel de YouTube pour une chaine (/channel/UC..., @pseudo, playlist)
+    async fn feed_url(&self, ch: &str) -> Result<String, String> {
+        if let Some(i) = ch.find("list=") {
+            let id: String = ch[i + 5..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+            return Ok(format!("https://www.youtube.com/feeds/videos.xml?playlist_id={id}"));
         }
-        if let Ok(path) = std::env::var("PATH") {
-            for d in std::env::split_paths(&path) {
-                c.push(d.join(if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" }));
-            }
+        if let Some(i) = ch.find("/channel/") {
+            let id: String = ch[i + 9..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+            return Ok(format!("https://www.youtube.com/feeds/videos.xml?channel_id={id}"));
         }
-        c.into_iter().find(|p| p.is_file())
+        // @pseudo ou /c/nom : l'identifiant de la chaine est dans la page (une seule lecture, gardee ensuite)
+        if let Some(id) = self.ids.lock().unwrap().get(ch) {
+            return Ok(format!("https://www.youtube.com/feeds/videos.xml?channel_id={id}"));
+        }
+        let html = self.http.get(ch).send().await.map_err(|e| e.to_string())?.text().await.map_err(|e| e.to_string())?;
+        let key = "\"channelId\":\"";
+        let i = html.find("<link rel=\"canonical\" href=\"https://www.youtube.com/channel/").map(|i| i + 57).or_else(|| html.find(key).map(|i| i + key.len())).ok_or("chaîne introuvable")?;
+        let id: String = html[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+        if !id.starts_with("UC") {
+            return Err("chaîne introuvable".into());
+        }
+        self.ids.lock().unwrap().insert(ch.to_string(), id.clone());
+        Ok(format!("https://www.youtube.com/feeds/videos.xml?channel_id={id}"))
     }
 
-    async fn run(args: &[&str]) -> Result<String, String> {
-        let exe = Self::ytdlp().ok_or("yt-dlp n'est pas installé : lance installer-ytdlp.bat.")?;
-        let mut cmd = tokio::process::Command::new(exe);
-        cmd.args(args).kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            cmd.creation_flags(0x0800_0000); // pas de fenetre de console
-        }
-        let out = tokio::time::timeout(Duration::from_secs(120), cmd.output()).await.map_err(|_| "yt-dlp a mis trop de temps".to_string())?.map_err(|e| e.to_string())?;
-        if !out.status.success() && out.stdout.is_empty() {
-            return Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("erreur yt-dlp").to_string());
-        }
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
-    }
-
-    /// Met a jour la liste : TOUTES les videos de chaque chaine (titres, lus au fil de l'eau et enregistres
-    /// tous les 2000 titres), puis les descriptions (joueur, rang, LP) par le travailleur `descriptions`.
-    /// Une chaine deja lue en entier s'arrete des que 400 videos deja connues se suivent (mise a jour rapide).
+    /// Met a jour la liste avec le flux RSS officiel de chaque chaine (ses dernieres videos, avec leur description).
+    /// Les videos deja connues restent : la bibliotheque grandit a chaque lecture (toutes les 6 h).
     pub async fn refresh(&self, names: Vec<(String, String)>) {
         {
             let mut st = self.state.lock().unwrap();
@@ -82,39 +79,30 @@ impl Videos {
             st.0 = true;
             st.2 = "Lecture des chaînes YouTube…".into();
         }
-        let done_file = self.file.with_file_name("videos-chaines-finies.txt");
-        let mut done: Vec<String> = std::fs::read_to_string(&done_file).unwrap_or_default().lines().map(String::from).collect();
         let mut msg = String::new();
-        let mut seen_urls: Vec<String> = vec![];
+        let mut seen: Vec<String> = vec![];
         for ch in self.channels() {
-            let url = if ch.contains("/videos") || ch.contains("playlist") { ch.clone() } else { format!("{}/videos", ch.trim_end_matches('/')) };
-            if seen_urls.contains(&url) {
+            if seen.contains(&ch) {
                 continue;
             }
-            seen_urls.push(url.clone());
-            let full_before = done.contains(&url);
-            match self.list_channel(&url, &names, full_before).await {
-                Ok((n, complete)) => {
-                    log_line(&format!("Videos : {n} titres lus sur {url}{}", if complete { " (chaine entiere)" } else { "" }));
-                    if complete && !full_before {
-                        done.push(url.clone());
-                        let _ = std::fs::write(&done_file, done.join("\n"));
-                    }
-                }
+            seen.push(ch.clone());
+            match self.read_feed(&ch, &names).await {
+                Ok((n, new)) => log_line(&format!("Videos : {n} lues, {new} nouvelles sur {ch}")),
                 Err(e) => {
-                    log_line(&format!("Videos : {url} : {e}"));
+                    log_line(&format!("Videos : {ch} : {e}"));
                     msg = e;
                 }
             }
+            // rythme doux entre deux chaines
+            tokio::time::sleep(Duration::from_millis(1500)).await;
         }
+        self.list.lock().unwrap().sort_by(|a, b| b["ts"].as_i64().unwrap_or(0).cmp(&a["ts"].as_i64().unwrap_or(0)));
         self.save();
         let total = self.list.lock().unwrap().len();
-        {
-            let mut st = self.state.lock().unwrap();
-            st.0 = false;
-            st.1 = Some(Instant::now());
-            st.2 = if total > 0 { format!("{total} vidéos") } else { msg };
-        }
+        let mut st = self.state.lock().unwrap();
+        st.0 = false;
+        st.1 = Some(Instant::now());
+        st.2 = if total > 0 { format!("{total} vidéos") } else { msg };
     }
 
     fn save(&self) {
@@ -125,157 +113,48 @@ impl Videos {
         }
     }
 
-    /// Lit une chaine ligne par ligne (yt-dlp --flat-playlist), sans limite de temps tant que des titres arrivent.
-    async fn list_channel(&self, url: &str, names: &[(String, String)], quick: bool) -> Result<(usize, bool), String> {
-        use tokio::io::AsyncBufReadExt;
-        let exe = Self::ytdlp().ok_or("yt-dlp n'est pas installé : lance installer-ytdlp.bat.")?;
-        let mut cmd = tokio::process::Command::new(exe);
-        cmd.args(["--flat-playlist", "--dump-json", "--no-warnings", "--ignore-errors", "--lazy-playlist", url])
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true);
-        #[cfg(windows)]
-        {
-            cmd.creation_flags(0x0800_0000);
+    /// Lit le flux RSS d'une chaine : identifiant, titre, date, chaine et description de chaque video
+    async fn read_feed(&self, ch: &str, names: &[(String, String)]) -> Result<(usize, usize), String> {
+        let url = self.feed_url(ch).await?;
+        let r = self.http.get(&url).send().await.map_err(|e| e.to_string())?;
+        if !r.status().is_success() {
+            return Err(format!("flux RSS : erreur {}", r.status().as_u16()));
         }
-        let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-        let mut lines = tokio::io::BufReader::new(child.stdout.take().ok_or("pas de sortie")?).lines();
-        let mut stderr = child.stderr.take();
-        let index: std::collections::HashMap<String, usize> =
-            self.list.lock().unwrap().iter().enumerate().filter_map(|(i, v)| Some((v["id"].as_str()?.to_string(), i))).collect();
-        let (mut n, mut new, mut known_run) = (0usize, 0usize, 0usize);
-        let mut fresh: Vec<Value> = vec![];
-        let mut complete = true;
-        loop {
-            let line = match tokio::time::timeout(Duration::from_secs(180), lines.next_line()).await {
-                Ok(Ok(Some(l))) => l,
-                Ok(Ok(None)) => break,
-                Ok(Err(e)) => return Err(e.to_string()),
-                Err(_) => {
-                    complete = false;
-                    break; // plus rien depuis 3 min : on garde ce qui est lu
-                }
-            };
-            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
-            let Some(id) = v["id"].as_str() else { continue };
-            n += 1;
-            if index.contains_key(id) {
-                known_run += 1;
-                if quick && known_run >= 400 {
-                    let _ = child.kill().await;
-                    break;
-                }
+        let xml = r.text().await.map_err(|e| e.to_string())?;
+        let author = tag(xml.split("<entry>").next().unwrap_or(""), "name");
+        let known: std::collections::HashSet<String> = self.list.lock().unwrap().iter().filter_map(|v| v["id"].as_str().map(String::from)).collect();
+        let (mut n, mut fresh) = (0usize, vec![]);
+        for e in xml.split("<entry>").skip(1) {
+            let id = tag(e, "yt:videoId");
+            if id.is_empty() {
                 continue;
             }
-            known_run = 0;
-            new += 1;
-            fresh.push(entry(&v, names));
-            if fresh.len() >= 2000 {
-                self.list.lock().unwrap().extend(fresh.drain(..));
-                self.save();
+            n += 1;
+            if known.contains(&id) {
+                continue;
             }
-            if n % 500 == 0 {
-                self.state.lock().unwrap().2 = format!("{n} vidéos lues, {new} nouvelles…");
-            }
+            let chan = { let a = tag(e, "name"); if a.is_empty() { author.clone() } else { a } };
+            fresh.push(entry(&id, &tag(e, "title"), &chan, &tag(e, "media:description"), iso_ts(&tag(e, "published")), names));
         }
-        if !fresh.is_empty() {
-            self.list.lock().unwrap().extend(fresh);
-        }
-        // les plus recentes d'abord
-        self.list.lock().unwrap().sort_by(|a, b| b["ts"].as_i64().unwrap_or(0).cmp(&a["ts"].as_i64().unwrap_or(0)));
-        if n == 0 {
-            let mut err = String::new();
-            if let Some(e) = stderr.as_mut() {
-                use tokio::io::AsyncReadExt;
-                let _ = tokio::time::timeout(Duration::from_secs(5), e.read_to_string(&mut err)).await;
-            }
-            return Err(err.lines().filter(|l| !l.trim().is_empty()).last().unwrap_or("aucune vidéo lue").to_string());
-        }
-        Ok((n, complete))
+        let new = fresh.len();
+        self.list.lock().unwrap().extend(fresh);
+        Ok((n, new))
     }
 
-    /// Descriptions des videos (joueur « Nom@TAG », rang, LP) : une video toutes les 3 s, les plus recentes d'abord, sans fin.
-    /// Les joueurs trouves vont dans donnees/joueurs-videos.json : Collector lit ensuite leurs parties avec ta cle Riot.
-    pub async fn descriptions(&self, players_file: PathBuf, worker: usize) {
-        let mut fails = 0u32;
-        // descriptions deja lues : on (re)tire les infos
-        if worker == 0 {
-            for x in self.list.lock().unwrap().iter_mut() {
-                // descriptions marquees vides a cause du blocage YouTube : on les relira
-                if x["desc"].as_str() == Some("") {
-                    x["desc"] = Value::Null;
-                }
-                if x["player"].is_null() {
-                    enrich(x);
-                }
-            }
-            self.export_players(&players_file);
-        }
+    /// Joueurs tires des descriptions (« Played by: Nom#TAG ») : exportes pour Collector toutes les 10 min.
+    /// Les descriptions arrivent avec le flux RSS, rien d'autre n'est lu.
+    pub async fn descriptions(&self, players_file: PathBuf, _worker: usize) {
         loop {
-            let next = {
-                let l = self.list.lock().unwrap();
-                let mut c = self.claimed.lock().unwrap();
-                let id = l.iter().filter(|v| v["desc"].is_null() && !v["champ"].is_null()).filter_map(|v| v["id"].as_str()).find(|id| !c.contains(*id)).map(String::from);
-                if let Some(i) = &id {
-                    c.insert(i.clone());
-                }
-                id
-            };
-            let Some(id) = next else {
-                tokio::time::sleep(Duration::from_secs(600)).await;
-                continue;
-            };
-            let url = format!("https://www.youtube.com/watch?v={id}");
-            // cookies YouTube exportes par toi (donnees\youtube-cookies.txt) : YouTube bloque beaucoup moins
-            let cookies = self.channels_file.with_file_name("youtube-cookies.txt");
-            let ck = cookies.to_string_lossy().to_string();
-            let mut args: Vec<&str> = vec!["--skip-download", "--dump-json", "--no-warnings", "--no-playlist", "--ignore-no-formats-error"];
-            if cookies.is_file() {
-                args.extend(["--cookies", ck.as_str()]);
-            }
-            args.push(&url);
-            match Self::run(&args).await {
-                Ok(out) => {
-                    fails = 0;
-                    let v = serde_json::from_str::<Value>(out.lines().next().unwrap_or("")).unwrap_or(Value::Null);
-                    let desc: String = v["description"].as_str().unwrap_or("").chars().take(1500).collect();
-                    let mut l = self.list.lock().unwrap();
-                    if let Some(x) = l.iter_mut().find(|x| x["id"].as_str() == Some(&id)) {
-                        x["desc"] = json!(desc);
-                        if !v["timestamp"].is_null() {
-                            x["ts"] = v["timestamp"].clone();
-                        }
+            {
+                let mut l = self.list.lock().unwrap();
+                for x in l.iter_mut() {
+                    if x["player"].is_null() {
                         enrich(x);
                     }
                 }
-                Err(e) => {
-                    self.claimed.lock().unwrap().remove(&id);
-                    // YouTube demande de prouver qu'on n'est pas un robot : on ne marque rien et on se calme 2 h
-                    if e.contains("not a bot") || e.contains("429") || e.contains("Too Many") {
-                        log_line("Descriptions : YouTube freine (verification anti-robot), pause de 2 h.");
-                        tokio::time::sleep(Duration::from_secs(7200)).await;
-                        continue;
-                    }
-                    log_line(&format!("Description {id} : {}", e.chars().take(200).collect::<String>()));
-                    // video privee / supprimee : on la marque ; trop d'echecs de suite = on attend
-                    fails += 1;
-                    if let Some(x) = self.list.lock().unwrap().iter_mut().find(|x| x["id"].as_str() == Some(&id)) {
-                        x["desc"] = json!("");
-                    }
-                    if fails >= 5 {
-                        tokio::time::sleep(Duration::from_secs(900)).await;
-                        fails = 0;
-                    }
-                }
             }
-            self.claimed.lock().unwrap().remove(&id);
-            let n_done = self.list.lock().unwrap().iter().filter(|v| !v["desc"].is_null()).count();
-            if worker == 0 && n_done % 50 < 3 {
-                self.save();
-                self.export_players(&players_file);
-            }
-            // rythme doux : YouTube bloque les lectures trop rapprochees
-            tokio::time::sleep(Duration::from_secs(5)).await;
+            self.export_players(&players_file);
+            tokio::time::sleep(Duration::from_secs(600)).await;
         }
     }
 
@@ -388,26 +267,48 @@ fn enrich(x: &mut Value) {
     }
 }
 
-/// Une video lue par --flat-playlist
-fn entry(v: &Value, names: &[(String, String)]) -> Value {
-    let title = v["title"].as_str().unwrap_or("").to_string();
-    let chan = v["channel"].as_str().or(v["uploader"].as_str()).or(v["playlist_uploader"].as_str()).or(v["playlist_channel"].as_str()).unwrap_or("").to_string();
-    let (mut champ, vs) = detect(&title, names);
+/// Une video du flux RSS
+fn entry(id: &str, title: &str, chan: &str, desc: &str, ts: Option<i64>, names: &[(String, String)]) -> Value {
+    let (mut champ, vs) = detect(title, names);
     // reseau « Challenger Replays » : une chaine par champion (« Caitlyn Challenger Replays »)
     if champ.is_null() {
-        champ = detect(&chan, names).0;
+        champ = detect(chan, names).0;
     }
-    let (reg, tier, role, patch) = meta_of(&title);
-    let mut e = json!({ "id": v["id"], "title": title, "dur": v["duration"], "channel": chan, "champ": champ, "vs": vs, "ts": v["timestamp"],
-                        "reg": reg, "tier": tier, "role": role, "patch": patch });
-    if let Some(d) = v["description"].as_str().filter(|d| !d.is_empty()) {
-        if let Some((n, t, lp)) = player_of(d) {
-            e["player"] = json!(n);
-            e["tag"] = json!(t);
-            e["lp"] = json!(lp);
-        }
-    }
+    let (reg, tier, role, patch) = meta_of(title);
+    let desc: String = desc.chars().take(1500).collect();
+    let mut e = json!({ "id": id, "title": title, "dur": Value::Null, "channel": chan, "champ": champ, "vs": vs, "ts": ts,
+                        "reg": reg, "tier": tier, "role": role, "patch": patch, "desc": desc });
+    enrich(&mut e);
     e
+}
+
+/// Contenu d'une balise XML (premiere occurrence), entites de base decodees
+fn tag(xml: &str, name: &str) -> String {
+    let open = format!("<{name}");
+    let Some(i) = xml.find(&open) else { return String::new() };
+    let Some(gt) = xml[i..].find('>') else { return String::new() };
+    let body = &xml[i + gt + 1..];
+    let Some(end) = body.find(&format!("</{name}>")) else { return String::new() };
+    body[..end].replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&").trim().to_string()
+}
+
+/// « 2026-12-10T14:03:22+00:00 » -> secondes depuis 1970 (UTC)
+fn iso_ts(s: &str) -> Option<i64> {
+    let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    let (y, m, d, hh, mm, ss) = (n(0, 4)?, n(5, 7)?, n(8, 10)?, n(11, 13)?, n(14, 16)?, n(17, 19)?);
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * m2 + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    let mut t = days * 86400 + hh * 3600 + mm * 60 + ss;
+    // decalage horaire eventuel (+01:00)
+    if let (Some(sign), Some(oh), Some(om)) = (s.get(19..20), n(20, 22), n(23, 25)) {
+        let off = oh * 3600 + om * 60;
+        t += if sign == "+" { -off } else if sign == "-" { off } else { 0 };
+    }
+    Some(t)
 }
 
 /// Champion joue et adversaire d'apres le titre : « Fiora vs Jax », « Challenger Fiora Top vs Jax », etc.
@@ -443,6 +344,9 @@ mod t {
         assert_eq!(super::player_of("Shen Top vs Jax — 4/5/18 (WIN) | KR Grandmaster 1499 LP\nSkin: x\n- Played by: 잘 자#461\n\nTimeline:"), Some(("잘 자".into(), "461".into(), 1499)));
         assert_eq!(super::player_of("#Janna Support played by \"물만난물고기@KR33\", KR Master 98 LP Watch more"), Some(("물만난물고기".into(), "KR33".into(), 98)));
         let m = super::meta_of("Janna Support vs Pyke - KR Master Patch 25.24");
+        assert_eq!(super::iso_ts("1970-01-02T00:00:00+00:00"), Some(86400));
+        assert_eq!(super::iso_ts("2026-12-10T15:00:00+01:00"), super::iso_ts("2026-12-10T14:00:00+00:00"));
+        assert_eq!(super::tag("<entry><title>A &amp; B</title></entry>", "title"), "A & B");
         assert_eq!((m.0, m.1, m.2, m.3), (serde_json::json!("kr"), serde_json::json!("MASTER"), serde_json::json!("UTILITY"), serde_json::json!("25.24")));
     }
 }

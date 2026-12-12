@@ -475,7 +475,7 @@ async function vidHub(q) {
   el.innerHTML = `<div class="vh-h"><h2>Vidéos de Challengers</h2><small class="muted">${nf(r.total)} vidéos${r.running ? ' · mise à jour en cours…' : ''}${r.msg && !r.total ? ' · ' + esc(r.msg) : ''}</small>
       <select id="vq" aria-label="Champion"><option value="">Les plus récentes</option>${champs.map(([id, c]) => `<option value="${esc(id)}"${id === q ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
       ${inApp ? '<button class="btn ghost" id="vre" type="button">Mettre à jour</button>' : ''}</div>
-    ${r.videos.length ? `<div class="vgrid">${r.videos.map(videoCard).join('')}</div>` : `<p class="muted">${r.total ? 'Aucune vidéo pour ce champion.' : 'Pas encore de vidéos : installe yt-dlp avec installer-ytdlp.bat, puis clique sur « Mettre à jour ». Les chaînes se choisissent dans donnees\\chaines-youtube.txt.'}</p>`}`;
+    ${r.videos.length ? `<div class="vgrid">${r.videos.map(videoCard).join('')}</div>` : `<p class="muted">${r.total ? 'Aucune vidéo pour ce champion.' : 'Pas encore de vidéos : la liste se remplit toute seule depuis les chaînes YouTube choisies.'}</p>`}`;
   bindVideos(el);
   $('#vq').addEventListener('change', (e) => vidHub(e.target.value));
   const re = $('#vre'); if (re) re.addEventListener('click', async () => { re.disabled = true; re.textContent = 'Mise à jour…'; await api('/api/videos/refresh'); setTimeout(() => vidHub(q), 8000); });
