@@ -429,6 +429,7 @@ async fn spectate(st: S<'_>, puuid: String, name: String) -> Result<bool, ()> {
 async fn collection(st: S<'_>) -> Result<Value, ()> {
     let (code, me) = st.lcu.send("GET", "/lol-summoner/v1/current-summoner", None).await;
     if code != 200 {
+        log(&format!("Collections : client League injoignable (code {code})"));
         return Ok(Value::Null);
     }
     let sid = me["summonerId"].as_i64().unwrap_or(0);
@@ -515,6 +516,50 @@ fn overlay_cmd(app: AppHandle, st: S, what: String) {
         _ => {}
     }
 }
+/// Debut de partie : la fenetre ATMapp montre « Partie en direct » (les 10 joueurs), sur son ecran,
+/// sans prendre le focus du jeu. Reglage « live_open » (active par defaut).
+fn open_live(app: &AppHandle) {
+    if !feat_on("live_open") {
+        return;
+    }
+    let show = |w: &WebviewWindow| {
+        let _ = w.set_focusable(false); // s'affiche sans voler le clavier au jeu
+        let _ = w.unminimize();
+        to_second_screen(app, w);
+        let _ = w.show();
+        let w2 = w.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            let _ = w2.set_focusable(true);
+        });
+    };
+    if let Some(w) = app.get_webview_window("client") {
+        let _ = w.emit("game-start", ());
+        show(&w);
+    } else {
+        make_client_at(app, false, "#/live/local");
+        if let Some(w) = app.get_webview_window("client") {
+            show(&w);
+        }
+    }
+    log("Debut de partie : fenetre « Partie en direct » ouverte.");
+}
+/// Met la fenetre ATM sur le deuxieme ecran (celui ou le jeu n'est pas), agrandie. Rien a faire avec un seul ecran
+/// ou si elle y est deja.
+fn to_second_screen(app: &AppHandle, w: &WebviewWindow) {
+    let (Ok(all), Ok(Some(main))) = (app.available_monitors(), app.primary_monitor()) else { return };
+    let Some(m) = all.iter().find(|m| m.position() != main.position()) else { return };
+    if let Ok(Some(cur)) = w.current_monitor() {
+        if cur.position() == m.position() {
+            let _ = w.maximize();
+            return;
+        }
+    }
+    let _ = w.unmaximize();
+    let _ = w.set_position(tauri::PhysicalPosition::new(m.position().x + 40, m.position().y + 40));
+    let _ = w.maximize();
+    log(&format!("Debut de partie : fenetre ATM deplacee sur l'ecran « {} ».", m.name().cloned().unwrap_or_default()));
+}
 fn open_client(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("client") {
         let _ = w.unminimize();
@@ -527,9 +572,12 @@ fn open_client(app: &AppHandle) {
 /// Fenetre principale (servie par le serveur integre). Fermer = cacher ; en partie, une fenetre cachee est
 /// detruite pour liberer la memoire de WebView2 (elle revient au prochain « Ouvrir ATM »).
 fn make_client(app: &AppHandle, visible: bool) {
-    let url = tauri::Url::parse("http://127.0.0.1:7777/#/").unwrap();
+    make_client_at(app, visible, "#/");
+}
+fn make_client_at(app: &AppHandle, visible: bool, page: &str) {
+    let url = tauri::Url::parse(&format!("http://127.0.0.1:7777/{page}")).unwrap();
     match WebviewWindowBuilder::new(app, "client", WebviewUrl::External(url))
-        .title("ATM")
+        .title("ATMapp")
         .inner_size(1380.0, 860.0)
         .min_inner_size(1020.0, 640.0)
         .center()
@@ -549,6 +597,8 @@ fn make_client(app: &AppHandle, visible: bool) {
                     log(&format!("Fenetre ATM placee sur l'ecran « {} ».", m.name().cloned().unwrap_or_default()));
                 }
             }
+            // ouverte en plein ecran (agrandie) sur cet ecran ; le bouton du milieu en haut a droite la reduit
+            let _ = w.maximize();
             let w2 = w.clone();
             let app2 = app.clone();
             w.on_window_event(move |e| {
@@ -759,28 +809,18 @@ fn feat_on(k: &str) -> bool {
 
 // ---------- icone de notification ----------
 fn tray_icon() -> tauri::image::Image<'static> {
-    let size = 32u32;
-    let mut buf = vec![0u8; (size * size * 4) as usize]; // RGBA
-    for y in 0..size {
-        for x in 0..size {
-            let d = ((x as f64 - 15.5).powi(2) + (y as f64 - 15.5).powi(2)).sqrt();
-            let i = ((y * size + x) * 4) as usize;
-            if d <= 14.0 {
-                let ring = d > 10.5;
-                buf[i] = if ring { 120 } else { 40 };
-                buf[i + 1] = if ring { 190 } else { 90 };
-                buf[i + 2] = if ring { 255 } else { 150 };
-                buf[i + 3] = 255;
-            }
-        }
-    }
-    tauri::image::Image::new_owned(buf, size, size)
+    // logo ATM (version simplifiee lisible en petit) : anneau bleu
+    tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")).expect("icone")
+}
+/// Icone de Collector : meme logo, anneau vert, pour la distinguer d'ATMapp
+fn collector_icon() -> tauri::image::Image<'static> {
+    tauri::image::Image::from_bytes(include_bytes!("../icons/tray-collector.png")).expect("icone")
 }
 
 // Une seule instance : la nouvelle remplace l'ancienne (l'ancienne se ferme proprement en voyant le fichier).
-fn take_over() {
+fn take_over(pid_file: &str) {
     let me = std::process::id();
-    let _ = std::fs::write(path("instance.pid"), me.to_string());
+    let _ = std::fs::write(path(pid_file), me.to_string());
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
     let exe = std::env::current_exe()
         .ok()
@@ -808,8 +848,90 @@ fn take_over() {
     }
 }
 
+/// Collector : programme a part (Collector.exe --collector), sans fenetre, qui ne fait que collecter des parties
+/// dans donnees/stats.json. Icone pres de l'horloge : nombre de parties, ouvrir le journal, quitter.
+fn collector_main() {
+    let _ = LOG_NAME.set("collector.log");
+    log(&format!("--- Collector demarre --- donnees : {}", dir().display()));
+    take_over("collector.pid");
+    tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let platform = load_config().get("region").and_then(|v| v.as_str()).unwrap_or("euw1").to_lowercase();
+            let riot = riot::Riot::new(handle.clone(), &platform);
+            let collector = collector::Collector::new(riot.clone(), handle.clone());
+            let _ = riot.collector.set(collector.clone());
+            collector.start();
+            log(if riot.has_key() { "Collector : cle Riot trouvee, collecte lancee." } else { "Collector : pas de cle Riot (lance cle-riot.bat)." });
+
+            let m_state = MenuItem::with_id(app, "state", "Collector : demarrage...", false, None::<&str>)?;
+            let m_log = MenuItem::with_id(app, "log", "Ouvrir le journal de la collecte", true, None::<&str>)?;
+            let m_sep = PredefinedMenuItem::separator(app)?;
+            let m_quit = MenuItem::with_id(app, "quit", "Quitter Collector", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&m_state, &m_log, &m_sep, &m_quit])?;
+            let c2 = collector.clone();
+            let tray = TrayIconBuilder::new()
+                .icon(collector_icon())
+                .tooltip("Collector - collecte de parties pour ATMapp")
+                .menu(&menu)
+                .on_menu_event(move |app, e| match e.id().as_ref() {
+                    "log" => {
+                        let _ = std::process::Command::new("notepad").arg(path("collector.log")).spawn();
+                    }
+                    "quit" => {
+                        c2.stop();
+                        log("Collector : ferme.");
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .build(app)?;
+            // nombre de parties dans le menu et l'infobulle, toutes les 5 s
+            let c3 = collector.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let s = c3.status();
+                    let n = s["matches"].as_i64().unwrap_or(0);
+                    let txt = format!("Collector : {} parties{}", n, if s["active"].as_bool().unwrap_or(false) { "" } else { " (en pause)" });
+                    let _ = m_state.set_text(&txt);
+                    let _ = tray.set_tooltip(Some(&txt));
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                }
+            });
+            // un nouveau Collector remplace l'ancien
+            let h2 = handle.clone();
+            let c4 = collector.clone();
+            tauri::async_runtime::spawn(async move {
+                let me = std::process::id().to_string();
+                loop {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    if let Ok(p) = std::fs::read_to_string(path("collector.pid")) {
+                        if p.trim() != me && !p.trim().is_empty() {
+                            c4.stop();
+                            log("Collector : nouvelle instance detectee, fermeture de celle-ci.");
+                            h2.exit(0);
+                        }
+                    }
+                }
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Collector")
+        .run(|_, e| {
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = e {
+                if code.is_none() {
+                    api.prevent_exit(); // aucune fenetre : on reste dans la zone de notification
+                }
+            }
+        });
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--collector") {
+        return collector_main();
+    }
     let demo: &'static str = if args.iter().any(|a| a == "--demo-arena") {
         "arena"
     } else if args.iter().any(|a| a == "--demo") {
@@ -822,7 +944,7 @@ fn main() {
         if demo.is_empty() { "jeu" } else { "demo" },
         dir().display()
     ));
-    take_over();
+    take_over("instance.pid");
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -868,6 +990,8 @@ fn main() {
             let handle = app.handle().clone();
             let platform = load_config().get("region").and_then(|v| v.as_str()).unwrap_or("euw1").to_lowercase();
             let riot = riot::Riot::new(handle.clone(), &platform);
+            // ATMapp ne collecte pas : il lit les statistiques ecrites par Collector
+            collector::READONLY.store(true, std::sync::atomic::Ordering::Relaxed);
             let collector = collector::Collector::new(riot.clone(), handle.clone());
             let _ = riot.collector.set(collector.clone());
             let st = Arc::new(St {
@@ -946,17 +1070,17 @@ fn main() {
             }
 
             // icone dans la zone de notification : deplacer / fermer sans clavier
-            let m_open = MenuItem::with_id(app, "open", "Ouvrir ATM", true, None::<&str>)?;
+            let m_open = MenuItem::with_id(app, "open", "Ouvrir ATMapp", true, None::<&str>)?;
             let m_toggle = MenuItem::with_id(app, "toggle", "Afficher / masquer l'overlay", true, None::<&str>)?;
             let m_move = MenuItem::with_id(app, "move", "Déplacer l'overlay (puis « Verrouiller »)", true, None::<&str>)?;
             let m_sep = PredefinedMenuItem::separator(app)?;
-            let m_quit = MenuItem::with_id(app, "quit", "Quitter ATM App", true, None::<&str>)?;
+            let m_quit = MenuItem::with_id(app, "quit", "Quitter ATMapp", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&m_open, &m_toggle, &m_move, &m_sep, &m_quit])?;
             let st_m = st.clone();
             let st_c = st.clone();
             let tray = TrayIconBuilder::new()
                 .icon(tray_icon())
-                .tooltip("ATM App - overlay League of Legends")
+                .tooltip("ATMapp")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, e| match e.id().as_ref() {
@@ -1158,7 +1282,16 @@ fn main() {
                         };
                         let g = g.filter(|v| v.is_object());
                         misses = if g.is_some() { 0 } else { misses.saturating_add(1) };
-                        st2.game_live.store(g.is_some(), Ordering::SeqCst);
+                        let was_live = st2.game_live.swap(g.is_some(), Ordering::SeqCst);
+                        if !was_live && g.is_some() && st2.demo.is_empty() {
+                            let gm = g.as_ref().and_then(|v| v["gameData"]["gameMode"].as_str()).unwrap_or("").to_string();
+                            let t = g.as_ref().and_then(|v| v["gameData"]["gameTime"].as_f64()).unwrap_or(0.0);
+                            // seulement au vrai debut (pas en relancant ATMapp en pleine partie) et pas en tutoriel
+                            if gm != "TUTORIAL" && t < 120.0 {
+                                let h = app2.clone();
+                                let _ = app2.run_on_main_thread(move || open_live(&h));
+                            }
+                        }
                         // enregistrement (option, desactive par defaut) : debut et fin de partie
                         let want_rec = load_config().get("features").and_then(|f| f.get("record")).and_then(|v| v.as_bool()).unwrap_or(false);
                         match &g {
@@ -1289,7 +1422,7 @@ fn main() {
                         let list: Vec<Value> = s
                             .players
                             .iter()
-                            .map(|p| json!({ "puuid": p["puuid"], "championId": p["championId"], "pos": p["pos"] }))
+                            .map(|p| json!({ "puuid": p["puuid"], "visible": p["visible"], "name": p["name"], "tag": p["tag"], "championId": p["championId"], "pos": p["pos"] }))
                             .collect();
                         let riot = st2.riot.clone();
                         tauri::async_runtime::spawn(async move { riot.lobby(list).await });

@@ -64,6 +64,12 @@ impl Riot {
     }
 
     pub fn key(&self) -> String {
+        // sur un serveur : la cle peut venir de la variable d'environnement RIOT_API_KEY (jamais dans le code)
+        if let Ok(k) = std::env::var("RIOT_API_KEY") {
+            if !k.trim().is_empty() {
+                return k.trim().to_string();
+            }
+        }
         for f in &self.key_file {
             if let Ok(k) = std::fs::read_to_string(f) {
                 let k = k.trim().to_string();

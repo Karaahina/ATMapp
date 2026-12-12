@@ -10,7 +10,7 @@
   };
   let games = 0;
   try {
-    window.__TAURI__.event.listen('game', () => { games++; if (games === 1) send('premieres donnees de partie recues'); if (games === 8) etat('etat apres 8 mises a jour'); });
+    window.__TAURI__.event.listen('game', (e) => { games++; const g = e.payload; const r = g && g.gameData ? `mode ${g.gameData.gameMode}, ${Math.round(g.gameData.gameTime)} s, ${(g.allPlayers || []).length} joueurs` : 'aucune partie (vide)'; if (games === 1) send('premieres donnees de partie recues : ' + r); if (games === 8) etat('etat apres 8 mises a jour (' + r + ')'); });
     window.__TAURI__.event.listen('visible', (e) => send('evenement visible = ' + e.payload));
     window.__TAURI__.event.listen('mode', (e) => send('evenement mode = ' + JSON.stringify(e.payload)));
   } catch (_) { /* hors appli */ }

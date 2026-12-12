@@ -36,15 +36,14 @@ function renderWinProb(game, myP, t) {
   if (!el || !game || !myP || !two || !featOn('winprob') || /CHERRY|TUTORIAL/.test(gm)) { if (lastWpHtml) { el.innerHTML = ''; lastWpHtml = ''; } return; }
   if (t < wpLastT - 5) wpSamples = []; // nouvelle partie
   wpLastT = t;
-  const { gd, p } = winProb(game, myP.team, t);
+  const { gd } = winProb(game, myP.team, t);
   const last = wpSamples[wpSamples.length - 1];
   if (!last || t - last[0] >= 10) { wpSamples.push([t, gd]); if (wpSamples.length > 400) wpSamples.shift(); }
   // courbe de l'ecart d'or (au-dessus de la ligne : ton equipe devant)
   const W = 140, H = 30, n = wpSamples.length, mx = Math.max(1500, ...wpSamples.map((s) => Math.abs(s[1])));
   const pts = wpSamples.map((s, i) => `${n > 1 ? ((i / (n - 1)) * W).toFixed(1) : 0},${(H / 2 - (s[1] / mx) * (H / 2 - 2)).toFixed(1)}`).join(' ');
   const h = `<div class="wp"><div class="wp-g"><small>Écart d'or</small><b class="${gd >= 0 ? 'pos' : 'neg'}">${gd >= 0 ? '+' : '−'}${fmtK(Math.abs(gd))}</b></div>
-    <svg class="wp-s" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/>${n > 1 ? `<polyline points="${pts}"/>` : ''}</svg>
-    <div class="wp-p"><small>Victoire (estimation)</small><div class="wp-bar"><i style="width:${p}%"></i></div><b class="${p >= 50 ? 'pos' : 'neg'}">${p} %</b></div></div>`;
+    <svg class="wp-s" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/>${n > 1 ? `<polyline points="${pts}"/>` : ''}</svg></div>`; // pas d'estimation de victoire en jeu (regles Riot : rien qui oriente les decisions pendant la partie)
   if (h !== lastWpHtml) { el.innerHTML = h; lastWpHtml = h; }
 }
 

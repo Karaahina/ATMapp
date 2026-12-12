@@ -1,0 +1,31 @@
+ATMapp - mise en ligne avec Cloudflare
+=====================================
+
+Le site ATMapp est un petit serveur (Rust) qui tourne en continu, avec Collector a cote.
+Cloudflare Pages ne peut pas le faire tourner : il faut une machine allumee.
+Deux facons de faire, Cloudflare sert dans les deux cas pour le domaine et le HTTPS.
+
+1) Le plus rapide : Cloudflare Tunnel depuis le PC de Tsukithese (gratuit, en ligne en 15 min)
+   - Le domaine (achete chez OVH) passe sur Cloudflare : chez OVH, remplacer les serveurs DNS
+     par les deux serveurs donnes par Cloudflare.
+   - Sur le PC ou tourne ATMapp : installer cloudflared, puis dans Cloudflare Zero Trust >
+     Networks > Tunnels : creer un tunnel, lancer la commande d'installation donnee (service Windows).
+   - Route publique du tunnel : <domaine>  ->  http://localhost:7777
+   - Limite : le PC doit rester allume, et le site est aussi rapide que la connexion internet du PC.
+
+2) Le plus propre : un VPS Linux + Cloudflare devant (proxy orange)
+   - Le site et Collector tournent sur le VPS (version Linux a compiler, service systemd).
+   - La cle Riot se met dans la variable d'environnement RIOT_API_KEY (jamais dans les fichiers).
+   - Cloudflare : enregistrement A du domaine -> IP du VPS, proxy active, SSL "Full (strict)".
+
+Securite deja en place
+   - Depuis Internet (domaine, en-tetes Cloudflare), les fonctions propres au PC sont bloquees :
+     enregistrements video (/rec, /api/recordings, /api/rec-analyse), relance des videos, ecriture des reglages.
+   - Sur le site en ligne : pas d overlay, pas d enregistrement, pas de selection des champions ni de collections
+     (tout ce qui lit le client League du PC). Ces pages expliquent que c est dans l appli Windows.
+     Restent : profils, tierlist, builds, matchups, classements, stats, pros, recherche multiple, duel, partie en direct par pseudo.
+
+Ensuite : demande de cle de production Riot
+   - developer.riotgames.com : creer un groupe, y ajouter les deux comptes Riot, enregistrer ATMapp au nom du groupe.
+   - Lien du site + pages /conditions et /confidentialite (deja en ligne avec le site).
+   - Contact affiche sur le site : gamedatalabs@gmail.com

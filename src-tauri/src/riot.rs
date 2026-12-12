@@ -14,9 +14,19 @@ use tauri::{AppHandle, Emitter};
 
 const MATCHES: u32 = 10; // parties analysees par joueur (la cle de dev limite a 100 requetes / 2 min)
 const ARENA_N: u32 = 5; // parties Arena / Mayhem analysees par joueur
-const GAP: Duration = Duration::from_millis(1300); // espacement des requetes pour rester sous la limite
+/// Espacement des requetes : Collector ~83 requetes / 2 min par region (limite de la cle : 100 ; le reste est garde pour ouvrir les profils vite) ;
+/// ATMapp va vite (profils de la partie), Collector se mettant en pause pendant ce temps.
+fn gap() -> Duration {
+    if crate::collector::READONLY.load(std::sync::atomic::Ordering::Relaxed) {
+        Duration::from_millis(250)
+    } else {
+        // cle personnelle : 100 requetes / 2 min par region. Collector en prend ~70 (une toutes les 1,7 s) :
+        // les ~30 restantes sont libres tout de suite pour ATMapp (profils, partie en direct), sinon ATMapp attend jusqu'a 2 min
+        Duration::from_millis(1700)
+    }
+}
 
-fn regional(p: &str) -> &'static str {
+pub fn regional(p: &str) -> &'static str {
     match p {
         "euw1" | "eun1" | "tr1" | "ru" | "me1" => "europe",
         "na1" | "br1" | "la1" | "la2" => "americas",
@@ -24,6 +34,12 @@ fn regional(p: &str) -> &'static str {
         "oc1" | "ph2" | "sg2" | "th2" | "tw2" | "vn2" => "sea",
         _ => "europe",
     }
+}
+
+/// Ecrit l'heure dans donnees/site-busy : Collector fait une pause de 90 s pour laisser la cle a ATMapp.
+pub fn mark_shared_busy() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let _ = std::fs::write(path("site-busy"), now.to_string());
 }
 
 pub struct Resp {
@@ -77,7 +93,8 @@ pub struct Riot {
     platform: String,
     region: String,
     http: reqwest::Client,
-    next_at: Mutex<Instant>,
+    /// prochaine requete permise, par serveur (la limite de la cle compte par region)
+    next_at: Mutex<HashMap<String, Instant>>,
     pub busy: AtomicBool,
     run_id: AtomicU64,
     lobby_run: AtomicU64,
@@ -348,7 +365,7 @@ impl Riot {
             platform: platform.to_string(),
             region: regional(platform).to_string(),
             http,
-            next_at: Mutex::new(Instant::now()),
+            next_at: Mutex::new(HashMap::new()),
             busy: AtomicBool::new(false),
             run_id: AtomicU64::new(0),
             lobby_run: AtomicU64::new(0),
@@ -365,6 +382,11 @@ impl Riot {
     }
 
     pub fn key(&self) -> String {
+        if let Ok(k) = std::env::var("RIOT_API_KEY") {
+            if !k.trim().is_empty() {
+                return k.trim().to_string();
+            }
+        }
         std::fs::read_to_string(&self.key_file).map(|s| s.trim().to_string()).unwrap_or_default()
     }
     pub fn has_key(&self) -> bool {
@@ -372,6 +394,9 @@ impl Riot {
     }
     pub fn plat(&self) -> String {
         format!("{}.api.riotgames.com", self.platform)
+    }
+    pub fn platform_id(&self) -> String {
+        self.platform.clone()
     }
     pub fn reg(&self) -> String {
         format!("{}.api.riotgames.com", self.region)
@@ -387,10 +412,11 @@ impl Riot {
 
     pub async fn get(&self, host: &str, url_path: &str) -> Resp {
         let wait = {
-            let mut n = self.next_at.lock().unwrap();
+            let mut all = self.next_at.lock().unwrap();
             let now = Instant::now();
+            let n = all.entry(host.to_string()).or_insert(now);
             let w = n.saturating_duration_since(now);
-            *n = (*n).max(now) + GAP;
+            *n = (*n).max(now) + gap();
             w
         };
         if !wait.is_zero() {
@@ -400,8 +426,8 @@ impl Riot {
             let res = self.once(host, url_path).await;
             if res.status == 429 {
                 let s = res.retry.unwrap_or(10.0).clamp(1.0, 60.0);
-                log(&format!("Riot : limite atteinte, pause {s}s"));
-                *self.next_at.lock().unwrap() = Instant::now() + Duration::from_secs_f64(s);
+                log(&format!("Riot : limite atteinte sur {host}, pause {s}s"));
+                self.next_at.lock().unwrap().insert(host.to_string(), Instant::now() + Duration::from_secs_f64(s));
                 tokio::time::sleep(Duration::from_secs_f64(s)).await;
                 continue;
             }
@@ -488,6 +514,7 @@ impl Riot {
             self.run_id.fetch_add(1, Ordering::SeqCst) + 1
         };
         self.busy.store(true, Ordering::SeqCst);
+        mark_shared_busy(); // Collector (autre programme) se met en pause pendant ce chargement
         let me = self.clone();
         let game = game.clone();
         tauri::async_runtime::spawn(async move {
@@ -723,7 +750,7 @@ impl Riot {
                 .iter()
                 .map(|x| {
                     let mut y = x.clone();
-                    y["prof"] = out.get(vs(x, "puuid")).cloned().unwrap_or(json!({ "loading": true }));
+                    y["prof"] = if vs(x, "puuid").is_empty() || x["visible"] == json!(false) { json!({ "hidden": true }) } else { out.get(vs(x, "puuid")).cloned().unwrap_or(json!({ "loading": true })) };
                     y
                 })
                 .collect();
@@ -735,6 +762,11 @@ impl Riot {
                 return;
             }
             let pu = vs(&list[i], "puuid").to_string();
+            // joueur anonyme (pseudo cache par le client) : aucune recherche, on affiche seulement son champion
+            if pu.is_empty() || list[i]["visible"] == json!(false) {
+                list[i]["hidden"] = json!(true);
+                continue;
+            }
             let mut prof = json!({ "loading": true });
             out.insert(pu.clone(), prof.clone());
             let ac = self.get(&self.reg(), &format!("/riot/account/v1/accounts/by-puuid/{pu}")).await;

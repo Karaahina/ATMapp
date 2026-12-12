@@ -13,6 +13,8 @@ pub struct Champ {
     pub name: String, // nom affiche : "Lee Sin"
     pub key: i64,     // numero : 64
     pub tags: Vec<String>,
+    /// attaque, magie, defense (0 a 10, Data Dragon) : profil de degats et solidite du champion
+    pub info: [i64; 3],
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -73,7 +75,7 @@ impl Dd {
         };
         let list: Vec<Champ> = BUILTIN
             .iter()
-            .map(|(id, name, key, tags)| Champ { id: id.to_string(), name: name.to_string(), key: *key, tags: tags.split(' ').map(String::from).collect() })
+            .map(|(id, name, key, tags)| Champ { id: id.to_string(), name: name.to_string(), key: *key, tags: tags.split(' ').map(String::from).collect(), info: [0, 0, 0] })
             .collect();
         d.set_champs(list);
         d
@@ -151,6 +153,7 @@ impl Dd {
                 name: c["name"].as_str().unwrap_or("").into(),
                 key: c["key"].as_str().and_then(|k| k.parse().ok()).unwrap_or(0),
                 tags: c["tags"].as_array().map(|a| a.iter().filter_map(|t| t.as_str().map(String::from)).collect()).unwrap_or_default(),
+                info: [c["info"]["attack"].as_i64().unwrap_or(0), c["info"]["magic"].as_i64().unwrap_or(0), c["info"]["defense"].as_i64().unwrap_or(0)],
             })
             .collect();
         self.set_champs(list);
@@ -236,7 +239,7 @@ impl Dd {
         let items: serde_json::Map<String, Value> = self.items.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.name.clone()))).collect();
         let runes: serde_json::Map<String, Value> = self.runes.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.name.clone()))).collect();
         let spells: serde_json::Map<String, Value> = self.spells.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.clone()))).collect();
-        let champs: serde_json::Map<String, Value> = self.by_id.read().unwrap().values().map(|c| (c.id.clone(), serde_json::json!({ "n": c.name, "k": c.key }))).collect();
+        let champs: serde_json::Map<String, Value> = self.by_id.read().unwrap().values().map(|c| (c.id.clone(), serde_json::json!({ "n": c.name, "k": c.key, "t": c.tags, "i": c.info }))).collect();
         serde_json::json!({ "version": *self.version.read().unwrap(), "items": items, "runes": runes, "spells": spells, "champs": champs })
     }
     pub fn item(&self, id: i64) -> Option<Item> {
@@ -246,18 +249,178 @@ impl Dd {
         self.runes.read().unwrap().get(&id).cloned()
     }
 
+    /// Image d'un skin (vignette ou splash art), gardee sur ce PC : Community Dragon, sinon Data Dragon.
+    pub async fn skin_img(&self, kind: &str, cid: i64, sid: i64) -> Option<Vec<u8>> {
+        let dir = self.cache.join("img").join("skins");
+        let f = dir.join(format!("{kind}_{sid}.jpg"));
+        if let Ok(b) = std::fs::read(&f) {
+            return Some(b);
+        }
+        const CD: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1";
+        let alias = self.champ_by_key(cid).map(|c| c.id).unwrap_or_default();
+        let num = sid % 1000;
+        let mut urls: Vec<String> = if kind == "tile" {
+            vec![format!("{CD}/champion-tiles/{cid}/{sid}.jpg")]
+        } else {
+            vec![format!("{CD}/champion-splashes/{cid}/{sid}.jpg"), format!("{CD}/champion-splashes/uncentered/{cid}/{sid}.jpg")]
+        };
+        // chemins exacts donnes par skins.json (certains skins ont des fichiers a part, ex. Fiddlesticks)
+        const BASE: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default";
+        if let Some(sk) = self.json_cached(&format!("{BASE}/v1/skins.json"), "skins.json").await {
+            let e = &sk[sid.to_string()];
+            let keys: &[&str] = if kind == "tile" { &["tilePath"] } else { &["splashPath", "uncenteredSplashPath", "loadScreenPath"] };
+            for k in keys {
+                if let Some(p) = e[*k].as_str().filter(|p| !p.is_empty()) {
+                    urls.push(format!("{BASE}/{}", p.to_lowercase().trim_start_matches("/lol-game-data/assets/")));
+                }
+            }
+        }
+        urls.push(if kind == "tile" { format!("{DD}/cdn/img/champion/tiles/{alias}_{num}.jpg") } else { format!("{DD}/cdn/img/champion/splash/{alias}_{num}.jpg") });
+        for u in urls {
+            if let Ok(r) = self.http.get(&u).send().await {
+                if r.status().is_success() {
+                    if let Ok(b) = r.bytes().await {
+                        if b.len() > 500 {
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(&f, &b);
+                            return Some(b.to_vec());
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+    /// Image d'une balise (ward skin), gardee sur ce PC (chemin donne par ward-skins.json de Community Dragon).
+    pub async fn ward_img(&self, id: i64) -> Option<Vec<u8>> {
+        let dir = self.cache.join("img").join("wards");
+        let f = dir.join(format!("{id}.png"));
+        if let Ok(b) = std::fs::read(&f) {
+            return Some(b);
+        }
+        const BASE: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default";
+        let list = self.json_cached(&format!("{BASE}/v1/ward-skins.json"), "ward-skins.json").await?;
+        let w = list.as_array()?.iter().find(|w| w["id"].as_i64() == Some(id))?.clone();
+        let p = w["wardImagePath"].as_str()?.to_lowercase();
+        let url = format!("{BASE}/{}", p.trim_start_matches("/lol-game-data/assets/"));
+        let r = self.http.get(&url).send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        let b = r.bytes().await.ok()?;
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&f, &b);
+        Some(b.to_vec())
+    }
+    /// Tout telecharger pour l'usage hors ligne : icones des champions, vignettes et splash arts de tous les
+    /// skins, toutes les balises. `done` / `total` donnent l'avancement.
+    pub async fn prefetch_all(&self, done: &std::sync::atomic::AtomicUsize, total: &std::sync::atomic::AtomicUsize) {
+        use futures::stream::{self, StreamExt};
+        use std::sync::atomic::Ordering::Relaxed;
+        const BASE: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default";
+        let skins: Vec<(i64, i64)> = self
+            .json_cached(&format!("{BASE}/v1/skins.json"), "skins.json")
+            .await
+            .and_then(|v| v.as_object().cloned())
+            .map(|m| m.values().filter_map(|s| s["id"].as_i64()).map(|id| (id / 1000, id)).collect())
+            .unwrap_or_default();
+        let wards: Vec<i64> = self
+            .json_cached(&format!("{BASE}/v1/ward-skins.json"), "ward-skins.json")
+            .await
+            .and_then(|v| v.as_array().cloned())
+            .map(|a| a.iter().filter_map(|w| w["id"].as_i64()).collect())
+            .unwrap_or_default();
+        let champs: Vec<String> = self.by_id.read().unwrap().values().map(|c| c.id.clone()).collect();
+        total.store(champs.len() + skins.len() * 2 + wards.len(), Relaxed);
+        done.store(0, Relaxed);
+        stream::iter(champs)
+            .for_each_concurrent(6, |c| async move {
+                let _ = self.image("champion", &format!("{c}.png"), None).await;
+                done.fetch_add(1, Relaxed);
+            })
+            .await;
+        stream::iter(wards)
+            .for_each_concurrent(6, |w| async move {
+                let _ = self.ward_img(w).await;
+                done.fetch_add(1, Relaxed);
+            })
+            .await;
+        stream::iter(skins.iter().flat_map(|&(c, s)| [("tile", c, s), ("splash", c, s)]))
+            .for_each_concurrent(6, |(k, c, s)| async move {
+                let _ = self.skin_img(k, c, s).await;
+                done.fetch_add(1, Relaxed);
+            })
+            .await;
+    }
+    /// (identifiant d'image, nom affiche) de tous les champions
+    pub fn champ_names(&self) -> Vec<(String, String)> {
+        self.by_id.read().unwrap().values().map(|c| (c.id.clone(), c.name.clone())).collect()
+    }
     pub fn champ_by_key(&self, key: i64) -> Option<Champ> {
         self.by_key.read().unwrap().get(&key).cloned()
     }
     /// A partir du championName de match-v5 ("LeeSin", "FiddleSticks"...)
     pub fn champ_by_id(&self, id: &str) -> Champ {
-        self.by_id.read().unwrap().get(&id.to_lowercase()).cloned().unwrap_or(Champ { id: id.into(), name: id.into(), key: 0, tags: vec![] })
+        self.by_id.read().unwrap().get(&id.to_lowercase()).cloned().unwrap_or(Champ { id: id.into(), name: id.into(), key: 0, tags: vec![], info: [0, 0, 0] })
     }
     pub fn archetype(&self, id: &str) -> String {
         self.champ_by_id(id).tags.first().cloned().unwrap_or_else(|| "Fighter".into())
     }
     pub fn spell(&self, key: i64) -> String {
         self.spells.read().unwrap().get(&key).cloned().unwrap_or_default()
+    }
+
+    async fn skins_of(&self, id: &str) -> Vec<(i64, String)> {
+        let v = self.version.read().unwrap().clone();
+        let file = format!("champ_{id}.json");
+        self.json_cached(&format!("{DD}/cdn/{v}/data/fr_FR/champion/{id}.json"), &file)
+            .await
+            .and_then(|j| j["data"][id]["skins"].as_array().cloned())
+            .map(|a| a.iter().filter_map(|s| Some((s["num"].as_i64()?, s["name"].as_str().unwrap_or("").to_string()))).collect())
+            .unwrap_or_default()
+    }
+
+    /// Splash deja sur le disque (au hasard parmi ceux du champion) : reponse immediate.
+    pub async fn splash_cached(&self, champ: &str) -> Option<(Vec<u8>, String)> {
+        if champ.is_empty() || champ.len() > 40 || !champ.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let id = self.champ_by_id(champ).id;
+        let dir = self.cache.join("img").join("splash");
+        let prefix = format!("{id}_");
+        let any: Vec<(i64, PathBuf)> = std::fs::read_dir(&dir).ok()?.filter_map(|e| e.ok()).filter_map(|e| {
+            let n = e.file_name().to_str()?.to_string();
+            let num: i64 = n.strip_prefix(&prefix)?.strip_suffix(".jpg")?.parse().ok()?;
+            Some((num, e.path()))
+        }).collect();
+        let (num, path) = { use rand::seq::SliceRandom; any.choose(&mut rand::thread_rng()).cloned()? };
+        let b = std::fs::read(path).ok()?;
+        let name = if num == 0 { self.champ_by_id(&id).name } else {
+            self.skins_of(&id).await.into_iter().find(|s| s.0 == num).map(|s| s.1).unwrap_or_else(|| self.champ_by_id(&id).name)
+        };
+        Some((b, name))
+    }
+
+    /// Telecharge en arriere-plan un skin pas encore sur le disque, pour varier la prochaine fois.
+    pub async fn splash_warm(&self, champ: &str) {
+        if champ.is_empty() || champ.len() > 40 || !champ.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return;
+        }
+        let id = self.champ_by_id(champ).id;
+        let dir = self.cache.join("img").join("splash");
+        let mut todo: Vec<(i64, String)> = self.skins_of(&id).await.into_iter().filter(|(n, _)| !dir.join(format!("{id}_{n}.jpg")).exists()).collect();
+        { use rand::seq::SliceRandom; todo.shuffle(&mut rand::thread_rng()); }
+        for (num, _) in todo.iter().take(3) {
+            if let Ok(r) = self.http.get(format!("{DD}/cdn/img/champion/splash/{id}_{num}.jpg")).send().await {
+                if r.status().is_success() {
+                    if let Ok(b) = r.bytes().await {
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(dir.join(format!("{id}_{num}.jpg")), &b);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /// Splash art d'un skin au hasard du champion (liste des skins et images gardees sur le disque).
@@ -282,7 +445,12 @@ impl Dd {
             order.shuffle(&mut rand::thread_rng());
         }
         // d'abord un skin au hasard ; sans internet, n'importe quel splash deja enregistre pour ce champion
-        for (num, name) in order.iter().take(3) {
+        // 3 skins au hasard, puis toujours le skin de base (certains skins recents n'ont pas encore de splash)
+        let mut tries: Vec<(i64, String)> = order.iter().take(3).cloned().collect();
+        if !tries.iter().any(|t| t.0 == 0) {
+            tries.push((0, "default".into()));
+        }
+        for (num, name) in tries.iter() {
             let path = dir.join(format!("{id}_{num}.jpg"));
             if let Ok(b) = std::fs::read(&path) {
                 return Some((b, if *name == "default" { self.champ_by_id(&id).name } else { name.clone() }));

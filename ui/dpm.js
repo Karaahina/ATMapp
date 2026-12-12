@@ -152,6 +152,7 @@ let dpmLast = null, dpmMe = null;
 // probabilite de victoire : notification quand elle bascule fortement
 let wpPrev = null, wpPrevT = -1;
 function wpNotify(game, myP, t) {
+  return; // alerte retiree : une notification selon l'etat de la partie n'est pas permise par Riot
   if (!featOn('wpnotif') || !myP || typeof winProb !== 'function' || t < 300) return;
   if (t < wpPrevT - 5) wpPrev = null;
   if (wpPrevT >= 0 && t - wpPrevT < 20) return;

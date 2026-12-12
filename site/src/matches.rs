@@ -139,6 +139,27 @@ impl Store {
         let _ = std::fs::create_dir_all(dir.join("t"));
         Store { dir }
     }
+    /// Partie deja enregistree sur ce PC (aucune requete)
+    pub fn cached(&self, id: &str) -> Option<CMatch> {
+        if !Self::safe(id) {
+            return None;
+        }
+        std::fs::read_to_string(self.dir.join("m").join(format!("{id}.json"))).ok().and_then(|s| serde_json::from_str(&s).ok())
+    }
+    pub fn is_cached(&self, id: &str) -> bool {
+        Self::safe(id) && self.dir.join("m").join(format!("{id}.json")).exists()
+    }
+    /// Liste des identifiants de parties d'un joueur (historique complet), gardee sur ce PC
+    pub fn hist_ids(&self, puuid: &str) -> Vec<String> {
+        let f = self.dir.join("h").join(format!("{}.json", puuid.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect::<String>()));
+        std::fs::read_to_string(f).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+    pub fn save_hist_ids(&self, puuid: &str, ids: &[String]) {
+        let d = self.dir.join("h");
+        let _ = std::fs::create_dir_all(&d);
+        let f = d.join(format!("{}.json", puuid.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect::<String>()));
+        let _ = std::fs::write(f, serde_json::to_string(ids).unwrap_or_default());
+    }
     fn safe(id: &str) -> bool {
         !id.is_empty() && id.len() < 120 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     }

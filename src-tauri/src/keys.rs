@@ -18,10 +18,36 @@ mod sys {
     pub fn down(vk: i32) -> bool {
         unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
     }
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetForegroundWindow() -> isize;
+        fn GetClassNameW(hwnd: isize, buf: *mut u16, max: i32) -> i32;
+        fn GetWindowTextW(hwnd: isize, buf: *mut u16, max: i32) -> i32;
+    }
+    /// La fenetre au premier plan est-elle celle de la partie League ? (classe « RiotWindowClass »)
+    pub fn game_focused() -> bool {
+        unsafe {
+            let h = GetForegroundWindow();
+            if h == 0 {
+                return false;
+            }
+            let mut b = [0u16; 128];
+            let n = GetClassNameW(h, b.as_mut_ptr(), 128);
+            let class = String::from_utf16_lossy(&b[..n.max(0) as usize]);
+            if class == "RiotWindowClass" {
+                return true;
+            }
+            let n = GetWindowTextW(h, b.as_mut_ptr(), 128);
+            String::from_utf16_lossy(&b[..n.max(0) as usize]).starts_with("League of Legends (TM)")
+        }
+    }
 }
 #[cfg(not(windows))]
 mod sys {
     pub fn down(_vk: i32) -> bool {
+        false
+    }
+    pub fn game_focused() -> bool {
         false
     }
 }
@@ -66,9 +92,24 @@ pub fn start(cb: impl Fn(&'static str) + Send + 'static) {
                 prev.insert(name, d);
             }
             // Tab (tableau des scores de League) : affiche les ecarts d'or par voie tant que la touche est tenue
+            // On ignore la touche quand Alt, Ctrl ou Windows est tenu (Alt+Tab pour changer de fenetre)
+            // ou quand la partie n'est pas au premier plan ; le relachement n'est envoye que si l'appui l'a ete.
             let tab = sys::down(LANES_KEY.load(Ordering::Relaxed) as i32);
-            if tab != prev.get("TAB").copied().unwrap_or(false) {
-                cb(if tab { "TD" } else { "TU" });
+            let was = prev.get("TAB").copied().unwrap_or(false);
+            let sent = prev.get("TABSENT").copied().unwrap_or(false);
+            if tab && !was {
+                let mods = alt || ctrl || sys::down(0x5B) || sys::down(0x5C);
+                if !mods && sys::game_focused() {
+                    cb("TD");
+                    prev.insert("TABSENT", true);
+                }
+            } else if !tab && was && sent {
+                cb("TU");
+                prev.insert("TABSENT", false);
+            } else if tab && sent && (alt || !sys::game_focused()) {
+                // Alt+Tab pendant que la touche est tenue : on relache tout de suite
+                cb("TU");
+                prev.insert("TABSENT", false);
             }
             prev.insert("TAB", tab);
             // Alt+I : suggestion du prochain objet

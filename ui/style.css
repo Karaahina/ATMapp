@@ -247,7 +247,7 @@ body.many:not(.cards) #board { grid-template-columns: minmax(0, 1fr); }
 #timers:empty { display: none; }
 .tm { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #1a1e2e; border: 1px solid var(--line); color: var(--text); }
 .tm i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.tm.dr i { background: #e8914a; } .tm.he i { background: #b07cff; } .tm.ba i { background: #d65bd0; } .tm.in i { background: #5aa7ff; }
+.tm.gr i { background: #8f5cff; } .tm.dr i { background: #e8914a; } .tm.he i { background: #b07cff; } .tm.ba i { background: #d65bd0; } .tm.in i { background: #5aa7ff; }
 .tm b { font-variant-numeric: tabular-nums; color: var(--gold); }
 .tm small { color: var(--muted); font-weight: 600; }
 .tm.soon { border-color: var(--gold); background: rgba(243,201,105,.14); }
@@ -478,3 +478,17 @@ body.hud #lanes.hw { max-width: none; }
 .ln2 .g.up { color: #4fd18b; border-color: rgba(79, 209, 139, .8); box-shadow: 0 0 10px rgba(79, 209, 139, .35); }
 .ln2 .g.dn { color: #ff4f6e; border-color: rgba(255, 79, 110, .8); box-shadow: 0 0 10px rgba(255, 79, 110, .35); }
 .ln2 .g.eq { color: #f5c86a; border-color: rgba(245, 200, 106, .7); }
+
+/* notifications empilees : la plus recente devant, les precedentes juste derriere (decalees et estompees) */
+#alerts { display: grid !important; gap: 0; padding-bottom: 18px; }
+#alerts .al { grid-area: 1 / 1; position: relative; transform-origin: top center; transition: transform .25s ease, opacity .25s ease; }
+#alerts .al:nth-child(1) { z-index: 3; }
+#alerts .al:nth-child(2) { z-index: 2; transform: translateY(9px) scale(.95); opacity: .7; animation: none; }
+#alerts .al:nth-child(3) { z-index: 1; transform: translateY(18px) scale(.9); opacity: .45; animation: none; }
+#alerts .al:nth-child(n+2) span, #alerts .al:nth-child(n+2) i { visibility: hidden; }
+#alerts .al:nth-child(n+4) { display: none; }
+
+/* selection : allie anonyme (pseudo masque) */
+.card.anon .c-stats { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.card.anon .tg { font-size: 11px; padding: 2px 7px; border-radius: 4px; background: rgba(255, 255, 255, .08); color: #e6e3dc; }
+.card.anon .tg.good { background: rgba(91, 141, 239, .18); } .card.anon .tg.info { background: rgba(200, 170, 110, .2); } .card.anon .tg.warn { background: rgba(224, 96, 90, .16); }

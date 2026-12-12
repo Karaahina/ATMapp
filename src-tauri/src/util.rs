@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 static DIR: OnceLock<PathBuf> = OnceLock::new();
+/// Nom du journal : atmapp.log (ATMapp) ou collector.log (Collector)
+pub static LOG_NAME: OnceLock<&'static str> = OnceLock::new();
 
 /// Dossier des donnees (cle Riot, stats, cache, config, historique).
 /// 1) "donnees" a cote de l'exe  2) "donnees" a la racine du projet (compilation sur ce PC)  3) cree a cote de l'exe
@@ -34,7 +36,7 @@ pub fn path(name: &str) -> PathBuf {
 
 pub fn log(m: &str) {
     let line = format!("{} {}\n", chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ"), m);
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path("atmapp.log")) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path(LOG_NAME.get().copied().unwrap_or("atmapp.log"))) {
         let _ = f.write_all(line.as_bytes());
     }
 }

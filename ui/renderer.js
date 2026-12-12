@@ -90,7 +90,8 @@ function cdFor(p, key) {
   const haste = (isAram ? 70 : 0) + (hasBoots(p) ? 10 : 0) + (hasCosmic(p) ? 18 : 0);
   return Math.round((baseCd(key) * 100) / (100 + haste));
 }
-function cdText(k, t) { const e = spellEnd.get(k); return e && e > t ? fmtT(e - t) : ''; }
+// regle Riot : pas de suivi des temps de recharge des sorts d'invocateur adverses (ni chrono manuel)
+function cdText() { return ''; }
 function spellImg(s, p, slot) {
   const key = spellKey(s);
   if (!key) return '<i></i>';
@@ -469,11 +470,9 @@ let augMap = {};
 window.api.augments().then((m) => { augMap = m || {}; lastAdviceHtml = ''; if (last) renderAdvice(last, lastMe); }).catch(() => {});
 function augChip(x, mode) {
   const a = augMap[x.k] || {};
-  const stat = mode === 'arena' ? `place ${x.pl} · ${x.f} % 1er` : `${x.f} % win`;
-  const good = mode === 'arena' ? x.pl <= 4 : x.f >= 50;
-  // tier facon DPM (S / A / B / C) : place moyenne en Arena, taux de victoire en Mayhem
-  const tier = mode === 'arena' ? (x.pl <= 3.2 ? 'S' : x.pl <= 3.9 ? 'A' : x.pl <= 4.6 ? 'B' : 'C') : (x.f >= 56 ? 'S' : x.f >= 52 ? 'A' : x.f >= 47 ? 'B' : 'C');
-  return `<div class="aug r${a.r || 0}" title="${esc(a.n || 'Augment ' + x.k)} · ${x.g} parties"><i class="atier t${tier}">${tier}</i>${a.i ? `<img src="${esc(a.i)}" alt="">` : '<span class="ai"></span>'}<span class="an">${esc(a.n || 'Augment #' + x.k)}</span><small class="${good ? 'pos' : 'neg'}">${stat} · ${x.g}</small></div>`;
+  // regles Riot : pas de resultats (winrate, place, tier) pour les augments, seulement le nombre de parties
+  const stat = `${x.g} parties`, good = true, tier = '';
+  return `<div class="aug r${a.r || 0}" title="${esc(a.n || 'Augment ' + x.k)} · ${x.g} parties">${a.i ? `<img src="${esc(a.i)}" alt="">` : '<span class="ai"></span>'}<span class="an">${esc(a.n || 'Augment #' + x.k)}</span><small class="${good ? 'pos' : 'neg'}">${stat} · ${x.g}</small></div>`;
 }
 function arenaHtml(mine) {
   const d = builds && builds.arena;
@@ -482,10 +481,9 @@ function arenaHtml(mine) {
     return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">Collecte ${label} en cours : ${d ? d.matches : 0} parties analysées${d && d.patch ? ' (patch ' + d.patch + ')' : ''}. Pas encore assez de données sur ${esc(mine.championName)} (le collecteur cherche les parties ${label} des joueurs déjà vus).</small></div></div>`;
   }
   const head = d.mode === 'arena' ? `place moyenne ${d.pl} · ${d.f} % de 1res places` : `${d.f} % de victoires`;
-  const items = (d.items || []).map((x) => `<div class="bi" title="${x.g} parties"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small class="${d.mode === 'arena' ? (x.pl <= 4 ? 'pos' : 'neg') : (x.f >= 50 ? 'pos' : 'neg')}">${d.mode === 'arena' ? x.pl : x.f + ' %'}</small></div>`).join('');
+  const items = (d.items || []).map((x) => `<div class="bi" title="${x.g} parties"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small class="${d.mode === 'arena' ? '' : (x.f >= 50 ? 'pos' : 'neg')}">${d.mode === 'arena' ? x.g + ' p.' : x.f + ' %'}</small></div>`).join('');
   return `<div class="adv-row adv-b arena"><div class="adv-l"><b>${label} · ${esc(mine.championName)}</b><div class="adv-c"><span class="dc">${d.g} parties · ${head} · patch ${esc(d.patch)}</span></div></div></div>
     <div class="adv-row arena"><div class="adv-l"><b>Augments les plus pris</b><div class="augs">${(d.aug.pop || []).map((x) => augChip(x, d.mode)).join('')}</div></div></div>
-    <div class="adv-row arena"><div class="adv-l"><b>Augments aux meilleurs résultats</b><div class="augs">${(d.aug.best || []).map((x) => augChip(x, d.mode)).join('')}</div></div>
     <div class="adv-i bset">${items}</div></div>`;
 }
 let lastAdviceHtml = '';
@@ -845,29 +843,6 @@ const setCap = (on) => { if (on !== capOn) { capOn = on; window.api.capture(on);
 boardEl.addEventListener('mousemove', (e) => setCap(!!(e.target.closest && e.target.closest('.sp'))));
 boardEl.addEventListener('mouseleave', () => setCap(false));
 function findPlayer(k) { return last && last.allPlayers ? last.allPlayers.find((p) => pkey(p) === k) : null; }
-boardEl.addEventListener('click', (e) => {
-  const sp = e.target.closest && e.target.closest('.sp');
-  if (!sp) return;
-  const t = liveTime();
-  if (cdText(sp.dataset.k, t)) { spellEnd.delete(sp.dataset.k); }
-  else {
-    const p = findPlayer(sp.dataset.k.split('|')[0]);
-    spellEnd.set(sp.dataset.k, t + (p ? cdFor(p, sp.dataset.sp) : 300));
-  }
-  lastBoardHtml = '';
-  if (last) render(last);
-  tick();
-});
-boardEl.addEventListener('contextmenu', (e) => {
-  const sp = e.target.closest && e.target.closest('.sp');
-  if (!sp) return;
-  e.preventDefault();
-  const pk = sp.dataset.k.split('|')[0];
-  const pl = findPlayer(pk);
-  manualCosmic.set(pk, pl ? !hasCosmic(pl) : true);
-  lastBoardHtml = '';
-  if (last) render(last);
-});
 
 // F6 = flash du joueur survole, F7 = son autre sort (touches lues meme pendant la partie)
 let hoverRow = '';
@@ -876,6 +851,7 @@ boardEl.addEventListener('mouseleave', () => { hoverRow = ''; });
 window.api.onHotSpell((n) => {
   if (n === 9) { toggleView(); return; }
   if (n === 10) { toggleLadder(); return; }
+  return; // F6 / F7 (chrono des sorts adverses) retires : interdit par les regles Riot
   const p = hoverRow && findPlayer(hoverRow);
   if (!p) return;
   const sp = p.summonerSpells || {};

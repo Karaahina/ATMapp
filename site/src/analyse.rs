@@ -164,14 +164,20 @@ struct Note {
     tip: String,
 }
 
+fn games_sorted<'a>(v: &'a [&'a G]) -> Vec<&'a &'a G> {
+    let mut out: Vec<&&G> = v.iter().collect();
+    out.sort_by_key(|g| g.ts);
+    out
+}
+
 fn lane_tip(role: &str) -> &'static str {
     match role {
-        "TOP" => "Avant le niveau 6, reste près de ta tour quand ta vague est chez toi et ne trade que quand l'adversaire va chercher un sbire.",
-        "JUNGLE" => "Commence ton chemin du côté où ta lane gagne, et note l'heure du premier gank adverse pour deviner son chemin.",
-        "MIDDLE" => "Pousse ta vague avant de bouger : un mid qui part sans pousser perd des sbires et des plaques à chaque roam.",
-        "BOTTOM" => "Joue autour du niveau 2 (première vague + 3 sbires de la deuxième) et recule quand ton support n'est plus visible.",
-        "UTILITY" => "Place ta ward de rivière avant la 3e minute et engage seulement quand ton ADC peut suivre.",
-        _ => "Concentre-toi sur les 10 premières minutes : chaque vague et chaque mort comptent double.",
+        "TOP" => "Avant le niveau 6, reste près de ta tour quand la vague est chez toi, et échange seulement quand l'adversaire va chercher un sbire.",
+        "JUNGLE" => "Commence du côté de la lane qui gagne, et note quand le jungler adverse apparaît pour deviner son chemin.",
+        "MIDDLE" => "Pousse ta vague avant de bouger. Si tu pars sans pousser, tu perds des sbires et des plaques.",
+        "BOTTOM" => "Joue le niveau 2 (première vague et trois sbires de la deuxième) et recule quand ton support n'est plus visible.",
+        "UTILITY" => "Pose ta balise de rivière avant 3 min et n'engage que si ton ADC peut suivre.",
+        _ => "Concentre-toi sur les 10 premières minutes.",
     }
 }
 
@@ -212,9 +218,9 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
     let rf = role_fr(&main_role);
     if let Some(x) = gd15 {
         if x < -250.0 {
-            weak.push(Note { sev: -x / 500.0, title: "Tu sors de ta lane en retard".into(), fact: format!("{} or à 15 min face à ton vis-à-vis, en moyenne.", r0(x)), tip: lane_tip(&main_role).into() });
+            weak.push(Note { sev: -x / 500.0, title: "Retard en sortie de lane".into(), fact: format!("{} or à 15 min face à ton vis-à-vis, en moyenne.", r0(x)), tip: lane_tip(&main_role).into() });
         } else if x > 250.0 {
-            strong.push(Note { sev: x / 500.0, title: "Tu gagnes ta lane".into(), fact: format!("+{} or à 15 min face à ton vis-à-vis, en moyenne.", r0(x)), tip: String::new() });
+            strong.push(Note { sev: x / 500.0, title: "Avance en sortie de lane".into(), fact: format!("+{} or à 15 min face à ton vis-à-vis, en moyenne.", r0(x)), tip: String::new() });
         }
     }
     if main_role != "UTILITY" {
@@ -222,12 +228,12 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
             if x < -4.0 {
                 weak.push(Note {
                     sev: -x / 8.0,
-                    title: "Tu perds la guerre des sbires".into(),
-                    fact: format!("{} sbires de retard à 10 min sur ton vis-à-vis.", r0(-x)),
-                    tip: "10 minutes de last hit en partie personnalisée avant de lancer une ranked : vise 80 sbires à 10 min, sans sorts.".into(),
+                    title: "Moins de sbires que ton vis-à-vis".into(),
+                    fact: format!("{} sbires de retard à 10 min, en moyenne.", r0(-x)),
+                    tip: "Fais 10 minutes de last hit en partie d'entraînement avant tes ranked, sans utiliser tes sorts. Repère : 80 sbires à 10 min.".into(),
                 });
             } else if x > 5.0 {
-                strong.push(Note { sev: x / 8.0, title: "Tu farmes mieux que ton adversaire".into(), fact: format!("+{} sbires à 10 min en moyenne.", r0(x)), tip: String::new() });
+                strong.push(Note { sev: x / 8.0, title: "Plus de sbires que ton vis-à-vis".into(), fact: format!("+{} sbires à 10 min, en moyenne.", r0(x)), tip: String::new() });
             }
         }
     }
@@ -235,9 +241,9 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
         if csm < tc - 0.8 {
             weak.push(Note {
                 sev: (tc - csm) / 1.5,
-                title: "Tu laisses trop d'or sur la carte".into(),
-                fact: format!("{} sbires par minute, l'objectif en {rf} est {}.", r1(csm), tc),
-                tip: "Entre deux combats, reviens toujours sur la vague la plus proche avant de chercher autre chose.".into(),
+                title: "Farm trop bas".into(),
+                fact: format!("{} sbires par minute (repère en {rf} : {}).", r1(csm), tc),
+                tip: "Après un combat ou un objectif, reprends la vague la plus proche avant de faire autre chose.".into(),
             });
         }
     }
@@ -245,94 +251,213 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
         if x > t.early + 0.2 {
             weak.push(Note {
                 sev: (x - t.early) / 0.8,
-                title: "Tu meurs trop tôt".into(),
-                fact: format!("{} morts avant 14 min par partie.", r1(x)),
-                tip: "Achète une balise de contrôle à chaque retour et regarde la mini-carte à chaque vague : si le jungler adverse n'est pas visible, recule.".into(),
+                title: "Morts avant 14 min".into(),
+                fact: format!("{} par partie en moyenne (repère : {} au maximum).", r1(x), t.early),
+                tip: "Achète une balise de contrôle à chaque retour. Quand le jungler adverse n'est pas visible, n'échange pas loin de ta tour.".into(),
             });
         } else if x < t.early - 0.4 {
-            strong.push(Note { sev: (t.early - x) / 0.8, title: "Tu ne donnes rien en début de partie".into(), fact: format!("Seulement {} mort avant 14 min par partie.", r1(x)), tip: String::new() });
+            strong.push(Note { sev: (t.early - x) / 0.8, title: "Peu de morts en début de partie".into(), fact: format!("{} mort avant 14 min par partie, en moyenne.", r1(x)), tip: String::new() });
         }
     }
     if vpm < t.vpm * 0.8 {
         weak.push(Note {
             sev: (t.vpm - vpm) / t.vpm * 2.0,
-            title: "Tu joues dans le noir".into(),
-            fact: format!("{} de score de vision par minute, l'objectif en {rf} est {}.", r2(vpm), t.vpm),
-            tip: "Pose tes deux balises jaunes dès qu'elles sont prêtes et garde une balise de contrôle sur toi toute la partie.".into(),
+            title: "Vision faible".into(),
+            fact: format!("{} de score de vision par minute (repère en {rf} : {}).", r2(vpm), t.vpm),
+            tip: "Pose tes balises jaunes dès qu'elles sont rechargées et garde une balise de contrôle dans ton inventaire.".into(),
         });
     } else if vpm > t.vpm * 1.25 {
-        strong.push(Note { sev: vpm / t.vpm - 1.0, title: "Tu éclaires la carte".into(), fact: format!("{} de vision par minute.", r2(vpm)), tip: String::new() });
+        strong.push(Note { sev: vpm / t.vpm - 1.0, title: "Bonne vision".into(), fact: format!("{} de vision par minute.", r2(vpm)), tip: String::new() });
     }
     if kp < t.kp - 8.0 {
         weak.push(Note {
             sev: (t.kp - kp) / 20.0,
-            title: "Tu es loin des combats".into(),
-            fact: format!("{} % de participation aux kills, l'objectif en {rf} est {} %.", r0(kp), t.kp),
-            tip: "Quand un dragon ou un héraut apparaît dans moins d'une minute, sois déjà en route avec ta vague poussée.".into(),
+            title: "Peu présent dans les combats".into(),
+            fact: format!("{} % de participation aux kills (repère en {rf} : {} %).", r0(kp), t.kp),
+            tip: "Une minute avant un dragon ou un héraut, pousse ta vague et va vers l'objectif.".into(),
         });
     } else if kp > t.kp + 8.0 {
-        strong.push(Note { sev: (kp - t.kp) / 20.0, title: "Tu es dans tous les combats".into(), fact: format!("{} % de participation aux kills.", r0(kp)), tip: String::new() });
+        strong.push(Note { sev: (kp - t.kp) / 20.0, title: "Présent dans les combats".into(), fact: format!("{} % de participation aux kills.", r0(kp)), tip: String::new() });
     }
     if let Some(ts) = t.dshare {
         if dshare < ts - 5.0 {
             weak.push(Note {
                 sev: (ts - dshare) / 10.0,
-                title: "Tu fais peu de dégâts pour ton rôle".into(),
-                fact: format!("{} % des dégâts de ton équipe, l'objectif en {rf} est {} %.", r0(dshare), ts),
-                tip: "En combat, place-toi pour frapper la cible la plus proche sans risque plutôt que d'attendre l'ouverture parfaite.".into(),
+                title: "Peu de dégâts pour ton rôle".into(),
+                fact: format!("{} % des dégâts de ton équipe (repère en {rf} : {} %).", r0(dshare), ts),
+                tip: "En combat, tape la cible la plus proche que tu peux atteindre sans risque, au lieu d'attendre une ouverture sur le carry.".into(),
             });
         }
     }
     if throws.len() >= 2 {
         weak.push(Note {
             sev: throws.len() as f64 * 0.6,
-            title: "Tu perds des parties déjà gagnées".into(),
-            fact: format!("{} défaites alors que tu avais plus de 700 or d'avance à 15 min.", throws.len()),
-            tip: "Avec de l'avance, transforme-la en objectifs : tour, dragon, héraut. Une avance qui ne prend rien finit par fondre.".into(),
+            title: "Parties perdues avec de l'avance".into(),
+            fact: format!("{} défaites avec plus de 700 or d'avance à 15 min.", throws.len()),
+            tip: "Quand tu as de l'avance, dépense-la sur une tour, un dragon ou le héraut plutôt que de chercher des kills.".into(),
         });
     }
     if comebacks.len() >= 2 {
-        strong.push(Note { sev: comebacks.len() as f64 * 0.5, title: "Tu ne lâches jamais".into(), fact: format!("{} victoires après avoir été à plus de 700 or de retard à 15 min.", comebacks.len()), tip: String::new() });
+        strong.push(Note { sev: comebacks.len() as f64 * 0.5, title: "Parties remontées".into(), fact: format!("{} victoires après avoir été à plus de 700 or de retard à 15 min.", comebacks.len()), tip: String::new() });
     }
-    // aucun point faible net : on montre quand meme la stat la plus basse par rapport a l'objectif du role
-    if weak.is_empty() && lane.len() >= 3 {
+    // ---- conseils supplementaires ----
+    let wr_v = |v: &[&&G]| v.iter().filter(|g| g.win).count() as f64 * 100.0 / v.len().max(1) as f64;
+    // pool de champions
+    let mut per_champ: BTreeMap<String, Vec<&&G>> = BTreeMap::new();
+    for g in &set {
+        per_champ.entry(g.champ_name.clone()).or_default().push(g);
+    }
+    if set.len() >= 12 && per_champ.len() as f64 >= set.len() as f64 * 0.5 {
+        weak.push(Note {
+            sev: 0.9,
+            title: "Trop de champions différents".into(),
+            fact: format!("{} champions sur tes {} dernières parties.", per_champ.len(), set.len()),
+            tip: "Limite-toi à 2 ou 3 champions par rôle pour connaître leurs matchups et leurs builds par cœur.".into(),
+        });
+    }
+    // meilleur et pire champion (au moins 4 parties)
+    let mut cw: Vec<(String, usize, f64)> = per_champ.iter().filter(|(_, v)| v.len() >= 4).map(|(c, v)| (c.clone(), v.len(), wr_v(v))).collect();
+    cw.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap());
+    if let Some((c, n, w)) = cw.first().filter(|x| x.2 >= 60.0) {
+        strong.push(Note { sev: (w - 50.0) / 15.0, title: format!("{c}, ton meilleur champion"), fact: format!("{} % de victoires sur {n} parties.", r0(*w)), tip: String::new() });
+    }
+    if let Some((c, n, w)) = cw.last().filter(|x| x.2 <= 35.0) {
+        weak.push(Note {
+            sev: (50.0 - w) / 20.0,
+            title: format!("{c} en difficulté"),
+            fact: format!("{} % de victoires sur {n} parties.", r0(*w)),
+            tip: format!("Mets {c} de côté en classé quelques jours, ou relis son build et ses matchups dans Tierlist & Builds."),
+        });
+    }
+    // morts sur toute la partie
+    let dpg = d / n;
+    if dpg > 6.5 {
+        weak.push(Note {
+            sev: (dpg - 5.0) / 3.0,
+            title: "Trop de morts".into(),
+            fact: format!("{} morts par partie en moyenne.", r1(dpg)),
+            tip: "Avant d'avancer sans vision, compte les ennemis visibles. S'il en manque deux ou plus, reste derrière ta vague.".into(),
+        });
+    } else if dpg < 3.5 && set.len() >= 5 {
+        strong.push(Note { sev: (4.0 - dpg) / 2.0, title: "Peu de morts".into(), fact: format!("{} morts par partie en moyenne.", r1(dpg)), tip: String::new() });
+    }
+    // retard d'experience
+    if let Some(x) = avg(set.iter().filter_map(|g| g.xpd15.map(|v| v as f64))) {
+        if x < -400.0 {
+            weak.push(Note {
+                sev: -x / 800.0,
+                title: "Retard d'expérience".into(),
+                fact: format!("{} d'expérience à 15 min face à ton vis-à-vis.", r0(x)),
+                tip: "Rentre à la base quand ta vague pousse vers l'adversaire, pas quand elle arrive sous ta tour.".into(),
+            });
+        }
+    }
+    // parties longues
+    let long: Vec<&&G> = set.iter().filter(|g| g.mins >= 32.0).collect();
+    if long.len() >= 4 {
+        let w = wr_v(&long);
+        if w <= 40.0 {
+            weak.push(Note {
+                sev: (50.0 - w) / 20.0,
+                title: "Parties longues perdues".into(),
+                fact: format!("{} % de victoires au-delà de 32 min ({} parties).", r0(w), long.len()),
+                tip: "En fin de partie, ne va pas seul sur un côté sans vision. Une mort à ce moment-là coûte souvent le Nashor ou un inhibiteur.".into(),
+            });
+        } else if w >= 62.0 {
+            strong.push(Note { sev: (w - 50.0) / 20.0, title: "Bon en fin de partie".into(), fact: format!("{} % de victoires au-delà de 32 min ({} parties).", r0(w), long.len()), tip: String::new() });
+        }
+    }
+    // enchainement des defaites
+    let mut chrono: Vec<&&G> = games_sorted(&set);
+    chrono.dedup_by(|a, b| a.id == b.id);
+    let after_loss: Vec<&&G> = chrono.windows(2).filter(|w| !w[0].win).map(|w| w[1]).collect();
+    if after_loss.len() >= 5 {
+        let w = wr_v(&after_loss);
+        if w <= 38.0 {
+            weak.push(Note {
+                sev: (50.0 - w) / 15.0,
+                title: "Séries de défaites".into(),
+                fact: format!("{} % de victoires dans la partie qui suit une défaite.", r0(w)),
+                tip: "Après deux défaites de suite, fais une pause d'un quart d'heure avant de relancer.".into(),
+            });
+        }
+    }
+    // changements de role
+    if lane.len() >= 10 {
+        let share = roles.get(&main_role).copied().unwrap_or(0) as f64 / lane.len() as f64;
+        if share < 0.5 {
+            weak.push(Note {
+                sev: 0.7,
+                title: "Beaucoup de changements de rôle".into(),
+                fact: format!("{} % de tes parties en {rf}, ton rôle principal.", r0(share * 100.0)),
+                tip: "Choisis un rôle principal et un secondaire en sélection, et évite de remplir.".into(),
+            });
+        }
+    }
+    // solo kills
+    if solo >= 1.5 {
+        strong.push(Note { sev: solo / 2.0, title: "Duels gagnés".into(), fact: format!("{} kills en solo par partie.", r1(solo)), tip: String::new() });
+    }
+
+    // si peu de points faibles : on ajoute les stats les plus basses par rapport a l'objectif du role (jusqu'a 3 conseils)
+    if weak.len() < 3 && lane.len() >= 3 {
         let mut c: Vec<(f64, Note)> = vec![(
             vpm / t.vpm,
-            Note { sev: 0.0, title: "Ton prochain palier : la vision".into(), fact: format!("{} de vision par minute pour un objectif de {} en {rf}.", r2(vpm), t.vpm), tip: "Remplace ta balise jaune par l'oracle dès le premier retour si tu joues support ou jungle, et pose une balise de contrôle par retour.".into() },
+            Note { sev: 0.0, title: "À travailler : la vision".into(), fact: format!("{} de score de vision par minute (repère en {rf} : {}).", r2(vpm), t.vpm), tip: "En support ou en jungle, passe à l'oracle dès le premier retour. Dans tous les rôles, une balise de contrôle par retour.".into() },
         ), (
             kp / t.kp,
-            Note { sev: 0.0, title: "Ton prochain palier : les combats".into(), fact: format!("{} % de participation aux kills pour un objectif de {} %.", r0(kp), t.kp), tip: "Regarde la carte à chaque objectif neutre : arriver 20 secondes plus tôt suffit souvent à transformer un combat.".into() },
+            Note { sev: 0.0, title: "À travailler : les combats".into(), fact: format!("{} % de participation aux kills (repère : {} %).", r0(kp), t.kp), tip: "Regarde la carte avant chaque objectif neutre et arrive avec 20 secondes d'avance.".into() },
         )];
         if let Some(tc) = t.csm {
-            c.push((csm / tc, Note { sev: 0.0, title: "Ton prochain palier : le farm".into(), fact: format!("{} sbires par minute pour un objectif de {} en {rf}.", r1(csm), tc), tip: "Après chaque combat ou objectif, reprends la vague la plus proche avant de retourner en base.".into() }));
+            c.push((csm / tc, Note { sev: 0.0, title: "À travailler : le farm".into(), fact: format!("{} sbires par minute (repère en {rf} : {}).", r1(csm), tc), tip: "Après chaque combat ou objectif, reprends la vague la plus proche avant de rentrer.".into() }));
         }
         if let Some(x) = early {
-            c.push((t.early / x.max(0.1), Note { sev: 0.0, title: "Ton prochain palier : survivre plus tôt".into(), fact: format!("{} morts avant 14 min par partie.", r1(x)), tip: "Avant chaque trade, demande-toi où est le jungler adverse. Sans réponse, attends.".into() }));
+            c.push((t.early / x.max(0.1), Note { sev: 0.0, title: "À travailler : le début de partie".into(), fact: format!("{} morts avant 14 min par partie.", r1(x)), tip: "Avant chaque échange, cherche le jungler adverse sur la carte. Si tu ne sais pas où il est, attends.".into() }));
         }
         c.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        if let Some((_, n)) = c.into_iter().next() {
-            weak.push(n);
+        let need = 3 - weak.len();
+        // pas deux fois le meme sujet (ex. « Morts avant 14 min » et « le début de partie »)
+        let topic = |t: &str| -> &'static str {
+            let t = t.to_lowercase();
+            if t.contains("vision") || t.contains("balise") { "vision" } else if t.contains("farm") || t.contains("sbire") { "farm" } else if t.contains("14 min") || t.contains("début") { "early" } else if t.contains("combat") || t.contains("participation") { "kp" } else { "" }
+        };
+        let mut added = 0;
+        for (ratio, n) in c.into_iter() {
+            if added >= need || ratio >= 1.0 {
+                break;
+            }
+            let tp = topic(&n.title);
+            if !weak.iter().any(|w| w.title == n.title || (!tp.is_empty() && topic(&w.title) == tp)) {
+                weak.push(n);
+                added += 1;
+            }
         }
     }
     weak.sort_by(|a, b| b.sev.partial_cmp(&a.sev).unwrap());
     strong.sort_by(|a, b| b.sev.partial_cmp(&a.sev).unwrap());
-    let note_js = |v: &[Note]| -> Value { json!(v.iter().map(|x| json!({ "title": x.title, "fact": x.fact, "tip": x.tip })).collect::<Vec<_>>()) };
+    let note_js = |v: &[Note]| -> Value { json!(v.iter().map(|x| json!({ "title": fr_nums(&x.title), "fact": fr_nums(&x.fact), "tip": fr_nums(&x.tip) })).collect::<Vec<_>>()) };
 
     // verdict
     let g15 = gd15.unwrap_or(0.0);
     let (verdict, sub) = if lane.len() < 3 {
-        ("Pas encore assez de parties classées sur la Faille".to_string(), "Joue quelques ranked puis relance l'analyse.".to_string())
-    } else if g15 > 300.0 && wr >= 50.0 {
-        ("Domine sa lane et le confirme".into(), "Les avances prises tôt se transforment en victoires.".into())
-    } else if g15 > 300.0 {
-        ("Gagne sa lane, puis perd la partie".into(), "Le retard ne vient pas de la lane : c'est la suite qui coûte des parties.".into())
-    } else if g15 < -300.0 && wr >= 50.0 {
-        ("Perd sa lane mais retourne les parties".into(), "Le milieu et la fin de partie compensent des débuts difficiles.".into())
-    } else if g15 < -300.0 {
-        ("La lane fait mal, et tout part de là".into(), "Corriger les 15 premières minutes changera le plus de résultats.".into())
+        ("Pas encore assez de parties classées sur la Faille".to_string(), "Joue quelques ranked, puis relance l'analyse.".to_string())
     } else {
-        ("Régulier en lane, tout se joue sur les détails".into(), "Ni avance ni retard à 15 min : les points ci-dessous feront la différence.".into())
+        let v = format!("{wins} victoires sur {} parties", n as usize);
+        let g = r0(g15);
+        let s = if g15 > 300.0 && wr >= 50.0 {
+            format!("En moyenne +{g} or à 15 min sur ton vis-à-vis, et l'avance se transforme en victoires.")
+        } else if g15 > 300.0 {
+            format!("Tu sors de lane avec +{g} or en moyenne, mais la suite de la partie te coûte des victoires.")
+        } else if g15 < -300.0 && wr >= 50.0 {
+            format!("Tu sors de lane avec {g} or de retard en moyenne, et tu gagnes quand même la majorité de tes parties.")
+        } else if g15 < -300.0 {
+            format!("Tu sors de lane avec {g} or de retard en moyenne. C'est là qu'il y a le plus à gagner.")
+        } else {
+            format!("Lanes équilibrées ({}{g} or à 15 min en moyenne). Les points ci-dessous font la différence.", if g15 >= 0.0 { "+" } else { "" })
+        };
+        (v, s)
     };
+
 
     // ---- carte des matchups : mes champions x archetype adverse ----
     const ARCH: [&str; 6] = ["Tank", "Fighter", "Assassin", "Mage", "Marksman", "Support"];
@@ -445,7 +570,7 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
         },
         "targets": { "csm": t.csm, "vpm": t.vpm, "kp": t.kp, "dshare": t.dshare, "early": t.early },
         "verdict": verdict,
-        "verdict_sub": sub,
+        "verdict_sub": fr_nums(&sub),
         "weak": note_js(&weak[..weak.len().min(3)]),
         "strong": note_js(&strong[..strong.len().min(3)]),
         "grid": { "arch": ARCH, "rows": grid },
@@ -454,4 +579,49 @@ pub fn report(games: &[G], dd: &Dd) -> Value {
         "form": games.iter().take(20).map(|g| g.win).collect::<Vec<_>>(),
         "wrapped": wrapped,
     })
+}
+
+/// Nombres a la francaise dans un texte : 1.8 -> 1,8 et 12345 -> 12 345
+pub fn fr_nums(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_digit() && (i == 0 || !(c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '.' || c[i - 1] == ':')) {
+            let st = i;
+            while i < c.len() && c[i].is_ascii_digit() {
+                i += 1;
+            }
+            let int: String = c[st..i].iter().collect();
+            let mut grouped = String::new();
+            let n = int.len();
+            for (k, ch) in int.chars().enumerate() {
+                if k > 0 && (n - k) % 3 == 0 && n >= 4 {
+                    grouped.push('\u{a0}');
+                }
+                grouped.push(ch);
+            }
+            out.push_str(&grouped);
+            if i + 1 < c.len() && c[i] == '.' && c[i + 1].is_ascii_digit() {
+                out.push(',');
+                i += 1;
+                while i < c.len() && c[i].is_ascii_digit() {
+                    out.push(c[i]);
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod fr_tests {
+    #[test]
+    fn nombres() {
+        assert_eq!(super::fr_nums("1.8 par partie, +1208 or, 12:30, x2"), "1,8 par partie, +1\u{a0}208 or, 12:30, x2");
+    }
 }

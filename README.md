@@ -4,11 +4,12 @@ Copie de DPM (dpm.lol) en **Rust (Tauri)** : une seule appli légère qui regrou
 (tableau de bord, détail des parties, tierlist, classements…) et les overlays en jeu.
 
 ## Lancer
-- **`ATMapp.bat`** : ferme ATM s'il est ouvert, le met à jour si le code a changé (journal dans `build-log.txt`), puis le lance.
+- **`ATMapp.bat`** : l'appli (fenêtre + overlays), sans collecte. Ferme ATMapp s'il est ouvert, le met à jour si le code a changé (journal dans `build-log.txt`), puis le lance.
   En cas d'échec de la mise à jour, la version précédente se lance quand même.
 - `cle-riot.bat` : colle ta clé Riot du jour (copiée avec Ctrl+C).
 - `installer-ffmpeg.bat` (une fois) : pour enregistrer tes parties.
 - Fermer la fenêtre ATM ferme aussi les overlays (option « continuer en arrière-plan » dans Réglages).
+- **`Collector.bat`** : lance **Collector**, le programme à part qui collecte des parties (tous les rangs, 4 régions) dans `donnees/stats.json`. Sans fenêtre : icône près de l'horloge (nombre de parties, journal `donnees/collector.log`, Quitter). ATMapp lit ces statistiques et se met à jour tout seul.
 - Mode démo : `ATMapp.bat --demo` (données fictives).
 
 ## Fenêtre principale (comme DPM)

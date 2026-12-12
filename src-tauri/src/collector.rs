@@ -1,6 +1,7 @@
 // Collecte de parties classees de haut rang via l'API Riot et calcul de statistiques locales :
 // builds (objets), runes, sorts d'invocateur, ordre des competences et matchups par champion.
-// Tout est stocke dans donnees/stats.json, remis a zero a chaque nouveau patch.
+// Tout est stocke dans donnees/stats.json et n'est jamais efface (les patchs s'additionnent).
+// Collecte en parallele dans 4 grandes regions (la limite de la cle Riot compte par region), tous les rangs.
 use crate::riot::Riot;
 use crate::util::*;
 use indexmap::{IndexMap, IndexSet};
@@ -13,8 +14,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
-
-const ARENA_WINDOW: i64 = 16;
 
 fn pnum(p: &str) -> i64 {
     let mut it = p.split('.').map(|x| x.parse::<i64>().unwrap_or(0));
@@ -70,6 +69,59 @@ pub struct Champ {
     pub rw: IndexMap<String, Wg>,
     /// pages de runes completes : "primaire:4 runes|secondaire:2 runes|3 fragments"
     pub rp: IndexMap<String, Wg>,
+    /// OTP seulement : champions allies et ennemis (toute l'equipe adverse) de leurs parties
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub with: IndexMap<String, Wg>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub foes: IndexMap<String, Wg>,
+    /// face-a-face contre chaque adversaire de voie : build et deroule de la phase de lane
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub mu: IndexMap<String, Mu>,
+    /// build par poste (Pantheon support et Pantheon top ne se jouent pas pareil)
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub rb: IndexMap<String, RoleB>,
+}
+/// Build d'un champion a un poste donne
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct RoleB {
+    pub g: i64,
+    pub w: i64,
+    pub items: IndexMap<String, Wg>,
+    pub keys: IndexMap<String, Wg>,
+    pub sec: IndexMap<String, Wg>,
+    pub spells: IndexMap<String, Wg>,
+    pub skills: IndexMap<String, Wg>,
+    pub rp: IndexMap<String, Wg>,
+    pub vs: IndexMap<String, Wg>,
+    /// objets de depart (tries, "1055-2003")
+    pub start: IndexMap<String, Wg>,
+    /// montee des sorts sur les 11 premiers niveaux ("QEWQQRQEQER")
+    pub lvl: IndexMap<String, Wg>,
+    /// ordre d'achat des dernieres parties : "1|3074,3047,3078,..." (1 = victoire), 200 au plus
+    pub paths: Vec<String>,
+}
+/// Face-a-face contre un adversaire de voie
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Mu {
+    pub g: i64,
+    pub w: i64,
+    pub keys: IndexMap<String, Wg>,
+    pub items: IndexMap<String, Wg>,
+    /// avec chronologie : depart, ordre des competences, ecart d'or / de niveaux a 5-10-15-20-25 min, duels par niveau
+    pub start: IndexMap<String, Wg>,
+    pub skills: IndexMap<String, Wg>,
+    pub n: i64,
+    pub gd: Vec<i64>,
+    pub xd: Vec<i64>,
+    pub gn: Vec<i64>,
+    /// duels gagnes / perdus selon ton niveau : 1-2, 3-5, 6-8, 9-10, 11-13, 14-18
+    pub kw: Vec<i64>,
+    pub kl: Vec<i64>,
+    /// premier kill du face-a-face : gagne / parties ou il y en a eu un
+    pub fb: i64,
+    pub fbn: i64,
 }
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
@@ -115,6 +167,57 @@ pub struct Mode {
     pub champs: IndexMap<String, ModeChamp>,
     pub pu: Vec<String>,
 }
+/// Joueur « OTP » (liste des meilleurs one-tricks EUW de LegendsTracker, relue une fois par jour)
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Otp {
+    pub n: String,
+    pub t: String,
+    pub champ: String,
+    pub tier: String,
+    pub lp: i64,
+    pub g: i64,
+    pub wr: i64,
+    pub share: i64,
+    pub badge: String,
+    pub puuid: String,
+    /// derniere lecture de ses parties (secondes unix)
+    pub at: i64,
+    /// serveur (euw1, kr, na1...) et origine : « lt » (LegendsTracker) ou « video » (Challenger Replays)
+    pub reg: String,
+    pub src: String,
+}
+/// Une partie d'OTP sur son champion (affichee sur la page du champion)
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct OtpGame {
+    pub id: String,
+    pub n: String,
+    pub t: String,
+    pub tier: String,
+    pub win: bool,
+    pub k: i64,
+    pub d: i64,
+    pub a: i64,
+    pub cs: i64,
+    pub items: Vec<i64>,
+    pub key: i64,
+    pub sec: i64,
+    pub spells: Vec<i64>,
+    pub skills: String,
+    pub vs: String,
+    pub pos: String,
+    pub at: i64,
+    pub dur: i64,
+    pub reg: String,
+    pub allies: Vec<String>,
+    pub foes: Vec<String>,
+    pub start: Vec<i64>,
+    pub order: Vec<i64>,
+    pub dmg: i64,
+    pub gold: i64,
+    pub vision: i64,
+}
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Db {
@@ -125,6 +228,39 @@ pub struct Db {
     pub seen: Vec<String>,
     pub ladder: Vec<LadderE>,
     pub modes: IndexMap<String, Mode>,
+    /// parties par patch, par region et par rang (le rang du joueur qui a mene a la partie)
+    pub patches: IndexMap<String, i64>,
+    pub regions: IndexMap<String, i64>,
+    pub ranks: IndexMap<String, i64>,
+    /// victoires par champion et par rang (tierlist par rang)
+    pub tiers: IndexMap<String, IndexMap<String, Wg>>,
+    /// OTP : liste des joueurs, builds tires uniquement de leurs parties sur leur champion, dernieres parties
+    pub otp_at: i64,
+    pub otps: Vec<Otp>,
+    pub otp: IndexMap<String, Champ>,
+    pub otp_games: IndexMap<String, Vec<OtpGame>>,
+    pub otp_seen: Vec<String>,
+    /// bannissements par numero de champion, et nombre de parties classees comptees depuis
+    pub bans: IndexMap<String, i64>,
+    pub bans_n: i64,
+}
+
+/// Les 4 grandes regions de l'API (chacune a sa propre limite de requetes) : serveur de depart et routage
+const ZONES: [(&str, &str); 4] = [("euw1", "europe"), ("na1", "americas"), ("kr", "asia"), ("vn2", "sea")];
+const TIERS: [&str; 7] = ["DIAMOND", "EMERALD", "PLATINUM", "GOLD", "SILVER", "BRONZE", "IRON"];
+const DIVS: [&str; 4] = ["I", "II", "III", "IV"];
+
+/// ATMapp : statistiques en lecture seule (relues quand Collector les met a jour). Collector : collecte et ecrit.
+pub static READONLY: AtomicBool = AtomicBool::new(false);
+
+/// Collector en marche ? (il touche donnees/collector-alive toutes les 10 s)
+pub fn collector_alive() -> bool {
+    std::fs::metadata(path("collector-alive"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map(|e| e.as_secs() < 40)
+        .unwrap_or(false)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -143,9 +279,14 @@ struct CS {
     seed_q: VecDeque<(String, i64)>,
     seeded: HashSet<String>,
     apend: VecDeque<String>,
-    queue: VecDeque<String>,
+    queues: Vec<VecDeque<(String, String)>>,
+    zones: Vec<(String, String)>,
     dirty: bool,
     timeline: u64,
+    otp_seen: IndexSet<String>,
+    /// regions ou des OTP / joueurs des videos attendent : la collecte generale n'y prend que 20 % des requetes
+    otp_hosts: HashSet<String>,
+    ticks: Vec<u32>,
 }
 
 pub struct Collector {
@@ -176,6 +317,7 @@ impl Collector {
         let file = path("stats.json");
         let db = load_db(&file);
         let seen: IndexSet<String> = db.seen.iter().cloned().collect();
+        let otp_seen: IndexSet<String> = db.otp_seen.iter().cloned().collect();
         Arc::new(Collector {
             riot,
             app,
@@ -190,9 +332,13 @@ impl Collector {
                 seed_q: VecDeque::new(),
                 seeded: HashSet::new(),
                 apend: VecDeque::new(),
-                queue: VecDeque::new(),
+                queues: vec![VecDeque::new(); 4],
+                zones: vec![],
                 dirty: false,
                 timeline: 0,
+                otp_seen,
+                otp_hosts: HashSet::new(),
+                ticks: vec![0; 8],
             }),
             paused_until: Mutex::new(Instant::now()),
             stopped: AtomicBool::new(false),
@@ -200,13 +346,85 @@ impl Collector {
     }
 
     pub fn start(self: &Arc<Self>) {
-        let me = self.clone();
+        if READONLY.load(Ordering::Relaxed) {
+            // ATMapp : on relit stats.json quand Collector l'a enregistre (toutes les 60 s au plus)
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                let mtime = |f: &PathBuf| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+                let mut last = mtime(&me.file);
+                loop {
+                    sleep(60000).await;
+                    let now = mtime(&me.file);
+                    if now.is_some() && now != last {
+                        last = now;
+                        let db = load_db(&me.file);
+                        if db.matches > 0 || !db.champs.is_empty() {
+                            let mut st = me.st.lock().unwrap();
+                            st.seen = db.seen.iter().cloned().collect();
+                            st.db = db;
+                            st.dirty = false;
+                        }
+                        me.emit();
+                    }
+                }
+            });
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    sleep(10000).await;
+                    me.emit();
+                }
+            });
+            return;
+        }
+        // Collector : signal « en marche » pour ATMapp
         tauri::async_runtime::spawn(async move {
-            while !me.stopped.load(Ordering::SeqCst) {
-                me.step().await;
-                sleep(50).await;
+            loop {
+                let _ = std::fs::write(path("collector-alive"), "1");
+                sleep(10000).await;
             }
         });
+        // une collecte par grande region ; ta region garde ton serveur (ex. euw1 pour l'Europe)
+        let mine = self.riot.platform_id();
+        let zones: Vec<(String, String)> = ZONES
+            .iter()
+            .map(|(p, r)| {
+                if crate::riot::regional(&mine) == *r {
+                    (mine.clone(), r.to_string())
+                } else {
+                    (p.to_string(), r.to_string())
+                }
+            })
+            .collect();
+        {
+            let mut st = self.st.lock().unwrap();
+            st.queues = vec![VecDeque::new(); zones.len()];
+            st.zones = zones.clone();
+        }
+        for w in 0..zones.len() {
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                sleep(w as u64 * 700).await;
+                while !me.stopped.load(Ordering::SeqCst) {
+                    me.step(w).await;
+                    sleep(50).await;
+                }
+            });
+        }
+        // OTP : les meilleurs one-tricks EUW (liste LegendsTracker) et leurs parties via ta cle Riot
+        for (k, host) in ["europe", "americas", "asia", "sea"].into_iter().enumerate() {
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                sleep(15000 + k as u64 * 5000).await;
+                while !me.stopped.load(Ordering::SeqCst) {
+                    if me.riot.has_key() && !me.paused() {
+                        me.otp_round(host).await;
+                    }
+                    // OTP au ralenti : quelques joueurs toutes les 10 minutes, la cle va a la collecte generale
+                    sleep(600_000).await;
+                }
+            });
+        }
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
             loop {
@@ -233,29 +451,38 @@ impl Collector {
     pub fn status(&self) -> Value {
         let st = self.st.lock().unwrap();
         let modes: serde_json::Map<String, Value> = st.db.modes.iter().map(|(k, m)| (k.clone(), json!(m.matches))).collect();
-        json!({ "matches": st.db.matches, "patch": st.db.patch, "modes": modes, "active": self.riot.has_key() && !self.paused() })
+        json!({ "matches": st.db.matches, "patch": st.db.patch, "modes": modes, "active": if READONLY.load(Ordering::Relaxed) { collector_alive() } else { self.riot.has_key() && !self.paused() }, "collector": collector_alive() })
     }
     fn emit(&self) {
         let _ = self.app.emit("collect", self.status());
     }
 
     pub fn save(&self) {
+        if READONLY.load(Ordering::Relaxed) {
+            return; // seul Collector ecrit stats.json
+        }
         let data = {
             let mut st = self.st.lock().unwrap();
             if !st.dirty {
                 return;
             }
             let n = st.seen.len();
-            st.db.seen = st.seen.iter().skip(n.saturating_sub(15000)).cloned().collect();
+            st.db.seen = st.seen.iter().skip(n.saturating_sub(400000)).cloned().collect();
+            let n2 = st.otp_seen.len();
+            st.db.otp_seen = st.otp_seen.iter().skip(n2.saturating_sub(100000)).cloned().collect();
             let np = st.db.players.len();
-            if np > 6000 {
-                st.db.players.drain(..np - 6000);
+            if np > 20000 {
+                st.db.players.drain(..np - 20000);
             }
             // pages de runes : on oublie les pages vues une seule fois quand il y en a trop
             for c in st.db.champs.values_mut() {
                 if c.rp.len() > 60 {
                     c.rp.retain(|_, e| e.g >= 2);
                 }
+                prune_mu(c);
+            }
+            for c in st.db.otp.values_mut() {
+                prune_mu(c);
             }
             st.dirty = false;
             serde_json::to_string(&st.db)
@@ -298,7 +525,15 @@ impl Collector {
         r
     }
 
-    async fn step(&self) {
+    fn zone(&self, w: usize) -> (String, String) {
+        let st = self.st.lock().unwrap();
+        st.zones
+            .get(w)
+            .map(|(p, r)| (format!("{p}.api.riotgames.com"), format!("{r}.api.riotgames.com")))
+            .unwrap_or((self.riot.plat(), self.riot.reg()))
+    }
+
+    async fn step(&self, w: usize) {
         if !self.riot.has_key() || self.paused() {
             sleep(5000).await;
             return;
@@ -308,22 +543,24 @@ impl Collector {
             let mut st = self.st.lock().unwrap();
             st.cat = Cat::Ranked;
             let any = !st.apend.is_empty() || !st.seed_q.is_empty() || !st.db.modes.is_empty() || !st.db.players.is_empty();
-            if st.cnt_arena < st.cnt_ranked * 0.25 && any {
+            if w == 0 && st.cnt_arena < st.cnt_ranked * 0.25 && any {
                 st.cat = Cat::Arena;
                 (true, None)
             } else {
-                (false, st.queue.pop_front())
+                (false, st.queues.get_mut(w).and_then(|q| q.pop_front()))
             }
         };
         if go_arena {
             self.arena_step().await;
             return;
         }
-        let Some(pu) = next else {
-            self.refill().await;
+        let Some((pu, tier)) = next else {
+            self.refill(w).await;
             return;
         };
-        let reg = self.riot.reg();
+        let (plat, reg) = self.zone(w);
+        // la collecte generale passe en premier : les OTP ne prennent plus de tours (voir otp_round)
+        let zone = plat.split('.').next().unwrap_or("").to_string();
         let ml = self.call(&reg, &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue=420&count=20")).await;
         if ml.status != 200 {
             return;
@@ -340,10 +577,12 @@ impl Collector {
             let take_tl = {
                 let mut st = self.st.lock().unwrap();
                 st.seen.insert(id.to_string());
-                if Self::process(&mut st, info) {
+                if Self::process(&mut st, info, &tier, &zone) {
                     let t = st.timeline;
                     st.timeline += 1;
-                    t % 3 == 0
+                    // toutes les parties : chaque face-a-face est analyse minute par minute (page Matchups)
+                    let _ = t;
+                    true
                 } else {
                     false
                 }
@@ -353,15 +592,17 @@ impl Collector {
                 if t.status == 200 && t.json["info"].is_object() {
                     let mut st = self.st.lock().unwrap();
                     Self::skills(&mut st, info, &t.json["info"]);
+                    lane_phase(&mut st.db.champs, info, &t.json["info"], None);
                 }
             }
         }
     }
 
-    async fn refill(&self) {
-        let mut out: Vec<String> = vec![];
+    async fn refill(&self, w: usize) {
+        let mut out: Vec<(String, String)> = vec![];
         let mut ladder: Vec<LadderE> = vec![];
-        let plat = self.riot.plat();
+        let (plat, _) = self.zone(w);
+        let mine = w == 0 || plat == self.riot.plat();
         for q in ["challengerleagues", "grandmasterleagues", "masterleagues"] {
             let r = self.call(&plat, &format!("/lol/league/v4/{q}/by-queue/RANKED_SOLO_5x5")).await;
             if r.status != 200 || !r.json["entries"].is_array() {
@@ -386,35 +627,38 @@ impl Collector {
                     tier: tier.clone(),
                 })
                 .collect();
-            if q == "challengerleagues" {
+            if q == "challengerleagues" && mine {
                 ladder = es.clone();
             }
             es.shuffle(&mut rand::thread_rng());
-            out.extend(es.into_iter().take(250).map(|e| e.puuid));
+            out.extend(es.into_iter().take(200).map(|e| (e.puuid, tier.clone())));
         }
-        // Diamant I et II : la liste est decoupee en pages (~205 joueurs) ; on en prend une au hasard a chaque tour
-        // pour varier les joueurs (retour a la page 1 si la page tiree est vide).
-        for div in ["I", "II"] {
-            let page = rand::Rng::gen_range(&mut rand::thread_rng(), 1..=12);
-            let mut es = vec![];
-            for pg in [page, 1] {
-                let r = self
-                    .call(&plat, &format!("/lol/league/v4/entries/RANKED_SOLO_5x5/DIAMOND/{div}?page={pg}"))
-                    .await;
-                es = if r.status == 200 {
-                    arr(&r.json).iter().map(|e| vs(e, "puuid").to_string()).filter(|x| !x.is_empty()).collect()
-                } else {
-                    vec![]
-                };
-                if !es.is_empty() || pg == 1 {
-                    break;
+        // tous les autres rangs (Diamant a Fer, divisions I a IV) : une page au hasard par division
+        // (les listes sont decoupees en pages de ~205 joueurs ; retour a la page 1 si la page tiree est vide)
+        for tier in TIERS {
+            for div in DIVS {
+                if self.stopped.load(Ordering::SeqCst) {
+                    return;
                 }
+                let page = rand::Rng::gen_range(&mut rand::thread_rng(), 1..=if tier == "DIAMOND" { 12 } else { 40 });
+                let mut es = vec![];
+                for pg in [page, 1] {
+                    let r = self.call(&plat, &format!("/lol/league/v4/entries/RANKED_SOLO_5x5/{tier}/{div}?page={pg}")).await;
+                    es = if r.status == 200 {
+                        arr(&r.json).iter().map(|e| vs(e, "puuid").to_string()).filter(|x| !x.is_empty()).collect()
+                    } else {
+                        vec![]
+                    };
+                    if !es.is_empty() || pg == 1 {
+                        break;
+                    }
+                }
+                es.shuffle(&mut rand::thread_rng());
+                out.extend(es.into_iter().take(if tier == "DIAMOND" { 60 } else { 30 }).map(|p| (p, tier.to_string())));
             }
-            es.shuffle(&mut rand::thread_rng());
-            out.extend(es.into_iter().take(250));
         }
         out.sort();
-        out.dedup();
+        out.dedup_by(|a, b| a.0 == b.0);
         out.shuffle(&mut rand::thread_rng());
         let n = out.len();
         {
@@ -425,17 +669,315 @@ impl Collector {
                 st.db.ladder = ladder;
                 st.dirty = true;
             }
-            st.queue = out.into();
+            if let Some(q) = st.queues.get_mut(w) {
+                *q = out.into();
+            }
         }
         if n == 0 {
             sleep(30000).await;
         } else {
-            log(&format!("Collecte : {n} joueurs a explorer (Diamant II a Challenger)."));
+            log(&format!("Collecte {} : {n} joueurs a explorer (Fer a Challenger).", plat.split('.').next().unwrap_or("")));
         }
     }
 
+    /// OTP : relit la liste une fois par jour, puis lit les parties classees de chaque OTP sur son champion.
+    async fn otp_round(&self, host: &str) {
+        let now = chrono::Utc::now().timestamp();
+        if host == "europe" {
+            let stale = now - self.st.lock().unwrap().db.otp_at > 86400;
+            if stale {
+                // liste LegendsTracker retiree (Riot demande de ne collecter que via ses services) ; on garde les joueurs deja connus
+                let _ = now;
+            }
+            self.video_players();
+        }
+        let route = |o: &Otp| crate::riot::regional(if o.reg.is_empty() { "euw1" } else { &o.reg });
+        // les OTP pas relus depuis 24 h, les plus anciens d'abord (40 par tour)
+        let todo: Vec<usize> = {
+            let st = self.st.lock().unwrap();
+            let mut v: Vec<usize> = (0..st.db.otps.len()).filter(|&i| now - st.db.otps[i].at > 86400 && route(&st.db.otps[i]) == host).collect();
+            v.sort_by_key(|&i| st.db.otps[i].at);
+            v.truncate(4);
+            v
+        };
+        {
+            let mut st = self.st.lock().unwrap();
+            if todo.is_empty() {
+                st.otp_hosts.remove(host);
+            } else {
+                st.otp_hosts.insert(host.to_string());
+            }
+        }
+        let reg_host = format!("{host}.api.riotgames.com");
+        let reg = reg_host.as_str();
+        // les comptes Riot ne se cherchent que sur americas / asia / europe (pas sea)
+        let acc_host = if host == "sea" { "asia.api.riotgames.com" } else { reg };
+        for i in todo {
+            if self.stopped.load(Ordering::SeqCst) || self.paused() {
+                return;
+            }
+            let Some(o) = self.st.lock().unwrap().db.otps.get(i).cloned() else { continue };
+            let mut puuid = o.puuid.clone();
+            if puuid.is_empty() {
+                let r = self
+                    .call(acc_host, &format!("/riot/account/v1/accounts/by-riot-id/{}/{}", urlencoding::encode(&o.n), urlencoding::encode(&o.t)))
+                    .await;
+                puuid = if r.status == 200 { vs(&r.json, "puuid").to_string() } else { String::new() };
+            }
+            if !puuid.is_empty() {
+                // toutes ses parties classees des 30 derniers jours (100 au plus ; 20 pour les joueurs des videos)
+                // premiere lecture : 40 parties (20 pour les joueurs des videos) ; ensuite seulement les nouvelles depuis la derniere fois
+                let since = if o.at > 0 { o.at.max(now - 30 * 86400) } else { now - 30 * 86400 };
+                let cnt = if o.at > 0 { 100 } else if o.src == "video" { 20 } else { 40 };
+                let ml = self.call(reg, &format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?queue=420&count={cnt}&startTime={since}")).await;
+                for id in arr(&ml.json).iter().filter_map(|x| x.as_str()) {
+                    if self.st.lock().unwrap().otp_seen.contains(id) || self.stopped.load(Ordering::SeqCst) {
+                        continue;
+                    }
+                    let m = self.call(reg, &format!("/lol/match/v5/matches/{id}")).await;
+                    if m.status != 200 || !m.json["info"].is_object() {
+                        continue;
+                    }
+                    let info = &m.json["info"];
+                    let ps = arr(&info["participants"]);
+                    let me_p = ps.iter().find(|p| vs(p, "puuid") == puuid && vs(p, "championName").eq_ignore_ascii_case(&o.champ)).cloned();
+                    let ok = vi(info, "queueId") == 420 && vf(info, "gameDuration") >= 600.0 && ps.len() == 10;
+                    // timeline seulement pour les parties sur son champion (ordre des competences)
+                    let mut tl_json = Value::Null;
+                    let (sk, start, order) = if ok && me_p.is_some() {
+                        let t = self.call(reg, &format!("/lol/match/v5/matches/{id}/timeline")).await;
+                        let pid = vi(me_p.as_ref().unwrap(), "participantId");
+                        if t.status == 200 {
+                            let (a, b) = purchases(&t.json["info"], pid);
+                            tl_json = t.json["info"].clone();
+                            (skill_key(&t.json["info"], pid), a, b)
+                        } else {
+                            (None, vec![], vec![])
+                        }
+                    } else {
+                        (None, vec![], vec![])
+                    };
+                    let mut st = self.st.lock().unwrap();
+                    st.otp_seen.insert(id.to_string());
+                    st.dirty = true;
+                    // la partie compte aussi dans les statistiques generales si elle n'y est pas encore
+                    let fresh = !st.seen.contains(id);
+                    if fresh {
+                        st.seen.insert(id.to_string());
+                        let z = if o.reg.is_empty() { "euw1".to_string() } else { o.reg.clone() };
+                        Self::process(&mut st, info, &o.tier, &z);
+                    }
+                    // chronologie deja lue : phase de lane des 10 joueurs (stats generales) et de l'OTP (stats OTP)
+                    if tl_json.is_object() {
+                        if fresh {
+                            Self::skills(&mut st, info, &tl_json);
+                            lane_phase(&mut st.db.champs, info, &tl_json, None);
+                        }
+                    }
+                    let Some(p) = me_p.filter(|_| ok) else { continue };
+                    let name = vs(&p, "championName").to_string();
+                    let c = st.db.otp.entry(name.clone()).or_default();
+                    add_part(c, &p, ps);
+                    let win = if vb(&p, "win") { 1 } else { 0 };
+                    if tl_json.is_object() {
+                        let pid = vi(&p, "participantId");
+                        // `c` emprunte st.db.otp : on passe par une copie de la carte
+                        let mut tmp: IndexMap<String, Champ> = IndexMap::new();
+                        tmp.insert(name.clone(), std::mem::take(c));
+                        lane_phase(&mut tmp, info, &tl_json, Some(pid));
+                        *c = tmp.swap_remove(&name).unwrap_or_default();
+                    }
+                    let mut allies = vec![];
+                    let mut foes = vec![];
+                    for q in ps {
+                        if vs(q, "puuid") == puuid {
+                            continue;
+                        }
+                        let cn = vs(q, "championName").to_string();
+                        let same = vi(q, "teamId") == vi(&p, "teamId");
+                        let m = if same { &mut c.with } else { &mut c.foes };
+                        let e = m.entry(cn.clone()).or_default();
+                        e.g += 1;
+                        e.w += win;
+                        if same {
+                            allies.push(cn)
+                        } else {
+                            foes.push(cn)
+                        }
+                    }
+                    if let Some(k) = &sk {
+                        let e = c.skills.entry(k.clone()).or_default();
+                        e.g += 1;
+                        e.w += if vb(&p, "win") { 1 } else { 0 };
+                        let ps_ = vs(&p, "teamPosition");
+                        if !ps_.is_empty() {
+                            let e = c.rb.entry(ps_.to_string()).or_default().skills.entry(k.clone()).or_default();
+                            e.g += 1;
+                            e.w += if vb(&p, "win") { 1 } else { 0 };
+                        }
+                    }
+                    let styles = arr(&p["perks"]["styles"]);
+                    let pos = vs(&p, "teamPosition").to_string();
+                    let foe = ps
+                        .iter()
+                        .find(|q| vi(q, "teamId") != vi(&p, "teamId") && !pos.is_empty() && vs(q, "teamPosition") == pos)
+                        .map(|q| vs(q, "championName").to_string())
+                        .unwrap_or_default();
+                    let g = OtpGame {
+                        id: id.to_string(),
+                        n: o.n.clone(),
+                        t: o.t.clone(),
+                        tier: o.tier.clone(),
+                        win: vb(&p, "win"),
+                        k: vi(&p, "kills"),
+                        d: vi(&p, "deaths"),
+                        a: vi(&p, "assists"),
+                        cs: vi(&p, "totalMinionsKilled") + vi(&p, "neutralMinionsKilled"),
+                        items: (0..7).map(|k| vi(&p, &format!("item{k}"))).collect(),
+                        key: styles.first().map(|s| num(&s["selections"][0]["perk"]) as i64).unwrap_or(0),
+                        sec: styles.get(1).map(|s| vi(s, "style")).unwrap_or(0),
+                        spells: vec![vi(&p, "summoner1Id"), vi(&p, "summoner2Id")],
+                        skills: sk.unwrap_or_default(),
+                        vs: foe,
+                        pos,
+                        at: vi(info, "gameCreation"),
+                        dur: vi(info, "gameDuration"),
+                        reg: if o.reg.is_empty() { "euw1".into() } else { o.reg.clone() },
+                        allies,
+                        foes,
+                        start,
+                        order,
+                        dmg: vi(&p, "totalDamageDealtToChampions"),
+                        gold: vi(&p, "goldEarned"),
+                        vision: vi(&p, "visionScore"),
+                    };
+                    let list = st.db.otp_games.entry(name).or_default();
+                    list.push(g);
+                    list.sort_by(|a, b| b.at.cmp(&a.at));
+                    list.truncate(100);
+                }
+            }
+            let mut st = self.st.lock().unwrap();
+            if let Some(x) = st.db.otps.get_mut(i) {
+                if x.n == o.n && x.t == o.t {
+                    x.puuid = puuid;
+                    x.at = now;
+                }
+            }
+            st.dirty = true;
+        }
+    }
+
+    /// Joueurs des videos Challenger Replays (donnees/joueurs-videos.json, ecrit par ATMapp) ajoutes aux OTP
+    fn video_players(&self) {
+        static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+        let now = chrono::Utc::now().timestamp();
+        if now - LAST.load(Ordering::SeqCst) < 600 {
+            return;
+        }
+        LAST.store(now, Ordering::SeqCst);
+        let Ok(txt) = std::fs::read_to_string(path("joueurs-videos.json")) else { return };
+        let Ok(list) = serde_json::from_str::<Vec<Value>>(&txt) else { return };
+        let mut st = self.st.lock().unwrap();
+        let mut known: HashSet<String> = st.db.otps.iter().map(|o| format!("{}#{}|{}", o.n, o.t, o.champ).to_lowercase()).collect();
+        let mut added = 0;
+        for v in list {
+            let (n, t, champ) = (vs(&v, "n"), vs(&v, "t"), vs(&v, "champ"));
+            if n.is_empty() || t.is_empty() || champ.is_empty() {
+                continue;
+            }
+            if !known.insert(format!("{n}#{t}|{champ}").to_lowercase()) {
+                continue;
+            }
+            st.db.otps.push(Otp {
+                n: n.into(),
+                t: t.into(),
+                champ: champ.into(),
+                tier: vs(&v, "tier").into(),
+                lp: vi(&v, "lp"),
+                reg: if vs(&v, "reg").is_empty() { "euw1".into() } else { vs(&v, "reg").into() },
+                src: "video".into(),
+                ..Default::default()
+            });
+            added += 1;
+        }
+        if added > 0 {
+            st.dirty = true;
+            drop(st);
+            log(&format!("OTP : {added} joueurs des videos Challenger Replays ajoutes."));
+        }
+    }
+
+    /// Liste des OTP : page d'accueil des classements puis une page par champion (lecture polie : une page toutes les 2 s, une fois par jour)
+    async fn otp_list(&self, now: i64) {
+        let Ok(http) = reqwest::Client::builder()
+            .user_agent("ATMapp/1.0 (outil perso, github.com/Karaahina/ATMapp)")
+            .timeout(Duration::from_secs(25))
+            .build()
+        else {
+            return;
+        };
+        let base = "https://legendstracker.fr/lol/champions";
+        let Ok(r) = http.get(format!("{base}/best-players")).send().await else {
+            log("OTP : LegendsTracker injoignable, nouvel essai plus tard.");
+            return;
+        };
+        let html = r.text().await.unwrap_or_default();
+        let mut slugs: Vec<String> = vec![];
+        for part in html.split("/lol/champions/").skip(1) {
+            if let Some(e) = part.find("/best-players") {
+                let sl = &part[..e];
+                if !sl.is_empty() && sl.len() < 30 && sl.chars().all(|c| c.is_ascii_alphanumeric()) && !slugs.iter().any(|x| x == sl) {
+                    slugs.push(sl.to_string());
+                }
+            }
+        }
+        if slugs.len() < 50 {
+            log(&format!("OTP : liste des champions illisible ({} trouves).", slugs.len()));
+            return;
+        }
+        let mut all: Vec<Otp> = vec![];
+        for sl in &slugs {
+            if self.stopped.load(Ordering::SeqCst) {
+                return;
+            }
+            sleep(2000).await;
+            let Ok(r) = http.get(format!("{base}/{sl}/best-players")).send().await else { continue };
+            let page = r.text().await.unwrap_or_default();
+            // vrais one-tricks : au moins 40 % de leurs parties sur le champion (ou badge OTP), 10 par champion au plus
+            let mut v: Vec<Otp> = parse_lt(&page, sl).into_iter().filter(|o| o.share >= 40 || o.badge == "OTP").collect();
+            v.truncate(10);
+            all.extend(v);
+        }
+        if all.is_empty() {
+            log("OTP : aucune ligne lue (la page a peut-etre change).");
+            return;
+        }
+        let n = all.len();
+        let mut st = self.st.lock().unwrap();
+        // on garde le PUUID et la date de lecture des OTP deja connus
+        for o in all.iter_mut() {
+            if let Some(old) = st.db.otps.iter().find(|x| x.n.eq_ignore_ascii_case(&o.n) && x.t.eq_ignore_ascii_case(&o.t)) {
+                o.puuid = old.puuid.clone();
+                o.at = old.at;
+            }
+        }
+        for o in all.iter_mut() {
+            o.reg = "euw1".into();
+            o.src = "lt".into();
+        }
+        // les joueurs venus des videos restent
+        let videos: Vec<Otp> = st.db.otps.iter().filter(|o| o.src == "video").cloned().collect();
+        all.extend(videos);
+        st.db.otps = all;
+        st.db.otp_at = now;
+        st.dirty = true;
+        drop(st);
+        log(&format!("OTP : {n} one-tricks EUW sur {} champions.", slugs.len()));
+    }
+
     /// Compte une partie dans les statistiques. Renvoie true si elle a ete retenue.
-    fn process(st: &mut CS, info: &Value) -> bool {
+    fn process(st: &mut CS, info: &Value, tier: &str, zone: &str) -> bool {
         let ps = arr(&info["participants"]);
         if vi(info, "queueId") != 420 || vf(info, "gameDuration") < 600.0 || ps.len() != 10 {
             return false;
@@ -444,76 +986,39 @@ impl Collector {
         if patch.is_empty() {
             return false;
         }
-        if !st.db.patch.is_empty() && patch != st.db.patch {
-            if !newer(&patch, &st.db.patch) {
-                return false; // partie d'un ancien patch
+        // rien n'est efface : les parties de tous les patchs s'additionnent ; « patch » = le plus recent vu
+        if st.db.patch.is_empty() || newer(&patch, &st.db.patch) {
+            if !st.db.patch.is_empty() {
+                log(&format!("Nouveau patch {patch} : les statistiques des patchs precedents sont gardees."));
             }
-            log(&format!("Nouveau patch {patch} : statistiques remises a zero."));
-            st.db.champs.clear();
-            st.db.matches = 0;
+            st.db.patch = patch.clone();
         }
-        st.db.patch = patch;
+        *st.db.patches.entry(patch).or_insert(0) += 1;
+        st.db.bans_n += 1;
+        for t in arr(&info["teams"]) {
+            for b in arr(&t["bans"]) {
+                let id = vi(b, "championId");
+                if id > 0 {
+                    *st.db.bans.entry(id.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+        if !zone.is_empty() {
+            *st.db.regions.entry(zone.to_string()).or_insert(0) += 1;
+        }
+        if !tier.is_empty() {
+            *st.db.ranks.entry(tier.to_string()).or_insert(0) += 1;
+        }
         for p in ps {
             let win = if vb(p, "win") { 1 } else { 0 };
             let name = vs(p, "championName").to_string();
-            let c = st.db.champs.entry(name.clone()).or_default();
-            let inc = |map: &mut IndexMap<String, Wg>, k: String| {
-                let e = map.entry(k).or_default();
+            if !tier.is_empty() {
+                let e = st.db.tiers.entry(tier.to_string()).or_default().entry(name.clone()).or_default();
                 e.g += 1;
                 e.w += win;
-            };
-            c.g += 1;
-            c.w += win;
-            let mut its: IndexSet<i64> = IndexSet::new();
-            for i in 0..6 {
-                let it = vi(p, &format!("item{i}"));
-                if it != 0 {
-                    its.insert(it);
-                }
             }
-            for it in its {
-                inc(&mut c.items, it.to_string());
-            }
-            let styles = arr(&p["perks"]["styles"]);
-            if let Some(s0) = styles.first() {
-                let k = &s0["selections"][0]["perk"];
-                if !k.is_null() {
-                    inc(&mut c.keys, (num(k) as i64).to_string());
-                }
-            }
-            if let Some(s1) = styles.get(1) {
-                inc(&mut c.sec, (vi(s1, "style")).to_string());
-            }
-            // page complete (pour l'import dans le client)
-            if let (Some(s0), Some(s1)) = (styles.first(), styles.get(1)) {
-                let sel = |s: &Value, n: usize| -> Vec<String> { (0..n).map(|i| (num(&s["selections"][i]["perk"]) as i64).to_string()).collect() };
-                let sp = &p["perks"]["statPerks"];
-                let (a, b) = (sel(s0, 4), sel(s1, 2));
-                if !a.contains(&"0".to_string()) && !b.contains(&"0".to_string()) {
-                    let key = format!(
-                        "{}:{}|{}:{}|{},{},{}",
-                        vi(s0, "style"),
-                        a.join(","),
-                        vi(s1, "style"),
-                        b.join(","),
-                        vi(sp, "offense"),
-                        vi(sp, "flex"),
-                        vi(sp, "defense")
-                    );
-                    inc(&mut c.rp, key);
-                }
-            }
-            let mut sp = [vi(p, "summoner1Id"), vi(p, "summoner2Id")];
-            sp.sort();
-            inc(&mut c.spells, format!("{}-{}", sp[0], sp[1]));
-            let pos = vs(p, "teamPosition");
-            if !pos.is_empty() {
-                *c.pos.entry(pos.to_string()).or_insert(0) += 1;
-                inc(&mut c.rw, pos.to_string());
-                if let Some(foe) = ps.iter().find(|q| vi(q, "teamId") != vi(p, "teamId") && vs(q, "teamPosition") == pos) {
-                    inc(&mut c.vs, vs(foe, "championName").to_string());
-                }
-            }
+            let c = st.db.champs.entry(name.clone()).or_default();
+            add_part(c, p, ps);
             let gn = vs(p, "riotIdGameName");
             let pl = st.db.players.entry(vs(p, "puuid").to_string()).or_insert_with(|| Player {
                 n: gn.into(),
@@ -564,6 +1069,12 @@ impl Collector {
             let mut order = [1usize, 2, 3];
             order.sort_by(|&a, &b| reached[a].unwrap_or(99).cmp(&reached[b].unwrap_or(99)).then(count[b].cmp(&count[a])));
             let key: String = order.iter().map(|&x| ['Q', 'W', 'E'][x - 1]).collect();
+            let ps_ = vs(p, "teamPosition");
+            if !ps_.is_empty() {
+                let e = c.rb.entry(ps_.to_string()).or_default().skills.entry(key.clone()).or_default();
+                e.g += 1;
+                e.w += if vb(p, "win") { 1 } else { 0 };
+            }
             let e = c.skills.entry(key).or_default();
             e.g += 1;
             e.w += if vb(p, "win") { 1 } else { 0 };
@@ -616,9 +1127,7 @@ impl Collector {
             }
         };
         for q in qs {
-            let ml = self
-                .call(&reg, &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue={q}&count={count}"))
-                .await;
+            let ml = self.call(&reg, &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue={q}&count={count}")).await;
             if ml.status == 200 {
                 let mut st = self.st.lock().unwrap();
                 for id in arr(&ml.json).iter().filter_map(|x| x.as_str()) {
@@ -649,13 +1158,16 @@ impl Collector {
 
     /// Une partie deja telechargee par le chargement des profils : on la compte sans la redemander
     pub fn add_info(&self, id: &str, info: &Value) {
+        if READONLY.load(Ordering::Relaxed) {
+            return;
+        }
         let mut st = self.st.lock().unwrap();
         if id.is_empty() || st.seen.contains(id) || !info.is_object() {
             return;
         }
         st.seen.insert(id.to_string());
         if vi(info, "queueId") == 420 {
-            Self::process(&mut st, info);
+            Self::process(&mut st, info, "", "");
         } else {
             Self::process_mode(&mut st, info);
         }
@@ -672,23 +1184,7 @@ impl Collector {
             return false;
         }
         let m = st.db.modes.entry(mode.to_string()).or_default();
-        // Arena / Mayhem : les parties sont rares, donc on garde toutes celles des ARENA_WINDOW derniers patchs
-        if !m.patch.is_empty() && patch != m.patch {
-            let (pv, mv) = (pnum(&patch), pnum(&m.patch));
-            if pv < mv {
-                if mv - pv > ARENA_WINDOW {
-                    return false;
-                }
-            } else if pv - mv > ARENA_WINDOW {
-                log(&format!(
-                    "{mode} : patch {patch}, anciennes statistiques ({}) trop vieilles, remises a zero.",
-                    m.patch
-                ));
-                m.champs.clear();
-                m.matches = 0;
-                m.patch = patch.clone();
-            }
-        }
+        // Arena / ARAM / Mayhem : rien n'est efface, tous les patchs s'additionnent
         if m.patch.is_empty() || pnum(&patch) > pnum(&m.patch) {
             m.patch = patch;
         }
@@ -770,14 +1266,7 @@ pub fn arena_digest(db: &Db, mode: &str, champ: &str) -> Value {
     let mut out = json!({ "mode": mode, "patch": m.patch, "matches": m.matches, "g": 0 });
     let Some(c) = m.champs.get(champ) else { return out };
     let arena = mode == "arena";
-    let stat = |k: &String, e: &Ms| {
-        (
-            k.parse::<i64>().unwrap_or(0),
-            e.g,
-            if arena { r1(e.pl as f64 / e.g as f64) } else { 0.0 },
-            pct(e.f, e.g),
-        )
-    };
+    let stat = |k: &String, e: &Ms| (k.parse::<i64>().unwrap_or(0), e.g, if arena { r1(e.pl as f64 / e.g as f64) } else { 0.0 }, pct(e.f, e.g));
     let js = |x: &(i64, i64, f64, f64)| json!({ "k": x.0, "g": x.1, "pl": x.2, "f": x.3 });
     let min_g = 2.max((c.g as f64 * 0.03).round() as i64);
     let augs: Vec<_> = c.aug.iter().map(|(k, e)| stat(k, e)).collect();
@@ -799,6 +1288,388 @@ pub fn arena_digest(db: &Db, mode: &str, champ: &str) -> Value {
     out
 }
 
+/// Ajoute la partie d'un joueur aux statistiques d'un champion (objets, runes, sorts, poste, adversaire)
+fn add_part(c: &mut Champ, p: &Value, ps: &[Value]) {
+    let win = if vb(p, "win") { 1 } else { 0 };
+    let inc = |map: &mut IndexMap<String, Wg>, k: String| {
+        let e = map.entry(k).or_default();
+        e.g += 1;
+        e.w += win;
+    };
+    c.g += 1;
+    c.w += win;
+    let mut its: IndexSet<i64> = IndexSet::new();
+    for i in 0..6 {
+        let it = vi(p, &format!("item{i}"));
+        if it != 0 {
+            its.insert(it);
+        }
+    }
+    for it in its {
+        inc(&mut c.items, it.to_string());
+    }
+    let styles = arr(&p["perks"]["styles"]);
+    if let Some(s0) = styles.first() {
+        let k = &s0["selections"][0]["perk"];
+        if !k.is_null() {
+            inc(&mut c.keys, (num(k) as i64).to_string());
+        }
+    }
+    if let Some(s1) = styles.get(1) {
+        inc(&mut c.sec, (vi(s1, "style")).to_string());
+    }
+    // page complete (pour l'import dans le client)
+    if let (Some(s0), Some(s1)) = (styles.first(), styles.get(1)) {
+        let sel = |s: &Value, n: usize| -> Vec<String> { (0..n).map(|i| (num(&s["selections"][i]["perk"]) as i64).to_string()).collect() };
+        let sp = &p["perks"]["statPerks"];
+        let (a, b) = (sel(s0, 4), sel(s1, 2));
+        if !a.contains(&"0".to_string()) && !b.contains(&"0".to_string()) {
+            let key = format!(
+                "{}:{}|{}:{}|{},{},{}",
+                vi(s0, "style"),
+                a.join(","),
+                vi(s1, "style"),
+                b.join(","),
+                vi(sp, "offense"),
+                vi(sp, "flex"),
+                vi(sp, "defense")
+            );
+            inc(&mut c.rp, key);
+        }
+    }
+    let mut sp = [vi(p, "summoner1Id"), vi(p, "summoner2Id")];
+    sp.sort();
+    inc(&mut c.spells, format!("{}-{}", sp[0], sp[1]));
+    let pos = vs(p, "teamPosition");
+    if !pos.is_empty() {
+        let r = c.rb.entry(pos.to_string()).or_default();
+        r.g += 1;
+        r.w += win;
+        for i in 0..6 {
+            let it = vi(p, &format!("item{i}"));
+            if it != 0 && !(0..i).any(|j| vi(p, &format!("item{j}")) == it) {
+                inc(&mut r.items, it.to_string());
+            }
+        }
+        if let Some(s0) = styles.first() {
+            let k = num(&s0["selections"][0]["perk"]) as i64;
+            if k != 0 {
+                inc(&mut r.keys, k.to_string());
+            }
+        }
+        if let Some(s1) = styles.get(1) {
+            inc(&mut r.sec, vi(s1, "style").to_string());
+        }
+        if let (Some(s0), Some(s1)) = (styles.first(), styles.get(1)) {
+            let sel = |s: &Value, n: usize| -> Vec<String> { (0..n).map(|i| (num(&s["selections"][i]["perk"]) as i64).to_string()).collect() };
+            let spk = &p["perks"]["statPerks"];
+            let (a, b) = (sel(s0, 4), sel(s1, 2));
+            if !a.contains(&"0".to_string()) && !b.contains(&"0".to_string()) {
+                inc(&mut r.rp, format!("{}:{}|{}:{}|{},{},{}", vi(s0, "style"), a.join(","), vi(s1, "style"), b.join(","), vi(spk, "offense"), vi(spk, "flex"), vi(spk, "defense")));
+            }
+        }
+        inc(&mut r.spells, format!("{}-{}", sp[0], sp[1]));
+        if let Some(foe) = ps.iter().find(|q| vi(q, "teamId") != vi(p, "teamId") && vs(q, "teamPosition") == pos) {
+            inc(&mut r.vs, vs(foe, "championName").to_string());
+        }
+        *c.pos.entry(pos.to_string()).or_insert(0) += 1;
+        inc(&mut c.rw, pos.to_string());
+        if let Some(foe) = ps.iter().find(|q| vi(q, "teamId") != vi(p, "teamId") && vs(q, "teamPosition") == pos) {
+            inc(&mut c.vs, vs(foe, "championName").to_string());
+            // build dans ce face-a-face
+            let m = c.mu.entry(vs(foe, "championName").to_string()).or_default();
+            m.g += 1;
+            m.w += win;
+            for i in 0..6 {
+                let it = vi(p, &format!("item{i}"));
+                if it != 0 {
+                    inc(&mut m.items, it.to_string());
+                }
+            }
+            if let Some(s0) = styles.first() {
+                let k = num(&s0["selections"][0]["perk"]) as i64;
+                if k != 0 {
+                    inc(&mut m.keys, k.to_string());
+                }
+            }
+        }
+    }
+}
+
+/// Phase de lane d'apres la chronologie : pour chaque joueur (ou seulement `only`), contre son adversaire de voie.
+fn lane_phase(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value, only: Option<i64>) {
+    let ps = arr(&info["participants"]);
+    let frames = arr(&tl["frames"]);
+    let pf = |m: usize, pid: i64, k: &str| -> Option<i64> { frames.get(m).map(|f| vi(&f["participantFrames"][pid.to_string()], k)) };
+    const MARKS: [usize; 5] = [5, 10, 15, 20, 25];
+    let bracket = |lv: i64| -> usize {
+        match lv {
+            0..=2 => 0,
+            3..=5 => 1,
+            6..=8 => 2,
+            9..=10 => 3,
+            11..=13 => 4,
+            _ => 5,
+        }
+    };
+    for p in ps {
+        let pid = vi(p, "participantId");
+        if only.map(|o| o != pid).unwrap_or(false) {
+            continue;
+        }
+        let pos = vs(p, "teamPosition");
+        if pos.is_empty() {
+            continue;
+        }
+        let Some(q) = ps.iter().find(|q| vi(q, "teamId") != vi(p, "teamId") && vs(q, "teamPosition") == pos) else { continue };
+        let qid = vi(q, "participantId");
+        let Some(c) = champs.get_mut(vs(p, "championName")) else { continue };
+        let win = if vb(p, "win") { 1 } else { 0 };
+        let m = c.mu.entry(vs(q, "championName").to_string()).or_default();
+        if m.gd.len() < 5 {
+            m.gd = vec![0; 5];
+            m.xd = vec![0; 5];
+            m.gn = vec![0; 5];
+        }
+        if m.kw.len() < 6 {
+            m.kw = vec![0; 6];
+            m.kl = vec![0; 6];
+        }
+        m.n += 1;
+        for (k, &mk) in MARKS.iter().enumerate() {
+            if let (Some(a), Some(b), Some(la), Some(lb)) = (pf(mk, pid, "totalGold"), pf(mk, qid, "totalGold"), pf(mk, pid, "level"), pf(mk, qid, "level")) {
+                if frames.len() > mk {
+                    m.gd[k] += a - b;
+                    m.xd[k] += la - lb;
+                    m.gn[k] += 1;
+                }
+            }
+        }
+        let mut first: Option<bool> = None;
+        for f in frames {
+            for e in arr(&f["events"]) {
+                if vs(e, "type") != "CHAMPION_KILL" {
+                    continue;
+                }
+                let (k, v) = (vi(e, "killerId"), vi(e, "victimId"));
+                let won = if k == pid && v == qid { true } else if k == qid && v == pid { false } else { continue };
+                let minute = (vi(e, "timestamp") / 60000) as usize;
+                let lv = pf(minute, pid, "level").unwrap_or(1).max(1);
+                if won {
+                    m.kw[bracket(lv)] += 1;
+                } else {
+                    m.kl[bracket(lv)] += 1;
+                }
+                if first.is_none() {
+                    first = Some(won);
+                }
+            }
+        }
+        if let Some(w0) = first {
+            m.fbn += 1;
+            m.fb += if w0 { 1 } else { 0 };
+        }
+        let (start, _) = purchases(tl, pid);
+        if !start.is_empty() {
+            let mut st0 = start.clone();
+            st0.sort();
+            let e = m.start.entry(st0.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("-")).or_default();
+            e.g += 1;
+            e.w += win;
+        }
+        if let Some(sk) = skill_key(tl, pid) {
+            let e = m.skills.entry(sk).or_default();
+            e.g += 1;
+            e.w += win;
+        }
+        // depart, montee des sorts et ordre d'achat, par poste
+        let (start, order) = purchases(tl, pid);
+        let r = c.rb.entry(pos.to_string()).or_default();
+        if !start.is_empty() {
+            let mut st0 = start.clone();
+            st0.sort();
+            let e = r.start.entry(st0.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("-")).or_default();
+            e.g += 1;
+            e.w += win;
+        }
+        if let Some(sq) = skill_seq(tl, pid) {
+            let e = r.lvl.entry(sq).or_default();
+            e.g += 1;
+            e.w += win;
+        }
+        if order.len() >= 3 {
+            r.paths.push(format!("{}|{}", win, order.iter().take(12).map(|x| x.to_string()).collect::<Vec<_>>().join(",")));
+            let n = r.paths.len();
+            if n > 200 {
+                r.paths.drain(..n - 200);
+            }
+        }
+    }
+}
+
+/// Montee des sorts sur les 11 premiers niveaux, R compris ("QEWQQRQEQER")
+fn skill_seq(tl: &Value, pid: i64) -> Option<String> {
+    let mut s = String::new();
+    for f in arr(&tl["frames"]) {
+        for e in arr(&f["events"]) {
+            let slot = vi(e, "skillSlot");
+            if vs(e, "type") == "SKILL_LEVEL_UP" && vs(e, "levelUpType") == "NORMAL" && (1..=4).contains(&slot) && vi(e, "participantId") == pid {
+                s.push(['Q', 'W', 'E', 'R'][slot as usize - 1]);
+                if s.len() == 11 {
+                    return Some(s);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Garde l'essentiel des face-a-face (taille du fichier)
+fn prune_mu(c: &mut Champ) {
+    let top = |m: &mut IndexMap<String, Wg>, n: usize| {
+        if m.len() > n {
+            m.sort_by(|_, a, _, b| b.g.cmp(&a.g));
+            m.truncate(n);
+        }
+    };
+    for r in c.rb.values_mut() {
+        top(&mut r.items, 60);
+        top(&mut r.keys, 12);
+        top(&mut r.sec, 6);
+        top(&mut r.spells, 10);
+        top(&mut r.skills, 6);
+        top(&mut r.rp, 30);
+        top(&mut r.start, 8);
+        top(&mut r.lvl, 8);
+    }
+    for m in c.mu.values_mut() {
+        top(&mut m.items, 14);
+        top(&mut m.keys, 5);
+        top(&mut m.start, 4);
+        top(&mut m.skills, 3);
+    }
+}
+
+/// Ordre de montee des competences d'un participant (Q/W/E au niveau 5), d'apres la chronologie
+fn skill_key(tl: &Value, pid: i64) -> Option<String> {
+    let mut s: Vec<usize> = vec![];
+    for f in arr(&tl["frames"]) {
+        for e in arr(&f["events"]) {
+            let slot = vi(e, "skillSlot");
+            if vs(e, "type") == "SKILL_LEVEL_UP" && vs(e, "levelUpType") == "NORMAL" && (1..=3).contains(&slot) && vi(e, "participantId") == pid {
+                s.push(slot as usize);
+            }
+        }
+    }
+    if s.len() < 9 {
+        return None;
+    }
+    let mut count = [0usize; 4];
+    let mut reached = [None::<usize>; 4];
+    for (i, &x) in s.iter().enumerate() {
+        count[x] += 1;
+        if count[x] == 5 && reached[x].is_none() {
+            reached[x] = Some(i);
+        }
+    }
+    let mut order = [1usize, 2, 3];
+    order.sort_by(|&a, &b| reached[a].unwrap_or(99).cmp(&reached[b].unwrap_or(99)).then(count[b].cmp(&count[a])));
+    Some(order.iter().map(|&x| ['Q', 'W', 'E'][x - 1]).collect())
+}
+
+/// Remet un joueur en tete de file (quand la collecte generale laisse la place aux OTP)
+fn st_requeue(c: &Collector, w: usize, pu: String, tier: String) {
+    let mut st = c.st.lock().unwrap();
+    if let Some(q) = st.queues.get_mut(w) {
+        q.push_front((pu, tier));
+    }
+}
+
+/// Achats d'un participant d'apres la chronologie : objets de depart (avant 1 min 30) puis ordre des achats
+fn purchases(tl: &Value, pid: i64) -> (Vec<i64>, Vec<i64>) {
+    let mut all: Vec<(i64, i64)> = vec![];
+    for f in arr(&tl["frames"]) {
+        for e in arr(&f["events"]) {
+            if vi(e, "participantId") != pid {
+                continue;
+            }
+            match vs(e, "type") {
+                "ITEM_PURCHASED" => all.push((vi(e, "timestamp"), vi(e, "itemId"))),
+                "ITEM_UNDO" => {
+                    let b = vi(e, "beforeId");
+                    if let Some(k) = all.iter().rposition(|x| x.1 == b) {
+                        all.remove(k);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let start: Vec<i64> = all.iter().filter(|x| x.0 < 90000).map(|x| x.1).collect();
+    let mut order: Vec<i64> = vec![];
+    for (_, it) in all.iter().filter(|x| x.0 >= 90000) {
+        if !order.contains(it) && ![2003, 2055, 2138, 2139, 2140, 3340, 3363, 3364, 2010].contains(it) {
+            order.push(*it);
+        }
+    }
+    order.truncate(30);
+    (start, order)
+}
+
+/// Lignes d'une page « meilleurs joueurs » de LegendsTracker : (nom, tag, rang, LP, parties, winrate, part, badge)
+pub fn parse_lt(html: &str, champ: &str) -> Vec<Otp> {
+    let mut out = vec![];
+    let mut rest = html;
+    while let Some(i) = rest.find("href=\"/lol/player/") {
+        rest = &rest[i + "href=\"/lol/player/".len()..];
+        let Some(q) = rest.find('"') else { break };
+        let href = &rest[..q];
+        let end = rest.find("</a>").unwrap_or(rest.len());
+        let row = &rest[q..end];
+        rest = &rest[end.min(rest.len())..];
+        let path = href.split('?').next().unwrap_or("");
+        let mut it = path.splitn(2, '/');
+        let (Some(n), Some(t)) = (it.next(), it.next()) else { continue };
+        let dec = |x: &str| urlencoding::decode(x).map(|c| c.into_owned()).unwrap_or_else(|_| x.to_string());
+        // textes visibles de la ligne
+        let mut texts: Vec<String> = vec![];
+        for part in row.split('<') {
+            if let Some(k) = part.find('>') {
+                let tx = part[k + 1..].trim();
+                if !tx.is_empty() {
+                    texts.push(tx.replace("&amp;", "&"));
+                }
+            }
+        }
+        let ti = texts.iter().position(|x| x.ends_with(" LP"));
+        let (mut tier, mut lp) = (String::new(), 0);
+        if let Some(ti) = ti {
+            let mut sp = texts[ti].split('·');
+            tier = sp.next().unwrap_or("").trim().to_uppercase();
+            lp = sp.next().unwrap_or("").trim().trim_end_matches("LP").trim().parse().unwrap_or(0);
+        }
+        let digits = |x: &str| x.trim().trim_end_matches('%').trim().parse::<i64>().ok();
+        let after: Vec<&String> = texts.iter().skip(ti.map(|x| x + 1).unwrap_or(0)).collect();
+        let g = after.iter().find_map(|x| digits(x).filter(|_| !x.contains('%'))).unwrap_or(0);
+        let wr = after.iter().filter_map(|x| if x.contains('%') { None } else { digits(x) }).nth(1).unwrap_or(0);
+        let share = texts.iter().rev().find(|x| x.ends_with('%') && x.len() > 1).and_then(|x| digits(x)).unwrap_or(0);
+        let badge = texts.iter().find(|x| ["OTP", "SPÉCIALISTE", "STREAMER"].contains(&x.as_str())).cloned().unwrap_or_default();
+        out.push(Otp {
+            n: dec(n),
+            t: dec(t),
+            champ: champ.to_string(),
+            tier,
+            lp,
+            g,
+            wr,
+            share,
+            badge,
+            ..Default::default()
+        });
+    }
+    out
+}
+
 /// Resume pour les champions de la partie en cours
 pub fn digest(db: &Db, names: &[String], foes: &[String]) -> Value {
     let top = |map: &IndexMap<String, Wg>, n: usize, min: i64| -> Vec<Value> {
@@ -816,9 +1687,9 @@ pub fn digest(db: &Db, names: &[String], foes: &[String]) -> Value {
             }
         }
         champs.insert(
-                n.clone(),
-                json!({ "g": c.g, "wr": pct(c.w, c.g), "items": top(&c.items, 8, 3), "keys": top(&c.keys, 2, 1), "spells": top(&c.spells, 2, 1), "skills": top(&c.skills, 1, 1), "vs": vsm }),
-            );
+            n.clone(),
+            json!({ "g": c.g, "wr": pct(c.w, c.g), "items": top(&c.items, 8, 3), "keys": top(&c.keys, 2, 1), "spells": top(&c.spells, 2, 1), "skills": top(&c.skills, 1, 1), "vs": vsm }),
+        );
     }
     json!({ "patch": db.patch, "matches": db.matches, "champs": champs })
 }
@@ -916,8 +1787,15 @@ pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String
     };
     // ---- build de mon champion
     let build = find(db, me).map(|(name, c)| {
+        // build propre au poste quand il y a assez de parties
+        let r = c.rb.get(role).filter(|r| r.g >= 100);
+        let (g, w) = r.map(|r| (r.g, r.w)).unwrap_or((c.g, c.w));
+        let (rp, keys, sec, spells, skills, items) = match r {
+            Some(r) => (&r.rp, &r.keys, &r.sec, &r.spells, &r.skills, &r.items),
+            None => (&c.rp, &c.keys, &c.sec, &c.spells, &c.skills, &c.items),
+        };
         let pages: Vec<Value> = {
-            let mut v: Vec<(&String, &Wg)> = c.rp.iter().filter(|(_, e)| e.g >= 3).collect();
+            let mut v: Vec<(&String, &Wg)> = rp.iter().filter(|(_, e)| e.g >= 3).collect();
             v.sort_by(|a, b| b.1.g.cmp(&a.1.g));
             v.into_iter()
                 .take(2)
@@ -930,14 +1808,14 @@ pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String
                     let mut perks = ids(pr);
                     perks.extend(ids(sr));
                     perks.extend(ids(sh));
-                    Some(json!({ "primary": ps.parse::<i64>().ok()?, "sub": ss.parse::<i64>().ok()?, "perks": perks, "g": e.g, "wr": pct(e.w, e.g), "pick": pct(e.g, c.g) }))
+                    Some(json!({ "primary": ps.parse::<i64>().ok()?, "sub": ss.parse::<i64>().ok()?, "perks": perks, "g": e.g, "wr": pct(e.w, e.g), "pick": pct(e.g, g) }))
                 })
                 .collect()
         };
         json!({
-            "champ": name, "g": c.g, "wr": pct(c.w, c.g), "pages": pages,
-            "keys": top(&c.keys, 2, 3), "sec": top(&c.sec, 2, 3), "spells": top(&c.spells, 2, 3),
-            "skills": top(&c.skills, 1, 1), "items": top(&c.items, 24, 3),
+            "champ": name, "g": g, "wr": pct(w, g), "pages": pages, "role": if r.is_some() { role } else { "" },
+            "keys": top(keys, 2, 3), "sec": top(sec, 2, 3), "spells": top(spells, 2, 3),
+            "skills": top(skills, 1, 1), "items": top(items, 24, 3),
         })
     });
 
@@ -949,11 +1827,7 @@ pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String
         .iter()
         .filter(|(k, c)| {
             let n = c.pos.get(role).copied().unwrap_or(0);
-            !role.is_empty()
-                && n >= 30
-                && n as f64 >= role_total as f64 * 0.004
-                && !taken.contains(&k.to_lowercase())
-                && (owned.is_empty() || owned.iter().any(|o| o.eq_ignore_ascii_case(k)))
+            !role.is_empty() && n >= 30 && n as f64 >= role_total as f64 * 0.004 && !taken.contains(&k.to_lowercase()) && (owned.is_empty() || owned.iter().any(|o| o.eq_ignore_ascii_case(k)))
         })
         .map(|(k, c)| {
             let base = role_wr(c, role);
@@ -967,14 +1841,8 @@ pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String
             json!({ "champ": k, "wr": (base * 10.0).round() / 10.0, "adj": (adj * 10.0).round() / 10.0, "vs": vs, "score": score, "g": c.pos.get(role) })
         })
         .collect();
-    sugg.sort_by(|a, b| {
-        b["score"]
-            .as_f64()
-            .unwrap_or(0.0)
-            .partial_cmp(&a["score"].as_f64().unwrap_or(0.0))
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    sugg.truncate(6);
+    sugg.sort_by(|a, b| b["score"].as_f64().unwrap_or(0.0).partial_cmp(&a["score"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    sugg.truncate(20); // la fenetre ATMapp les reclasse selon la compo (degats, frontline)
 
     // ---- probabilite de victoire du draft (estimation) : force des champions + matchups connus
     let side = |team: &[String], foes: &[String]| -> (f64, usize) {
@@ -1010,7 +1878,28 @@ mod draft_test {
         let db = super::load_db(&std::path::PathBuf::from(d).join("stats.json"));
         let v = super::draft(&db, "Ahri", "MIDDLE", &["Ahri".into(), "LeeSin".into(), "Jinx".into()], &["Zed".into(), "Darius".into()], &[]);
         println!("BUILD {}", serde_json::to_string(&v["build"]).unwrap().chars().take(500).collect::<String>());
-        println!("SUGG {}", v["suggestions"].as_array().unwrap().iter().map(|s| format!("{} {}% ({:+})", s["champ"], s["wr"], s["adj"])).collect::<Vec<_>>().join(" | "));
+        println!(
+            "SUGG {}",
+            v["suggestions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| format!("{} {}% ({:+})", s["champ"], s["wr"], s["adj"]))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
         println!("DRAFT {}", v["draft"]);
+    }
+}
+
+#[cfg(test)]
+mod otp_tests {
+    #[test]
+    fn lit_une_ligne_legendstracker() {
+        let h = r##"<a class="grid" href="/lol/player/Awful%20Things/Koala?region=EUW1"><span class="text-sm">4</span><span class="min-w-0"><span class="truncate">Awful Things<span class="text-gray-600 font-normal">#<!-- -->Koala</span></span><span class="shrink-0">OTP</span></span><span class="hidden sm:block text-xs font-semibold" style="color:#F4C874">CHALLENGER · 2549 LP</span><span class="hidden sm:block text-right">20</span><span class="hidden sm:block text-right text-emerald-400">55<!-- --> %</span><span class="text-right text-sm">47 %</span></a>"##;
+        let v = super::parse_lt(h, "Irelia");
+        assert_eq!(v.len(), 1);
+        let o = &v[0];
+        assert_eq!((o.n.as_str(), o.t.as_str(), o.tier.as_str(), o.lp, o.g, o.wr, o.share, o.badge.as_str()), ("Awful Things", "Koala", "CHALLENGER", 2549, 20, 55, 47, "OTP"));
     }
 }

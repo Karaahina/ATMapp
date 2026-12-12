@@ -12,3 +12,14 @@ site/donnees/
 # divers
 *.log
 *.tmp
+
+# copie de l exe pour Collector
+collector/
+
+ATMapp-portable.zip
+
+# jamais sur GitHub : cles, cookies, archives
+riotkey*.txt
+*cookies*.txt
+*.zip
+*.tgz

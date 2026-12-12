@@ -84,7 +84,35 @@ impl Lcu {
     }
 
     /// Requete quelconque vers le client (ecriture : runes, sorts, sets d'objets).
+    /// Trouve le client League a la demande (Collections, compte, Regarder...) : ne depend plus de la
+    /// selection des champions, qui seule cherchait le client jusqu'ici.
+    async fn ensure(&self, force: bool) -> Option<(u16, String)> {
+        if !force {
+            if let Some(c) = self.cred.lock().unwrap().clone() {
+                return Some(c);
+            }
+        }
+        let c = tauri::async_runtime::spawn_blocking(discover).await.ok().flatten();
+        if c.is_some() && self.cred.lock().unwrap().is_none() {
+            log("Client LoL detecte.");
+        }
+        *self.cred.lock().unwrap() = c.clone();
+        c
+    }
+
     pub async fn send(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+        let had = self.cred.lock().unwrap().is_some();
+        let r = self.send_once(method, path, body.clone()).await;
+        // client relance (nouveau port) ou pas encore trouve : on le recherche une fois et on reessaie
+        if r.0 == 0 {
+            if self.ensure(had).await.is_some() {
+                return self.send_once(method, path, body).await;
+            }
+        }
+        r
+    }
+
+    async fn send_once(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
         let Some((port, token)) = self.cred.lock().unwrap().clone() else {
             return (0, Value::Null);
         };
@@ -255,10 +283,14 @@ impl Lcu {
                         vi(x, "championPickIntent")
                     }
                 };
-                json!({ "puuid": vs(x, "puuid"), "championId": ch, "pos": vs(x, "assignedPosition"), "cell": x["cellId"], "locked": vi(x, "championId") != 0,
+                // regle Riot : en Classee Solo/Duo, les allies hors de ton groupe sont anonymes pendant la selection.
+                // On ne garde leur identite que si le client l'affiche (pseudo visible) ; sinon : champion seulement.
+                let shown = vs(x, "nameVisibilityType") != "HIDDEN" && !vs(x, "gameName").is_empty();
+                json!({ "puuid": if shown { vs(x, "puuid") } else { "" }, "visible": shown,
+                        "name": if shown { vs(x, "gameName") } else { "" }, "tag": if shown { vs(x, "tagLine") } else { "" },
+                        "championId": ch, "pos": vs(x, "assignedPosition"), "cell": x["cellId"], "locked": vi(x, "championId") != 0,
                         "s1": x["spell1Id"], "s2": x["spell2Id"] })
             })
-            .filter(|x| !vs(x, "puuid").is_empty())
             .collect();
         let enemies = arr(&s["theirTeam"])
             .iter()

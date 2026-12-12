@@ -7,7 +7,7 @@ const FEATURES = [
   ['lobby', 'Écran de sélection des champions (rang des alliés)'],
   ['history', 'Historique et résumé de fin de partie'],
   ['autoimport', 'Importer automatiquement runes, sorts et objets quand ton champion est verrouillé'],
-  ['winprob', 'Écart d\'or et probabilité de victoire en jeu'],
+  ['winprob', 'Écart d\'or en jeu'],
   ['notifs', 'Notifications en jeu (trinket, objet de support, full clear)'],
   ['loading', 'Écran de chargement (rang et stats des 10 joueurs)'],
   ['buffs', 'Buffs d\'objectifs (Nashor / Ancien : temps restant et qui l\'a encore)'],
@@ -302,16 +302,33 @@ function banHtml() {
   if (!list.length) return '';
   return `<div class="cs-sec"><span>Bans proposés</span><div class="bans-l">${list.map((c) => `<span title="${esc(c)}"><img src="${champImgUrl((champInfo[c.toLowerCase()] || {}).n || c)}" alt=""><small>${esc((champInfo[c.toLowerCase()] || {}).n || c)}</small></span>`).join('')}</div></div>`;
 }
+// Allie au pseudo masque (Classee Solo/Duo) : pas de profil, seulement son champion (degats, solidite, role)
+function anonCard(x, ch) {
+  const role = ROLE_LBL[ROLE_UP[(x.pos || '').toLowerCase()]] || '';
+  const info = ch ? champInfo[ch.toLowerCase()] || {} : {};
+  const a = info.a || 0, m = info.m || 0;
+  const dmg = !ch ? '' : Math.abs(a - m) <= 1 && a >= 5 && m >= 5 ? 'Dégâts mixtes' : m > a ? 'AP' : 'AD';
+  const solid = (info.tags || []).some((t) => t === 'Tank') || ((info.tags || [])[0] === 'Fighter' && a <= 7) ? '<span class="tg warn">Solide</span>' : '';
+  return `<div class="card ${x.side === 'enemy' ? 'CHAOS' : 'ORDER'} anon"><div class="c-head"><div class="champ">${ch ? `<img src="${CDN}${ver}/img/champion/${esc(ch)}.png" alt="">` : '<span class="ai"></span>'}</div>
+    <div class="c-id"><div class="nm">${ch ? esc(info.n || ch) : 'Allié'}<small>${role ? ' · ' + esc(role) : ''}</small></div><small class="muted">Pseudo masqué par le client</small></div></div>
+    <div class="c-stats">${dmg ? `<span class="tg ${dmg === 'AP' ? 'info' : 'good'}">${dmg}</span>` : '<small class="muted">Pas encore de champion</small>'}${solid}</div></div>`;
+}
 function renderLobby() {
   const el = document.getElementById('lobby');
   const head = '<h2>Sélection des champions <small>lecture du client League · « Importer » écrit tes runes, sorts et objets dans le client</small></h2>';
-  const list = lobbyData.length ? lobbyData : lobbyPlayers.map((p) => Object.assign({}, p, { prof: { loading: true } }));
+  // etat en direct (champions) + profils charges, dans le meme ordre ; un allie anonyme reste anonyme
+  const livePs = lobbyPlayers.length ? lobbyPlayers : lobbyData;
+  const list = livePs.map((p, i) => {
+    const l = lobbyData[i] && (lobbyData[i].puuid || '') === (p.puuid || '') ? lobbyData[i] : {};
+    return Object.assign({}, p, { name: l.name || p.name, tag: l.tag || p.tag, prof: l.prof || (p.visible === false || !p.puuid ? { hidden: true } : { loading: true }) });
+  });
   if (!list.length) { el.innerHTML = head + '<p class="muted">En attente de la sélection…</p>'; return; }
   const loading = lobbyState && lobbyState.phase === 'LOADING';
   const top = lobbyState && !loading ? `<div class="cs-top">${buildPanel()}${draftPanel()}</div>` : '';
   const card = (x) => {
     const pr = x.prof || {};
     const ch = champById(x.championId);
+    if (pr.hidden) return anonCard(x, ch);
     const nm = x.name ? `${esc(x.name)}<small>#${esc(x.tag || '')}</small>` : '<small>chargement…</small>';
     const stat = pr.n ? `<div class="c-line"><small>${pr.n} parties</small><b class="${pr.wr >= 50 ? 'pos' : 'neg'}">${pr.wr} %</b><small>· KDA ${pr.kda.toFixed(2)}</small></div>
       <div class="c-line"><small>MVP</small><b class="gold">×${pr.mvp}</b><small>ACE</small><b class="blue">×${pr.ace}</b></div>` : `<div class="c-line"><small class="muted">${pr.loading !== false ? 'Chargement des parties…' : 'Pas de partie classée récente'}</small></div>`;
