@@ -1,5 +1,7 @@
 # ATMapp
 
+[English version](README.en.md)
+
 Stats, builds et tierlist pour League of Legends, calculés à partir de nos propres données.
 Un site pour tout le monde, et une appli Windows (bientôt disponible) qui ajoute les overlays en jeu.
 
