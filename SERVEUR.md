@@ -12,10 +12,11 @@ cd atmapp/site && cargo build --release
 ```
 
 ## 2. Les statistiques
-Les stats collectées ne sont pas sur GitHub. Copier `stats.json` (envoyé à part) dans `atmapp/donnees/` :
+Les stats collectées ne sont pas sur GitHub. Dézipper `ATMapp-donnees-pour-Edwin.zip` (envoyé à part) à la racine du dossier :
 ```bash
-mkdir -p ~/atmapp/donnees   # puis y déposer stats.json
+cd ~/atmapp && unzip ~/ATMapp-donnees-pour-Edwin.zip
 ```
+Il remplit `donnees/` (stats, augments, chaînes YouTube) et `site/cache/` (annuaire des joueurs, vidéos, historique de la tierlist).
 Pour l'instant, Collector tourne sur le PC de Tsukithèse. Une version serveur de Collector viendra ensuite.
 
 ## 3. Lancer avec la clé Riot (jamais dans un fichier du repo)
