@@ -1,0 +1,133 @@
+/* ATMapp : jetons de design. Look du design d'origine (Barlow, graphite, or #c8aa6e) sur la structure du
+   redesign : decision d'Edwin du 2026-12-13 (spec.md, derniere section).
+   Charge en premier sous /site.css, avant ui.css. Aucun !important. */
+
+/* Plus Jakarta Sans (SIL OFL 1.1, fonts/OFL-plus-jakarta-sans.txt), fichier variable 200 a 800, sous-ensemble latin.
+   Police de l'interface et des chiffres depuis le 2026-12-13 (reference choisie par Edwin). */
+@font-face { font-family: "Jakarta"; src: url(/fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+/* espace fine insecable des milliers (U+202F) : celle de Jakarta fait 0,09 em, invisible dans un gros chiffre ; ce seul
+   caractere est pris dans la police systeme (plus large), famille placee en tete de --font */
+@font-face { font-family: "ThinSp"; src: local("Segoe UI"), local("Arial"), local("Helvetica Neue"), local("DejaVu Sans"); unicode-range: U+202F; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+
+  /* palette du design d'origine (design.css du 2026-12-12, choisie par Edwin le 2026-12-13) : graphite neutre */
+  --bg:          #111316;
+  --rail-bg:     #0e1013;
+  --surface-1:   #181a1e;
+  --surface-2:   #1e2126;
+  --surface-3:   #23262c;
+  --line:        #2a2d33;
+  --line-strong: #363a41;
+
+  --ink:   #e6e3dc;
+  --ink-2: #c3c0b8;
+  --muted: #8b8e94;
+  --faint: #80838a;
+
+  /* l'accent : l'or de League, en aplat */
+  --accent:     #c8aa6e;
+  --accent-hi:  #e0c58f;
+  --accent-rim: #e0c58f;
+  --accent-ink: #17130b;
+
+  /* couleurs de donnees : victoire / defaite, plus / moins */
+  --win:       #5b8def;
+  --win-soft:  rgb(91 141 239 / 0.14);
+  --loss:      #e0605a;
+  --loss-soft: rgb(224 96 90 / 0.14);
+  --ref:       #8b8e94;
+
+  /* echelle de winrate (seuils : seo/mod.rs WR_SCALE, seule source) ; bleu des 50 % */
+  --wr-0: var(--loss);              /* moins de 45 % */
+  --wr-1: #eaa27f;                  /* 45 a 48 % : orange clair */
+  --wr-2: var(--muted);             /* 48 a 50 % : gris */
+  --wr-3: var(--win);               /* 50 a 55 % : bleu */
+  --wr-4: #f0b54a;                  /* 55 a 60 % : ambre */
+  --wr-5: #ff7a2e;                  /* 60 % et plus : orange vif */
+  --wr-n: var(--muted);             /* moins de 10 parties */
+
+  /* une couleur par sens de la valeur (DA-heists §12, accordee au fond graphite) */
+  --c-pick:  #f5c04a;               /* choix, presence, pickrate : ambre */
+  --c-ban:   #ff7a6b;               /* bans : corail */
+  --c-gold:  #e3c35a;               /* or */
+  --c-xp:    #5ec8f2;               /* niveaux, XP : bleu ciel */
+  --c-count: rgb(230 227 220 / 0.65); /* parties, echantillons : blanc a 65 % */
+  --head-bg: rgb(255 255 255 / 0.06);
+  /* cartes : une seule surface pour tous les blocs du site (panneaux, tuiles, barre de filtres, build, matchups) */
+  --card:        rgb(23 25 34 / 0.78);
+  --card-inset:  rgb(255 255 255 / 0.035);
+  --card-border: rgb(255 255 255 / 0.08);
+  --card-radius: 6px;
+  --card-pad:    16px 20px;
+  --card-title:  700 1.0625rem/1.3 var(--font);
+  --card-sub:    400 0.8125rem/1.45 var(--font);
+  --card-sub-c:  rgb(232 232 232 / 0.6);
+  /* ecussons de tier : remplissage et filet interieur */
+  --tier-sp: #f5c842; --tier-sp-e: #9c7a16;
+  --tier-s:  #d9982c; --tier-s-e:  #80561a;
+  --tier-a:  #7aa2f7; --tier-a-e:  #3f5fa8;
+  --tier-b:  #6fcf97; --tier-b-e:  #3b8a5c;
+  --tier-c:  #f0883e; --tier-c-e:  #a3531c;
+  --tier-d:  #e0605a; --tier-d-e:  #93342f;
+  --tier-ink: #1a1406;
+  /* puces (voie, winrate, poste) */
+  --chip-bg: rgb(255 255 255 / 0.08);
+  --chip-r:  4px;
+  /* etats d'interaction : un seul systeme (survol, appui, focus) */
+  --hover-bg:   rgb(255 255 255 / 0.045);
+  --hover-line: rgb(255 255 255 / 0.22);
+  --press-scale: 0.98;
+  --focus-ring: 0 0 0 2px var(--c-pick);
+  --d-hover: 150ms;
+  --tip-delay: 120ms;
+
+  /* lignes « champions les plus joues » : bleu nuit, distinct du panneau */
+  --mains-bg:   #1c2029;
+  --mains-line: #2c323e;
+
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.4);
+
+  /* typographie */
+  --font: "ThinSp", "Jakarta", "Segoe UI", system-ui, sans-serif;
+  --font-num: "ThinSp", "Jakarta", "Segoe UI", system-ui, sans-serif;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-28: 1.75rem;
+  --fs-40: 2.5rem;
+  --lh-tight: 1.15;
+  --lh-ui: 1.35;
+  --lh-prose: 1.6;
+
+  /* espacements */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px; --s-32: 32px; --s-48: 48px;
+  --row: 40px;
+  --row-compact: 32px;
+  --ctl: 36px;
+  --ctl-lg: 48px;
+  --page: min(100% - 48px, 1480px);
+  --header-h: 56px;
+  --rail: 232px;
+
+  /* rayons : seuls ceux-ci, plus 9999px pour une vraie pastille */
+  --r-panel: 6px;
+  --r-control: 4px;
+  --r-chip: 3px;
+  --r-pill: 9999px;
+
+  --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  /* mouvement (charles-ux-animation) : une courbe pour entrer / sortir, une pour bouger sur place */
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-io: cubic-bezier(0.77, 0, 0.175, 1);
+  --d-press: 150ms;   /* appui, survol, couleur */
+  --d-tip: 125ms;     /* bulles */
+  --d-pop: 180ms;     /* menus, suggestions */
+  --d-move: 240ms;    /* bascule sur place, chiffre qui roule */
+  --d-draw: 600ms;    /* trace d'un anneau ou d'une courbe a l'entree dans la vue */
+}
+@media (pointer: coarse) { :root { --ctl: 44px; --row: 48px; } }
+@media (max-width: 640px) { :root { --page: calc(100% - 32px); } }

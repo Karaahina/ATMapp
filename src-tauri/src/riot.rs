@@ -20,10 +20,20 @@ fn gap() -> Duration {
     if crate::collector::READONLY.load(std::sync::atomic::Ordering::Relaxed) {
         Duration::from_millis(250)
     } else {
-        // cle personnelle : 100 requetes / 2 min par region. Collector en prend ~70 (une toutes les 1,7 s) :
-        // les ~30 restantes sont libres tout de suite pour ATMapp (profils, partie en direct), sinon ATMapp attend jusqu'a 2 min
-        Duration::from_millis(1700)
+        // Collector garde de la marge pour le site et l'appli (profils, partie en direct) : 60 % de la limite de la cle
+        // par region. Cle de production : relever les limites avec ATM_RIOT_PER_S / ATM_RIOT_PER_2MIN.
+        let per_s = env_f("ATM_RIOT_PER_S", KEY_PER_S) * COLLECTOR_SHARE;
+        let per_2min = env_f("ATM_RIOT_PER_2MIN", KEY_PER_2MIN) * COLLECTOR_SHARE;
+        Duration::from_secs_f64((1.0 / per_s.max(0.1)).max(120.0 / per_2min.max(1.0)))
     }
+}
+/// Limites de la cle Riot de developpement, par region de routage
+const KEY_PER_S: f64 = 20.0;
+const KEY_PER_2MIN: f64 = 100.0;
+/// part de ces limites que Collector s'autorise (le reste est pour le site et l'appli)
+const COLLECTOR_SHARE: f64 = 0.6;
+fn env_f(k: &str, d: f64) -> f64 {
+    std::env::var(k).ok().and_then(|v| v.trim().parse().ok()).filter(|v: &f64| *v > 0.0).unwrap_or(d)
 }
 
 pub fn regional(p: &str) -> &'static str {
@@ -95,6 +105,8 @@ pub struct Riot {
     http: reqwest::Client,
     /// prochaine requete permise, par serveur (la limite de la cle compte par region)
     next_at: Mutex<HashMap<String, Instant>>,
+    /// pause imposee par Riot (429 + Retry-After), par serveur : aucune requete ne part avant
+    pause: Mutex<HashMap<String, Instant>>,
     pub busy: AtomicBool,
     run_id: AtomicU64,
     lobby_run: AtomicU64,
@@ -366,6 +378,7 @@ impl Riot {
             region: regional(platform).to_string(),
             http,
             next_at: Mutex::new(HashMap::new()),
+            pause: Mutex::new(HashMap::new()),
             busy: AtomicBool::new(false),
             run_id: AtomicU64::new(0),
             lobby_run: AtomicU64::new(0),
@@ -423,12 +436,17 @@ impl Riot {
             tokio::time::sleep(wait).await;
         }
         for _ in 0..3 {
+            let p = self.pause.lock().unwrap().get(host).map(|t| t.saturating_duration_since(Instant::now())).unwrap_or_default();
+            if !p.is_zero() {
+                tokio::time::sleep(p).await;
+            }
             let res = self.once(host, url_path).await;
             if res.status == 429 {
-                let s = res.retry.unwrap_or(10.0).clamp(1.0, 60.0);
+                let s = res.retry.unwrap_or(10.0).clamp(1.0, 120.0);
                 log(&format!("Riot : limite atteinte sur {host}, pause {s}s"));
-                self.next_at.lock().unwrap().insert(host.to_string(), Instant::now() + Duration::from_secs_f64(s));
-                tokio::time::sleep(Duration::from_secs_f64(s)).await;
+                let until = Instant::now() + Duration::from_secs_f64(s);
+                self.pause.lock().unwrap().insert(host.to_string(), until);
+                self.next_at.lock().unwrap().insert(host.to_string(), until);
                 continue;
             }
             return res;

@@ -14,13 +14,17 @@ const publicSite = !inApp && !/^(127\.|localhost$|\[::1\])/.test(location.hostna
 if (publicSite) {
   document.documentElement.classList.add('public');
   // en ligne, « Partie en direct » ouvre la recherche par pseudo (pas le client League du PC)
-  const lv = document.querySelector('.side a[data-nav="live"]'); if (lv) lv.setAttribute('href', '#/live');
-  const st = document.querySelector('.side a[data-nav="settings"]'); if (st && st.lastChild) st.lastChild.textContent = 'Mon compte';
-  const nav = document.querySelector('.side nav');
-  if (nav) nav.insertAdjacentHTML('afterend', '<div class="soon"><b>Appli Windows</b><span>Overlays en jeu et enregistrement des parties : prochainement disponible.</span></div>');
+  const lv = document.querySelector('.a-nav a[data-nav="live"]'); if (lv) lv.setAttribute('href', '/live');
+  const st = document.querySelector('.a-nav a[data-nav="settings"]'); if (st && st.lastChild) st.lastChild.textContent = TX('Mon compte', 'My account');
 }
 // page d'une fonction qui ne tourne que dans l'appli Windows
-const APP_ONLY = {
+const APP_ONLY = EN ? {
+  overlays: ['In-game overlays', 'Overlays will show on top of League while you play.'],
+  recordings: ['Recordings', 'Your games will be recorded on your PC, and the videos stay there.'],
+  champselect: ['Champ select', 'The champ select helper will read your League client directly.'],
+  collections: ['Collections', 'Your skins and wards will be read from your League client.'],
+  live: ['My game (this PC)', 'Your game will be read straight from the League client. For now, look it up by Riot ID.'],
+} : {
   overlays: ['Overlays en jeu', 'Les overlays s\'afficheront par-dessus League pendant tes parties.'],
   recordings: ['Enregistrements', 'L\'enregistrement de tes parties se fera sur ton PC, les vidéos resteront chez toi.'],
   champselect: ['Sélection des champions', 'L\'aide à la sélection lira directement ton client League.'],
@@ -28,13 +32,13 @@ const APP_ONLY = {
   live: ['Ma partie (ce PC)', 'Ta partie sera lue directement depuis le client League. En attendant, cherche-la avec ton pseudo.'],
 };
 function appOnly(page) {
-  const [h, p] = APP_ONLY[page] || ['Appli Windows', ''];
+  const [h, p] = APP_ONLY[page] || [TX('Appli Windows', 'Windows app'), ''];
   document.title = h + ' | ATMapp';
-  view.innerHTML = `<div class="problem app-only"><h2>${h}</h2><p>${p}</p><p><b>L'appli ATMapp pour Windows arrive prochainement.</b> En attendant, le site te donne les profils, la tierlist, les builds, les matchups et la partie en direct de n'importe quel joueur.</p>
-    <p>${page === 'live' ? '<a class="btn" href="#/live">Chercher une partie</a> ' : ''}<a class="btn${page === 'live' ? ' ghost' : ''}" href="#/tierlist">Tierlist & Builds</a> <a class="btn ghost" href="#/search">Chercher un joueur</a></p></div>`;
+  view.innerHTML = `<div class="problem app-only"><h2>${h}</h2><p>${p}</p><p>${TX('<b>L\'appli ATMapp pour Windows arrive prochainement.</b> En attendant, le site te donne les profils, la tierlist, les builds, les matchups et la partie en direct de n\'importe quel joueur.', '<b>The ATMapp Windows app is on its way.</b> Meanwhile, the site gives you profiles, the tier list, builds, matchups and the live game of any player.')}</p>
+    <p>${page === 'live' ? `<a class="btn" href="/live">${TX('Chercher une partie', 'Find a game')}</a> ` : ''}<a class="btn${page === 'live' ? ' ghost' : ''}" href="/tierlist">Tier list & builds</a> <a class="btn ghost" href="/search">${TX('Chercher un joueur', 'Find a player')}</a></p></div>`;
 }
 
-try { window.__TAURI__.event.listen('game-start', () => { location.hash = '#/live/local'; }); } catch (e) { /* hors appli */ }
+try { window.__TAURI__.event.listen('game-start', () => { go('/live/local'); }); } catch (e) { /* hors appli */ }
 // Réglages : enregistrés par le serveur intégré dans donnees/config.json (ATM App les relit et les passe à l'overlay).
 async function prefsLoad() {
   try { const r = await fetch('/api/prefs', { cache: 'no-store' }); if (r.ok) return (await r.json()).features || {}; } catch (e) { /* hors appli */ }
@@ -74,28 +78,33 @@ function drawAccount() {
   const el = $('#acct');
   if (!el) return;
   const m = meGet();
-  if (!m) { el.innerHTML = '<a class="acct-empty" href="#/settings">Relier ton compte</a>'; return; }
-  el.innerHTML = `<a class="acct" href="#/p/${m.region}/${idPath(m.name + '#' + m.tag)}"><span class="av">${avatar(m.icon, m.name)}<em>${REG[m.region] || ''}</em></span>
+  if (!m) { el.innerHTML = `<a class="acct-empty" href="/settings">${TX('Relier ton compte', 'Link your account')}</a>`; return; }
+  el.innerHTML = `<a class="acct" href="/p/${m.region}/${idPath(m.name + '#' + m.tag)}"><span class="av">${avatar(m.icon, m.name)}<em>${REG[m.region] || ''}</em></span>
     <span><b>${esc(m.name)}</b><small>#${esc(m.tag)}</small>${m.rank ? `<i>${esc(m.rank)}</i>` : ''}</span></a>`;
   const sub = $('#nav-me');
-  if (sub) { sub.hidden = false; sub.href = `#/p/${m.region}/${idPath(m.name + '#' + m.tag)}`; sub.innerHTML = `<span class="av">${avatar(m.icon, m.name)}</span>${esc(m.name)}<small>#${esc(m.tag)}</small>`; }
+  if (sub) { sub.hidden = false; sub.href = `/p/${m.region}/${idPath(m.name + '#' + m.tag)}`; sub.innerHTML = `<span class="av">${avatar(m.icon, m.name)}</span>${esc(m.name)}<small>#${esc(m.tag)}</small>`; }
 }
 
 // ---------------------------------------------------------------- noms du jeu (objets, runes, sorts)
 let DDN = null;
 async function ddNames() { if (!DDN) { try { DDN = await api('/api/dd', true); } catch (e) { DDN = { items: {}, runes: {}, spells: {}, champs: {} }; } } return DDN; }
 const spellImg = (k) => (DDN && DDN.spells[k] ? `<img src="${img('spell', DDN.spells[k])}" alt="">` : '<span class="ph"></span>');
-const itemImg = (id, t) => (id ? `<img src="${img('item', id)}" alt="" title="${esc((DDN && DDN.items[id]) || '')}${t != null ? ' · ' + t : ''}">` : '<span class="ph"></span>');
-const runeImg = (id, cls = '') => (id ? `<img class="${cls}" src="${img('rune', id)}" alt="" title="${esc((DDN && DDN.runes[id]) || '')}">` : '');
-const SHARD_FR = { 5008: 'Force adaptative', 5005: 'Vitesse d\'attaque', 5007: 'Accélération', 5010: 'Vitesse de déplacement', 5001: 'PV évolutifs', 5011: 'PV', 5013: 'Ténacité', 5002: 'Armure', 5003: 'Résistance magique' };
-const QUEUE_FR = { 420: 'Solo/Duo', 440: 'Flex', 400: 'Normale', 430: 'Normale', 480: 'Partie rapide', 490: 'Partie rapide', 450: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena Bravoure', 2400: 'ARAM Mayhem', 1900: 'URF', 900: 'ARURF', 700: 'Clash', 710: 'Événement' };
+const itemImg = (id, t) => (id ? tipImg(`<img src="${img('item', id)}" alt="${esc((DDN && DDN.items[id]) || '')}" loading="lazy">`, `${(DDN && DDN.items[id]) || ''}${t != null ? ' · ' + t : ''}`) : '<span class="ph"></span>');
+const runeImg = (id, cls = '') => (id ? tipImg(`<img class="${cls}" src="${img('rune', id)}" alt="${esc((DDN && DDN.runes[id]) || '')}" loading="lazy">`, (DDN && DDN.runes[id]) || '') : '');
+const SHARD_FR = EN
+  ? { 5008: 'Adaptive Force', 5005: 'Attack Speed', 5007: 'Ability Haste', 5010: 'Move Speed', 5001: 'Health Scaling', 5011: 'Health', 5013: 'Tenacity and Slow Resist', 5002: 'Armor', 5003: 'Magic Resist' }
+  : { 5008: 'Force adaptative', 5005: 'Vitesse d\'attaque', 5007: 'Accélération', 5010: 'Vitesse de déplacement', 5001: 'PV évolutifs', 5011: 'PV', 5013: 'Ténacité', 5002: 'Armure', 5003: 'Résistance magique' };
+// « Solo/Duo », « Flex », « ARAM », « Arena… » servent aussi de cles de filtre (app.js qOf / QTAB) : identiques dans les deux langues
+const QUEUE_FR = EN
+  ? { 420: 'Solo/Duo', 440: 'Flex', 400: 'Normal Draft', 430: 'Normal', 480: 'Swiftplay', 490: 'Swiftplay', 450: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena Bravery', 2400: 'ARAM Mayhem', 1900: 'URF', 900: 'ARURF', 700: 'Clash', 710: 'Event' }
+  : { 420: 'Solo/Duo', 440: 'Flex', 400: 'Normale', 430: 'Normale', 480: 'Partie rapide', 490: 'Partie rapide', 450: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena Bravoure', 2400: 'ARAM Mayhem', 1900: 'URF', 900: 'ARURF', 700: 'Clash', 710: 'Événement' };
+// 1er / 2e (1re pour une place) ; anglais : 1st, 2nd, 3rd, 4th
+const ord = (n, fem) => (EN ? n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th') : n + (n === 1 ? (fem ? 're' : 'er') : 'e'));
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const kfmt = (n) => (n >= 1000 ? `${nf(n / 1000, 1)}k` : nf(n));
-const ring = (score, cls = '') => {
-  const c = score >= 75 ? 'hi' : score >= 50 ? 'mid' : 'lo';
-  return `<span class="ring ${c} ${cls}" style="--p:${score}"><b>${score}</b></span>`;
-};
-const placeTag = (p) => (p.mvp ? '<span class="plc mvp">MVP</span>' : p.ace ? '<span class="plc ace">ACE</span>' : `<span class="plc">${p.place}${p.place === 1 ? 'er' : 'e'}</span>`);
+// grand anneau de note (en-tete de partie) : meme echelle que les petits (app.js scClass)
+const ring = (score, cls = '') => `<span class="ring ${scClass(score)} ${cls}" style="--p:${score}"><b>${score}</b></span>`;
+const placeTag = (p) => (p.mvp ? '<span class="plc mvp">MVP</span>' : p.ace ? '<span class="plc ace">ACE</span>' : `<span class="plc">${ord(p.place)}</span>`);
 
 // ---------------------------------------------------------------- tableau de bord
 // Mini-courbe d'une stat : un point par partie, de la plus ancienne (gauche) a la plus recente (droite).
@@ -132,11 +141,12 @@ document.addEventListener('mousemove', (e) => {
   const c = svg.querySelector('circle.cur'); c.setAttribute('cx', x); c.setAttribute('cy', y);
   if (!tip) { tip = document.createElement('div'); tip.id = 'spkTip'; tip.className = 'spk-tip'; document.body.appendChild(tip); }
   const g = m.games && m.games[m.idx[k]];
-  const tag = m.v[k] === mx ? '<span class="kt hi">Ta meilleure</span>' : m.v[k] === mn ? '<span class="kt lo">Ta pire</span>' : '';
+  const tag = m.v[k] === mx ? `<span class="kt hi">${TX('Ta meilleure', 'Your best')}</span>` : m.v[k] === mn ? `<span class="kt lo">${TX('Ta pire', 'Your worst')}</span>` : '';
   const avg = m.v.reduce((p, q) => p + q, 0) / m.v.length;
+  const avgS = m.fmt ? m.fmt(avg) : nf(avg, 1);
   tip.innerHTML = `<b>${m.fmt ? m.fmt(m.v[k]) : nf(m.v[k], 1)}</b> ${esc(m.lab || '')} ${tag}
-    ${g ? `<div class="kg">${champImg(g.champ)}<span>${esc(g.champ_name || g.champ)} · <span class="${g.win ? 'win-t' : 'loss-t'}">${g.win ? 'Victoire' : 'Défaite'}</span><br><small>${new Date(g.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${g.k}/${g.d}/${g.a} · ${esc(QUEUE_FR[g.queue] || 'Partie')}</small></span></div>` : ''}
-    <small class="muted">Moyenne : ${m.fmt ? m.fmt(avg) : nf(avg, 1)} · partie ${k + 1} sur ${m.v.length}</small>`;
+    ${g ? `<div class="kg">${champImg(g.champ)}<span>${esc(g.champ_name || g.champ)} · <span class="${g.win ? 'win-t' : 'loss-t'}">${g.win ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat')}</span><br><small>${new Date(g.ts).toLocaleDateString(LOC, { day: 'numeric', month: 'short' })} · ${g.k}/${g.d}/${g.a} · ${esc(QUEUE_FR[g.queue] || TX('Partie', 'Game'))}</small></span></div>` : ''}
+    <small class="muted">${TX(`Moyenne : ${avgS} · partie ${k + 1} sur ${m.v.length}`, `Average: ${avgS} · game ${k + 1} of ${m.v.length}`)}</small>`;
   tip.hidden = false;
   const tw = tip.offsetWidth, th = tip.offsetHeight;
   tip.style.left = Math.min(window.innerWidth - tw - 8, Math.max(8, e.clientX - tw / 2)) + 'px';
@@ -144,36 +154,38 @@ document.addEventListener('mousemove', (e) => {
 });
 const STAT_TILES = [
   ['KDA', (g) => (g.k + g.a) / Math.max(1, g.d), 2],
-  ['Score ATMapp', (g) => g.score, 1],
-  ['KP', (g) => g.kp, 0, ' %'],
+  [TX('Score ATMapp', 'ATMapp score'), (g) => g.score, 1],
+  ['KP', (g) => g.kp, 0, TX(' %', '%')],
   ['CS/min', (g) => g.csm, 1],
-  ['Dégâts/min', (g) => g.dmg / g.mins, 0],
-  ['Or à 15 min', (g) => g.gd15, 0, '', true],
+  [TX('Dégâts/min', 'Damage/min'), (g) => g.dmg / g.mins, 0],
+  [TX('Or à 15 min', 'Gold @15'), (g) => g.gd15, 0, '', true],
 ];
 // « Performance par champion » sur TOUT l'historique : le serveur telecharge toutes les parties en arriere-plan
-// (une seule fois, gardees sur ce PC) ; on rafraichit l'encart toutes les 8 s tant que ca charge.
+// (une seule fois, gardees sur ce PC) ; on rafraichit le panneau toutes les 8 s tant que ca charge.
 let histTimer = 0;
+const champRows = (list, nm) => list.map((c) => `<tr><th scope="row"><span class="a-nm">${portrait(c.champ, 28)}<span>${nm(c)}</span></span></th><td class="n a-g">${nf(c.g)}</td><td class="n">${wrB(c.w, c.g)}</td><td class="n" data-pri="2">${kdaR(c.k, c.d, c.a)}</td></tr>`);
+const champHead = [['Champion'], [TX('Parties', 'Games'), H_N], [TX('Victoires', 'Win rate'), H_N], ['KDA', H_N2]];
 async function dashHistory(m) {
   clearTimeout(histTimer);
   if (!$('#dchamps')) return;
   let h;
-  try { h = await api(`/api/history?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}`); } catch (e) { const st = $('#dchamps .hist-st'); if (st) st.textContent = 'Historique complet indisponible : ' + e.message; return; }
+  try { h = await api(`/api/history?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}`); } catch (e) { const st = $('#dchamps .a-panel-s'); if (st) st.textContent = TX('Historique complet indisponible : ', 'Full history unavailable: ') + e.message; return; }
   const el = $('#dchamps'); if (!el) return;
+  const nm = (c) => esc((DDN.champs[c.champ] || {}).n || c.champ);
   if (h.games > 0) {
-    const nm = (c) => esc((DDN.champs[c] || {}).n || c);
-    const wr = (x) => Math.round(x.w / Math.max(1, x.g) * 100);
-    const top = h.champs.slice(0, 3);
-    const roles = h.roles || {};
-    el.innerHTML = `<h2>Tes champions</h2><div class="pc">${top.map((c) => `<div>${champImg(c.champ)}<b>${nm(c.champ)}</b><small>${c.w} V – ${c.g - c.w} D · ${wr(c)} %</small><small class="muted">${nf(c.k / c.g, 1)} / ${nf(c.d / c.g, 1)} / ${nf(c.a / c.g, 1)}</small></div>`).join('')}</div>
-      <div class="roles">${['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].map((r) => { const x = roles[r]; return `<div class="${x ? '' : 'off'}">${roleIcon(r)}<b>${x ? wr(x) + ' %' : '–'}</b><small>${x ? nf(x.g) + ' parties' : ''}</small></div>`; }).join('')}</div>
-      <details class="allc"><summary>Tous tes champions (${h.champs.length})</summary><table class="list allc-t"><thead><tr><th>Champion</th><th>Parties</th><th>Victoires</th><th>KDA</th></tr></thead><tbody>
-        ${h.champs.map((c) => `<tr><td>${champImg(c.champ)} <b>${nm(c.champ)}</b></td><td class="num">${nf(c.g)}</td><td class="num ${wr(c) >= 52 ? 'win-t' : wr(c) <= 47 ? 'loss-t' : ''}">${wr(c)} %</td><td class="num">${nf((c.k + c.a) / Math.max(1, c.d), 2)}</td></tr>`).join('')}</tbody></table></details>
-      <p class="muted hist-st"></p>`;
+    el.querySelector('.a-panel-b').innerHTML = aTbl(TX('Tes champions', 'Your champions'), champHead, champRows(h.champs.slice(0, 7), nm));
+    const f = el.querySelector('.a-panel-f');
+    if (f) f.remove();
+    const all = TX('Tous tes champions', 'All your champions');
+    if (h.champs.length > 7) el.insertAdjacentHTML('beforeend', `<footer class="a-panel-f"><details><summary>${all} (${h.champs.length})</summary>${aTbl(all, champHead, champRows(h.champs, nm))}</details></footer>`);
   }
-  const st = el.querySelector('.hist-st');
-  if (st) st.innerHTML = h.running
-    ? `<span class="hist-bar"><i style="width:${h.total ? Math.round(h.loaded / h.total * 100) : 3}%"></i></span>Chargement de tout ton historique : <b>${nf(h.loaded)}</b>${h.total ? ' / ' + nf(h.total) : ''} parties (la première fois seulement, environ 1 partie par seconde ; tu peux utiliser l'appli en attendant)`
-    : `Sur tes <b>${nf(h.games)}</b> parties sur la Faille${h.since ? ' depuis le ' + new Date(h.since).toLocaleDateString('fr-FR') : ''} (Solo/Duo, Flex, normales, rapides, Clash ; sans ARAM ni Arena).${h.error ? ' (' + esc(h.error) + ')' : ''}`;
+  const st = el.querySelector('.a-panel-s');
+  const since = h.since ? new Date(h.since).toLocaleDateString(LOC) : '';
+  if (st) st.textContent = h.running
+    ? TX(`Lecture de tout ton historique : ${nf(h.loaded)}${h.total ? ' sur ' + nf(h.total) : ''} parties (la première fois seulement, environ une partie par seconde)`,
+      `Reading your full history: ${nf(h.loaded)}${h.total ? ' of ' + nf(h.total) : ''} games (first time only, about one game per second)`)
+    : TX(`${nf(h.games)} parties sur la Faille${since ? ' depuis le ' + since : ''} · Solo/Duo, Flex, normales, rapides et Clash`,
+      `${nf(h.games)} Summoner's Rift games${since ? ' since ' + since : ''} · Solo/Duo, Flex, Normal, Swiftplay and Clash`) + (h.error ? ' · ' + h.error : '');
   if (h.running) histTimer = setTimeout(() => dashHistory(m), 8000);
 }
 
@@ -185,12 +197,13 @@ function weekGoal(d) {
   const tg = (d.report && d.report.targets) || {};
   const role = (d.report && d.report.role) || '';
   const sup = role === 'UTILITY';
+  const early = Math.max(1, Math.round(tg.early || 1));
   const GOALS = [
-    { k: 'early', t: 'Moins de morts avant 14 min', ok: (g) => g.early != null && g.early <= Math.max(1, Math.round(tg.early || 1)), tip: `Au plus ${Math.max(1, Math.round(tg.early || 1))} mort avant 14 min par partie. Repère le jungler adverse avant chaque échange.` },
-    { k: 'vision', t: 'Plus de vision', ok: (g) => g.vpm >= (tg.vpm || (sup ? 1.8 : 0.8)), tip: `Au moins ${nf(tg.vpm || (sup ? 1.8 : 0.8), 1)} de score de vision par minute. Une balise de contrôle à chaque retour.` },
-    { k: 'farm', t: 'Plus de sbires', ok: (g) => g.csm >= (tg.csm || 7), tip: `Au moins ${nf(tg.csm || 7, 1)} sbires par minute. Reprends la vague la plus proche entre deux actions.`, skip: sup },
-    { k: 'kp', t: 'Plus de participation', ok: (g) => g.kp >= (tg.kp || 50), tip: `Au moins ${Math.round(tg.kp || 50)} % de participation aux kills. Arrive 20 s avant chaque dragon ou héraut.` },
-    { k: 'deaths', t: 'Moins de morts', ok: (g) => g.d <= 5, tip: 'Au plus 5 morts par partie. En fin de partie, ne va pas seul sur un côté sans vision.' },
+    { k: 'early', t: TX('Moins de morts avant 14 min', 'Fewer deaths before 14 min'), ok: (g) => g.early != null && g.early <= early, tip: TX(`Au plus ${early} mort avant 14 min par partie. Repère le jungler adverse avant chaque échange.`, `At most ${early} death${early > 1 ? 's' : ''} before 14 min per game. Track the enemy jungler before every trade.`) },
+    { k: 'vision', t: TX('Plus de vision', 'More vision'), ok: (g) => g.vpm >= (tg.vpm || (sup ? 1.8 : 0.8)), tip: TX(`Au moins ${nf(tg.vpm || (sup ? 1.8 : 0.8), 1)} de score de vision par minute. Une balise de contrôle à chaque retour.`, `At least ${nf(tg.vpm || (sup ? 1.8 : 0.8), 1)} vision score per minute. Buy a control ward every back.`) },
+    { k: 'farm', t: TX('Plus de sbires', 'More CS'), ok: (g) => g.csm >= (tg.csm || 7), tip: TX(`Au moins ${nf(tg.csm || 7, 1)} sbires par minute. Reprends la vague la plus proche entre deux actions.`, `At least ${nf(tg.csm || 7, 1)} CS per minute. Catch the nearest wave between plays.`), skip: sup },
+    { k: 'kp', t: TX('Plus de participation', 'More kill participation'), ok: (g) => g.kp >= (tg.kp || 50), tip: TX(`Au moins ${Math.round(tg.kp || 50)} % de participation aux kills. Arrive 20 s avant chaque dragon ou héraut.`, `At least ${Math.round(tg.kp || 50)}% kill participation. Show up 20 s before every dragon or Herald.`) },
+    { k: 'deaths', t: TX('Moins de morts', 'Fewer deaths'), ok: (g) => g.d <= 5, tip: TX('Au plus 5 morts par partie. En fin de partie, ne va pas seul sur un côté sans vision.', 'At most 5 deaths per game. Late game, don\'t walk into a side lane alone without vision.') },
   ].filter((x) => !x.skip);
   // semaine en cours (lundi 0 h)
   const now = new Date(), monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
@@ -204,19 +217,17 @@ function weekGoal(d) {
   }
   const week = games.filter((g) => g.ts >= monday.getTime()).reverse();
   const okN = week.filter(goal.ok).length;
-  const cells = week.length ? week.map((g) => `<i class="${goal.ok(g) ? 'ok' : 'ko'}" title="${esc(g.champ_name || g.champ)} · ${new Date(g.ts).toLocaleDateString('fr-FR', { weekday: 'long' })}"></i>`).join('') : '<i></i><i></i><i></i><i></i><i></i>';
-  return `<section class="card2 goal"><h2>Objectif de la semaine : ${goal.t}</h2>
-    <span class="score">${week.length ? `${okN} / ${week.length}` : '–'}</span>
-    <div class="gauge" aria-label="Parties de la semaine : réussies en or">${cells}</div>
-    <p class="tip">${goal.tip}${week.length ? '' : ' La jauge se remplit avec tes parties de la semaine.'}</p></section>`;
+  const gauge = week.length ? `<div class="a-form a-goal" role="img" aria-label="${TX(`${okN} parties réussies sur ${week.length} cette semaine, la plus récente à droite`, `${okN} of ${week.length} games hit this week, latest on the right`)}">${week.map((g) => `<i class="${goal.ok(g) ? 'w' : 'l'}"></i>`).join('')}</div>` : '';
+  return `<section class="a-panel" aria-labelledby="p-goal"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-goal">${TX('Objectif de la semaine : ', 'Goal of the week: ')}${goal.t}</h2><p class="a-panel-s">${week.length ? TX(`${okN} sur ${plur(week.length, 'partie')} depuis lundi`, `${okN} of ${plur(week.length, 'game')} since Monday`) : TX('aucune partie depuis lundi', 'no games since Monday')}</p></div>${gauge}</header>
+    <div class="a-panel-b"><p class="a-verdict-s">${goal.tip}</p></div></section>`;
 }
 async function dashboard() {
   const m = meGet();
   if (!m) return welcome();
-  document.title = 'Tableau de bord | ATMapp';
-  view.innerHTML = `<div class="dash-wait"><div class="loading"><h2>${esc(m.name)}</h2><p>Chargement de tes ${DASH_N} dernières parties…${DASH_N > 20 ? ' (la première fois, compte environ 1 s par partie)' : ''}</p><div class="bar"><i></i></div></div></div>`;
+  document.title = TX('Tableau de bord | ATMapp', 'Dashboard | ATMapp');
+  view.innerHTML = skelPanel(m.name, TX(`Chargement de tes ${DASH_N} dernières parties${DASH_N > 20 ? ' (la première fois, environ une seconde par partie)' : ''}.`, `Loading your last ${DASH_N} games${DASH_N > 20 ? ' (first time, about one second per game)' : ''}.`), 8);
   let d;
-  try { d = await api(`/api/profile?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}&mode=sr&count=${DASH_N}`); } catch (e) { problem('Tableau de bord indisponible', e.message, false); return; }
+  try { d = await api(`/api/profile?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}&mode=sr&count=${DASH_N}`); } catch (e) { problem(TX('Tableau de bord indisponible', 'Dashboard unavailable'), e.message, false); return; }
   await ddNames();
   const solo = d.ranks.find((r) => r.queue === 'Solo/Duo');
   meSet(Object.assign({}, m, { icon: d.icon, rank: solo ? rankShort(solo.tier, solo.div) : '' }));
@@ -225,53 +236,53 @@ async function dashboard() {
   const tiles = STAT_TILES.map(([lab, fn, dec, unit = '', signed]) => {
     const vals = chrono.map((g) => { const v = fn(g); return v == null || isNaN(v) ? null : v; });
     const ok = vals.filter((x) => x != null);
-    if (!ok.length) return `<div class="tile"><small>${lab}</small><b>–</b></div>`;
+    if (!ok.length) return '';
     const avgAll = ok.reduce((a, b) => a + b, 0) / ok.length;
     const last = ok.slice(-5), avgLast = last.reduce((a, b) => a + b, 0) / last.length;
     const delta = avgLast - avgAll;
     const good = delta >= 0;
     const fmt = (x) => (signed ? sg(x, dec) : nf(x, dec)) + unit;
-    return `<div class="tile" title="Courbe : ${esc(lab)} de chacune de tes ${ok.length} dernières parties, de la plus ancienne (à gauche) à la plus récente (à droite). Pointillés : ta moyenne. Flèche : tes 5 dernières parties comparées à ta moyenne."><div><small>${lab}</small><b>${fmt(avgAll)}</b>
-      <em class="${good ? 'up' : 'down'}">${good ? '▲' : '▼'} ${sg(delta, dec)}</em></div>${spark(vals, good, { games: chrono, lab, fmt })}</div>`;
+    return `<li><small>${lab}</small><b class="num">${fmt(avgAll)} <span class="a-delta${good ? '' : ' down'}">${good ? '▲' : '▼'} ${sg(delta, dec)}</span></b>${spark(vals, good, { games: chrono, lab, fmt })}</li>`;
   }).join('');
   const byChamp = {};
   games.forEach((g) => { const c = (byChamp[g.champ] = byChamp[g.champ] || { champ: g.champ, name: g.champ_name, g: 0, w: 0, k: 0, d: 0, a: 0 }); c.g++; c.w += g.win ? 1 : 0; c.k += g.k; c.d += g.d; c.a += g.a; });
-  const topC = Object.values(byChamp).sort((a, b) => b.g - a.g).slice(0, 3);
-  const byRole = {};
-  games.filter((g) => g.pos).forEach((g) => { const r = (byRole[g.pos] = byRole[g.pos] || { g: 0, w: 0 }); r.g++; r.w += g.win ? 1 : 0; });
-  view.innerHTML = `<div class="dash"><div class="dash-main">
-    <section class="dash-hero card2"><div class="dh-id"><div class="avatar"><img src="${img('profileicon', d.icon)}" alt=""><span>${nf(d.level)}</span></div>
-      <div><h1>${esc(d.name)}<small>#${esc(d.tag)}</small></h1><p class="muted">${REG[d.region] || d.region} · ${games.length} dernières parties sur la Faille (classées et normales) · tendance sur les 5 dernières</p></div>
-      <button class="btn ghost" id="dfresh" type="button">Actualiser</button></div>
-      <div class="tiles">${tiles}</div></section>
-    ${weekGoal(d)}
-    <section class="card2 dash-champs" id="dchamps"><h2>Tes champions</h2><div class="pc">${topC.map((c) => `<div>${champImg(c.champ)}<b>${esc(c.name)}</b><small>${c.w} V – ${c.g - c.w} D · ${Math.round(c.w / c.g * 100)} %</small><small class="muted">${nf(c.k / c.g, 1)} / ${nf(c.d / c.g, 1)} / ${nf(c.a / c.g, 1)}</small></div>`).join('')}</div>
-      <div class="roles">${['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].map((r) => { const x = byRole[r]; return `<div class="${x ? '' : 'off'}">${roleIcon(r)}<b>${x ? Math.round(x.w / x.g * 100) + ' %' : '–'}</b><small>${x ? x.g + ' parties' : ''}</small></div>`; }).join('')}</div>
-      <p class="muted hist-st">Chargement de tout ton historique…</p></section>
-    <section class="card2 dash-links">${publicSite ? `<a href="#/live/${m.region}/${idPath(m.name + '#' + m.tag)}"><b>Ma partie en direct</b><small>si tu es en jeu en ce moment</small></a>` : '<a href="#/live/local"><b>Ma partie en direct</b><small>lue depuis le client League de ce PC</small></a>'}<a href="#/tierlist"><b>Tierlist & Builds</b><small>patch ${esc(status.version || '')}</small></a>${publicSite ? '<a href="#/matchups"><b>Matchups</b><small>conseils et build contre un champion</small></a>' : '<a href="#/overlays"><b>Overlays</b><small>ce qui s\'affiche en jeu</small></a>'}</section></div>
-    <aside class="dash-side">
-      <div class="card2 rankc">${solo ? `${rankImg(solo.tier)}<div><small>Solo/Duo</small><b>${esc(rankShort(solo.tier, solo.div))}</b><span>${nf(solo.lp)} LP · ${nf(solo.w)} V ${nf(solo.l)} D (${Math.round(solo.w / Math.max(1, solo.w + solo.l) * 100)} %)</span></div>` : '<div><small>Solo/Duo</small><b>Non classé</b></div>'}</div>
-      <div class="card2 glist">${games.map((g, i) => `<a class="gl ${g.win ? 'w' : 'l'}" href="#/game/${d.region}/${g.id}/${d.puuid}" style="--i:${i}">
-        ${champImg(g.champ)}<div class="gl-m"><b>${esc(QUEUE_FR[g.queue] || 'Partie')}</b><small>${mmss(g.mins * 60)} · ${ago(g.ts)}</small></div>
-        <div class="gl-k"><b>${g.k} / <r>${g.d}</r> / ${g.a}</b><small>KDA ${nf((g.k + g.a) / Math.max(1, g.d), 1)}</small></div>
-        <div class="gl-s">${g.mvp ? '<span class="plc mvp">MVP</span>' : g.ace ? '<span class="plc ace">ACE</span>' : ''}${ring(g.score)}</div></a>`).join('')}
-        ${DASH_N < 100 ? `<button class="btn ghost gl-more" id="dmore" type="button">Charger 20 parties de plus</button>` : '<small class="muted gl-end">100 dernières parties affichées (le maximum)</small>'}</div>
-    </aside>
-  </div>`;
-  banner($('.dash-hero'), topC[0] && topC[0].champ);
+  const topC = Object.values(byChamp).sort((a, b) => b.g - a.g);
+  const reg = d.region;
+  const links = [
+    publicSite ? [`/live/${m.region}/${idPath(m.name + '#' + m.tag)}`, TX('Ma partie en direct', 'My live game'), TX('si tu es en jeu en ce moment', 'if you\'re in a game right now')] : ['/live/local', TX('Ma partie en direct', 'My live game'), TX('lue depuis le client League de ce PC', 'read from the League client on this PC')],
+    ['/tierlist', TX('Tier list et builds', 'Tier list and builds'), status.version ? `patch ${esc(status.version)}` : ''],
+    publicSite ? ['/matchups', 'Matchups', TX('conseils et build contre un champion', 'tips and build against a champion')] : ['/overlays', 'Overlays', TX("ce qui s'affiche en jeu", 'what shows in game')],
+  ];
+  const ng = plur(games.length, TX('partie', 'game'));
+  const yc = TX('Tes champions', 'Your champions');
+  view.innerHTML = `<header class="a-ph">
+      <div class="a-ph-av"><img src="${img('profileicon', d.icon)}" alt="" width="64" height="64"><span class="num">${nf(d.level)}</span></div>
+      <div class="a-ph-id"><h1 tabindex="-1">${esc(d.name)} <small>#${esc(d.tag)}</small></h1><p>${REG[reg] || reg} · ${TX(`${ng} sur la Faille (classées et normales)`, `${ng} on Summoner's Rift (ranked and normal)`)}</p></div>
+      <div class="a-ph-act"><button class="a-btn primary" id="dfresh" type="button">${TX('Actualiser', 'Update')}</button><a class="a-btn" href="/p/${reg}/${idPath(d.name + '#' + d.tag)}">${TX('Profil complet', 'Full profile')}</a></div></header>
+    <div class="a-pgrid"><aside class="a-pside">${rankPanel(d.ranks, d.lph, d)}
+      <section class="a-panel" aria-labelledby="p-go"><header class="a-panel-h"><h2 class="a-panel-t" id="p-go">${TX('Raccourcis', 'Shortcuts')}</h2></header><div class="a-panel-b"><ul class="a-list">${links.map(([h, t, s]) => `<li><a href="${h}"><b>${t}</b></a><small>${s}</small></li>`).join('')}</ul></div></section>
+      ${rolesPanel(games)}</aside>
+    <div class="a-pmain">
+      ${tiles ? `<section class="a-panel" aria-labelledby="p-trend"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-trend">${TX('Ta moyenne et ta tendance', 'Your average and trend')}</h2><p class="a-panel-s">${TX(`moyenne sur ${ng} · flèche : tes 5 dernières comparées à cette moyenne · courbe : une partie par point, la plus récente à droite`, `average over ${ng} · arrow: your last 5 vs that average · line: one game per point, latest on the right`)}</p></div></header><div class="a-panel-b"><ul class="a-ptiles a-trend">${tiles}</ul></div></section>` : ''}
+      ${weekGoal(d)}
+      <section class="a-panel" id="dchamps" aria-labelledby="p-dch"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-dch">${yc}</h2><p class="a-panel-s">${TX(`sur ${ng} · lecture de tout ton historique`, `over ${ng} · reading your full history`)}</p></div></header><div class="a-panel-b">${aTbl(yc, champHead, champRows(topC.slice(0, 7), (c) => esc(c.name)))}</div></section>
+      <section class="a-panel" aria-labelledby="p-games"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-games">${TX('Dernières parties', 'Recent games')}</h2><p class="a-panel-s">${ng}</p></div></header>
+        <ol class="a-matches">${games.map((g) => matchRow(g, d, reg)).join('')}</ol>
+        <footer class="a-panel-f">${DASH_N < 100 ? `<button class="a-btn" id="dmore" type="button">${TX('Charger 20 parties de plus', 'Load 20 more games')}</button>` : `<p>${TX('Les 100 dernières parties sont affichées.', 'Showing your last 100 games.')}</p>`}</footer></section>
+    </div></div>`;
+  rankWire(view, d);
   dashHistory(m);
   const more = $('#dmore');
   if (more) more.addEventListener('click', () => { DASH_N = Math.min(100, DASH_N + 20); dashboard(); });
-  $('#dfresh').addEventListener('click', async (e) => { e.target.disabled = true; e.target.textContent = 'Recherche…'; try { await api(`/api/profile?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}&mode=sr&fresh=1&count=${DASH_N}`); } catch (err) { /* ignore */ } dashboard(); });
+  $('#dfresh').addEventListener('click', async (e) => { e.target.disabled = true; e.target.textContent = TX('Recherche…', 'Updating…'); try { await api(`/api/profile?region=${m.region}&id=${encodeURIComponent(m.name + '#' + m.tag)}&mode=sr&fresh=1&count=${DASH_N}`); } catch (err) { /* ignore */ } dashboard(); });
   // detail des 3 dernieres parties prepare en arriere-plan : le clic s'ouvre tout de suite
-  games.slice(0, 3).forEach((g) => prefetchGame(d.region, g.id));
+  games.slice(0, 3).forEach((g) => prefetchGame(reg, g.id));
 }
 function welcome() {
-  document.title = 'ATMapp : stats, builds et overlay League of Legends';
-  view.innerHTML = `<section class="hero"><h1 class="logo-h"><img src="/logo-full.png" alt="ATMapp"></h1>
-    <p class="hero-sub">${inApp ? 'Lance le client League pour relier ton compte, ou écris ton Riot ID.' : 'Écris ton Riot ID pour ouvrir ton tableau de bord.'}</p>
-    <form class="big-search" id="meForm" autocomplete="off"><select name="region" aria-label="Serveur">${regionOptions()}</select>
-      <input name="id" placeholder="Ton Riot ID : Pseudo#TAG" aria-label="Ton Riot ID"><button type="submit">C'est moi</button></form></section>`;
+  document.title = TX('ATMapp : stats, builds et overlay League of Legends', 'ATMapp: League of Legends stats, builds and overlay');
+  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX('Ton tableau de bord', 'Your dashboard')}</h1><p>${inApp ? TX('Lance le client League pour relier ton compte, ou écris ton Riot ID.', 'Open the League client to link your account, or type your Riot ID.') : TX('Écris ton Riot ID pour ouvrir ton tableau de bord.', 'Type your Riot ID to open your dashboard.')}</p></div></header>
+    <form class="a-pform" id="meForm" autocomplete="off"><label class="sr-only" for="meReg">${TX('Serveur', 'Server')}</label><select class="a-select" id="meReg" name="region">${regionOptions()}</select>
+      <label class="sr-only" for="meId">${TX('Ton Riot ID', 'Your Riot ID')}</label><input class="a-input" id="meId" name="id" placeholder="${TX('Ton Riot ID : Pseudo#TAG', 'Your Riot ID: Name#TAG')}"><button class="a-btn primary" type="submit">${TX('C\'est moi', 'That\'s me')}</button></form>`;
   const f = $('#meForm');
   attachSuggest(f.id, (p, reg) => { meSet({ name: p.name, tag: p.tag, region: reg, icon: p.icon, auto: false }); dashboard(); });
   f.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(f); if (!id) return; const [n, t] = id.split('#'); meSet({ name: n.trim(), tag: t.trim(), region: f.region.value, auto: false }); dashboard(); });
@@ -290,91 +301,93 @@ function coachNote(g, me) {
   const out = [];
   // 1) la lane
   const gd = me.lane ? me.lane.gd15 : null;
+  const s = (n) => (n > 1 ? 's' : '');
   if (gd != null && opp) {
-    if (gd >= 500) out.push(`Lane gagnée contre ${opp} : <b>+${nf(gd)} or</b> à 15 min${me.lane.csd15 > 8 ? `, et ${me.lane.csd15} sbires d'avance` : ''}.`);
-    else if (gd <= -500) out.push(`Lane perdue contre ${opp} : <b>${nf(gd)} or</b> à 15 min${me.lane.csd15 < -8 ? `, et ${-me.lane.csd15} sbires de retard` : ''}.`);
-    else out.push(`Lane équilibrée contre ${opp} (${gd > 0 ? '+' : ''}${nf(gd)} or à 15 min).`);
+    if (gd >= 500) out.push(TX(`Lane gagnée contre ${opp} : <b>+${nf(gd)} or</b> à 15 min${me.lane.csd15 > 8 ? `, et ${me.lane.csd15} sbires d'avance` : ''}.`, `Won lane against ${opp}: <b>+${nf(gd)} gold</b> at 15 min${me.lane.csd15 > 8 ? `, and ${me.lane.csd15} CS ahead` : ''}.`));
+    else if (gd <= -500) out.push(TX(`Lane perdue contre ${opp} : <b>${nf(gd)} or</b> à 15 min${me.lane.csd15 < -8 ? `, et ${-me.lane.csd15} sbires de retard` : ''}.`, `Lost lane against ${opp}: <b>${nf(gd)} gold</b> at 15 min${me.lane.csd15 < -8 ? `, and ${-me.lane.csd15} CS behind` : ''}.`));
+    else out.push(TX(`Lane équilibrée contre ${opp} (${gd > 0 ? '+' : ''}${nf(gd)} or à 15 min).`, `Even lane against ${opp} (${gd > 0 ? '+' : ''}${nf(gd)} gold at 15 min).`));
   }
   // 2) ce qui a le plus pese
   const deaths = me.d, kp = me.kp || 0, dsh = me.dshare || 0;
-  if (deaths >= 8) out.push(`<b>${deaths} morts</b> dans la partie, c'est ce qui a le plus pesé.`);
-  else if (!sup && dsh >= 28) out.push(`<b>${dsh} % des dégâts</b> de ton équipe${deaths <= 3 ? `, pour ${deaths} mort${deaths > 1 ? 's' : ''}` : ''}.`);
-  else if (kp < 40 && !me.win) out.push(`<b>${kp} % de participation</b> aux kills : tu as raté la plupart des combats.`);
-  else if (kp >= 65) out.push(`<b>${kp} % de participation</b> aux kills de ton équipe.`);
-  else out.push(`${me.k} / ${deaths} / ${me.a}${deaths <= 4 ? ', peu de morts.' : '.'}`);
+  if (deaths >= 8) out.push(TX(`<b>${deaths} morts</b> dans la partie, c'est ce qui a le plus pesé.`, `<b>${deaths} deaths</b> this game, and that's what hurt most.`));
+  else if (!sup && dsh >= 28) out.push(TX(`<b>${dsh} % des dégâts</b> de l'équipe${deaths <= 3 ? `, pour ${deaths} mort${s(deaths)}` : ''}.`, `<b>${dsh}% of the team's damage</b>${deaths <= 3 ? ` with ${deaths} death${deaths === 1 ? '' : 's'}` : ''}.`));
+  else if (kp < 40 && !me.win) out.push(TX(`<b>${kp} % de participation</b> aux kills : la plupart des combats se sont joués sans lui.`, `<b>${kp}% kill participation</b>: most fights happened without them.`));
+  else if (kp >= 65) out.push(TX(`<b>${kp} % de participation</b> aux kills de l'équipe.`, `<b>${kp}% kill participation</b> for the team.`));
+  else if (deaths <= 3) out.push(TX(`${deaths} mort${s(deaths)} seulement dans la partie.`, `Only ${deaths} death${deaths === 1 ? '' : 's'} all game.`));
   // 3) un conseil concret pour la prochaine
   let tip;
-  if (!sup && !jg && cspm < 6) tip = `Farm : <b>${nf(cspm, 1)} sbires/min</b>. Après chaque combat, repasse par la vague la plus proche.`;
-  else if (vpm < (sup ? 1.6 : 0.6)) tip = `Vision : <b>${nf(vpm, 2)}/min</b> et ${me.ctrl} balise${me.ctrl > 1 ? 's' : ''} de contrôle. Achètes-en une à chaque retour.`;
-  else if (deaths >= 6) tip = `Avant d'avancer sans vision, compte les ennemis visibles. S'il en manque deux, reste derrière ta vague.`;
-  else if (gd != null && gd >= 500 && !me.win) tip = `Avec cette avance, une tour, un dragon ou le héraut valaient plus que des kills.`;
-  else tip = me.win ? '' : 'L\'onglet « Par joueur » détaille ta phase de lane, tes achats et ta vision.';
+  if (!sup && !jg && cspm < 6) tip = TX(`Farm : <b>${nf(cspm, 1)} sbires/min</b>. Après chaque combat, repasser par la vague la plus proche.`, `Farm: <b>${nf(cspm, 1)} CS/min</b>. After every fight, swing by the nearest wave.`);
+  else if (vpm < (sup ? 1.6 : 0.6)) tip = TX(`Vision : <b>${nf(vpm, 2)}/min</b> et ${me.ctrl} balise${s(me.ctrl)} de contrôle. Une par retour change la carte.`, `Vision: <b>${nf(vpm, 2)}/min</b> and ${me.ctrl} control ward${me.ctrl === 1 ? '' : 's'}. One per back changes the map.`);
+  else if (deaths >= 6) tip = TX(`Avant d'avancer sans vision, compter les ennemis visibles. S'il en manque deux, rester derrière sa vague.`, `Before walking forward without vision, count the enemies you can see. If two are missing, stay behind your wave.`);
+  else if (gd != null && gd >= 500 && !me.win) tip = TX(`Avec cette avance, une tour, un dragon ou le héraut valaient plus que des kills.`, `With that lead, a tower, a dragon or Herald was worth more than kills.`);
+  else tip = me.win ? '' : TX('L\'onglet « Par joueur » détaille la phase de lane, les achats et la vision.', 'The "By player" tab breaks down laning, purchases and vision.');
   if (tip) out.push(tip);
-  return `<section class="coach"><h2>Résumé</h2>${out.map((x) => `<p>${x}</p>`).join('')}</section>`;
+  return `<section class="a-gsum" aria-labelledby="g-sum"><h2 id="g-sum">${TX('Résumé', 'Summary')}</h2>${out.map((x) => `<p>${x}</p>`).join('')}</section>`;
 }
 async function gamePage(reg, id, puuid, tab) {
-  document.title = 'Partie | ATMapp';
-  if (!gameCache[id]) view.innerHTML = `<div class="loading"><h2>Partie</h2><p>Chargement du détail (tableau des scores, achats, compétences)…</p><div class="bar"><i></i></div></div>`;
+  document.title = TX('Partie | ATMapp', 'Game | ATMapp');
+  if (!gameCache[id]) view.innerHTML = skelPanel(TX('Partie', 'Game'), TX('Chargement du détail : tableau des scores, achats, compétences.', 'Loading the details: scoreboard, purchases, skills.'), 10);
   let g;
-  try { [g] = await Promise.all([prefetchGame(reg, id), ddNames()]); } catch (e) { problem('Partie indisponible', e.message, false); return; }
+  try { [g] = await Promise.all([prefetchGame(reg, id), ddNames()]); } catch (e) { problem(TX('Partie indisponible', 'Game unavailable'), e.message, false); return; }
   const me = g.players.find((p) => p.puuid === puuid) || g.players[0];
-  const myTeam = g.teams.find((t) => t.id === me.team) || {};
-  const base = `#/game/${reg}/${id}/${puuid}`;
-  const TABS = [['scores', 'Tableau des scores'], ['loadout', 'Par joueur'], ['details', 'Détails'], ['runes', 'Runes']];
+  const base = `/game/${reg}/${id}/${puuid}`;
+  const TABS = [['scores', TX('Tableau des scores', 'Scoreboard')], ['loadout', TX('Par joueur', 'By player')], ['details', TX('Détails', 'Details')], ['runes', 'Runes']];
   tab = TABS.some((t) => t[0] === tab) ? tab : 'scores';
-  view.innerHTML = `<div class="gd">
-    <section class="gd-head card2 ${me.win ? 'w' : 'l'}">
-      <div class="gd-id">${champImg(me.champ)}<span class="lv">${me.lvl}</span><div class="sp2">${spellImg(me.spells[0])}${spellImg(me.spells[1])}</div><div class="sp2">${runeImg(me.runes.perks[0])}${runeImg(me.runes.sub, 'sub')}</div>
-        <div><b>${esc(me.name)}<small>#${esc(me.tag || '')}</small></b><small class="muted">${esc(me.champ)} · ${esc(QUEUE_FR[g.queue] || 'Partie')} · ${mmss(g.dur)} · ${ago(g.ts)}</small></div></div>
-      <div class="gd-res">${ring(me.score, 'big')}<b class="${me.win ? 'win-t' : 'loss-t'}">${me.win ? 'Victoire' : 'Défaite'}</b></div>
-      <div class="gd-sum">
-        <div><b>${me.k} / ${me.d} / ${me.a}</b><small>${nf((me.k + me.a) / Math.max(1, me.d), 2)} KDA</small></div>
-        <div><b>${me.kp} %</b><small>Participation</small></div>
-        <div><b>${nf(me.cs / g.mins, 1)}</b><small>CS/min · ${me.cs} au total</small></div>
-        <div><b>${kfmt(me.dmg)}</b><small>Dégâts · ${me.dshare} % de l'équipe</small></div>
-        <div><b>${me.vision}</b><small>Score de vision</small></div></div>
-    </section>
-    ${coachNote(g, me)}
-    <nav class="tabs gd-tabs">${TABS.map(([k, l]) => `<a href="${base}/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>
-    <section id="gtab"></section></div>`;
+  // partie annulee (remake, regle du serveur : detail::is_remake) : ni note, ni resume, ni resultat
+  const rmk = !!g.remake;
+  const res = rmk ? TX('Partie annulée (remake)', 'Remake') : me.win ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat');
+  view.innerHTML = `<header class="a-gh ${rmk ? 'rmk' : me.win ? 'win' : 'loss'}">
+      <div class="a-gh-id"><span class="a-m-pt">${portrait(me.champ, 56)}<i>${me.lvl}</i></span><span class="a-m-sp">${spellI(me.spells[0])}${runeI(me.runes.perks[0])}${spellI(me.spells[1])}${runeI(me.runes.sub)}</span>
+        <div><h1 tabindex="-1">${esc(me.name)} <small>#${esc(me.tag || '')}</small></h1><p>${esc((DDN.champs[me.champ] || {}).n || me.champ)} · ${esc(QUEUE_FR[g.queue] || TX('Partie', 'Game'))} · ${mmss(g.dur)} · ${ago(g.ts)}</p></div></div>
+      <div class="a-gh-res">${me.score ? ring(me.score, 'a-ring' + (me.mvp ? ' mvp' : '')) : ''}<b>${res}</b>${me.mvp ? '<span class="a-chip accent">MVP</span>' : me.ace ? '<span class="a-chip">ACE</span>' : ''}</div>
+      <ul class="a-gh-f">
+        <li><b>${kdaH(me.k, me.d, me.a)}</b><small>${nf((me.k + me.a) / Math.max(1, me.d), 2)} KDA</small></li>
+        <li><b class="num">${P(me.kp)}</b><small>${TX('Participation', 'Kill participation')}</small></li>
+        <li><b class="num">${nf(me.cs / g.mins, 1)}</b><small>${TX(`CS/min · ${me.cs} au total`, `CS/min · ${me.cs} total`)}</small></li>
+        <li><b class="num">${kfmt(me.dmg)}</b><small>${TX(`Dégâts · ${P(me.dshare)} de l'équipe`, `Damage · ${P(me.dshare)} of team`)}</small></li>
+        <li><b class="num">${me.vision}</b><small>${TX('Score de vision', 'Vision score')}</small></li></ul>
+    </header>
+    ${rmk ? '' : coachNote(g, me)}
+    <nav class="a-tabs a-ptabs" aria-label="${TX('Vues de la partie', 'Game views')}">${TABS.map(([k, l]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+    <section id="gtab" class="a-gtab"></section>`;
   const t = $('#gtab');
   if (tab === 'scores') gScores(t, g, me, reg);
   else if (tab === 'loadout') gLoadout(t, g, me);
   else if (tab === 'details') gDetails(t, g, me);
   else gRunes(t, g, me);
-  void myTeam;
 }
-const OBJ_ICONS = [['tower', 'Tours'], ['dragon', 'Dragons'], ['baron', 'Barons'], ['herald', 'Hérauts'], ['grubs', 'Larves'], ['inhib', 'Inhibiteurs']];
+const OBJ_ICONS = EN
+  ? [['tower', 'Towers', 'tower'], ['dragon', 'Dragons', 'dragon'], ['baron', 'Barons', 'baron'], ['herald', 'Heralds', 'herald'], ['grubs', 'Voidgrubs', 'voidgrub'], ['inhib', 'Inhibitors', 'inhibitor']]
+  : [['tower', 'Tours', 'tour'], ['dragon', 'Dragons', 'dragon'], ['baron', 'Barons', 'baron'], ['herald', 'Hérauts', 'héraut'], ['grubs', 'Larves', 'larve'], ['inhib', 'Inhibiteurs', 'inhibiteur']];
+const scoreChip = (p) => (p.score ? `<span class="a-m-sc">${scoreRing(p.score, p.mvp ? 'mvp' : '')}${p.mvp ? '<small>MVP</small>' : p.ace ? '<small>ACE</small>' : `<small class="a-g">${ord(p.place)}</small>`}</span>` : '<span class="a-m-sc"></span>');
 function gScores(t, g, me, reg) {
   const maxDm = Math.max(1, ...g.players.map((p) => p.dmg));
+  const prow = (p) => `<li class="a-sb-r${p.puuid === me.puuid ? ' me' : ''}">
+      <span class="a-m-pt">${portrait(p.champ, 32)}<i>${p.lvl}</i></span>
+      <span class="a-m-sp">${spellI(p.spells[0])}${runeI(p.runes.perks[0])}${spellI(p.spells[1])}${runeI(p.runes.sub)}</span>
+      <span class="a-sb-n"><a href="/p/${reg}/${idPath(p.name + '#' + (p.tag || ''))}">${esc(p.name)}</a><small class="rk" data-pu="${esc(p.puuid)}">${esc(ROLE_FR[p.pos] || '')}</small></span>
+      <span class="a-m-it" aria-label="${TX('Objets', 'Items')}">${[0, 1, 2, 3, 4, 5, 6].map((i) => itemI(p.items[i])).join('')}</span>
+      <span class="a-sb-k">${kdaH(p.k, p.d, p.a)}<small>${nf((p.k + p.a) / Math.max(1, p.d), 2)} KDA · ${P(p.kp)}</small></span>
+      <span class="a-sb-cs"><b class="num">${nf(p.cs / g.mins, 1)}</b><small>${p.cs} CS</small></span>
+      <span class="a-sb-dm"><small class="num">${kfmt(p.dmg)} · ${nf(p.dmg / g.mins)}/min</small><i style="--v:${Math.round((p.dmg / maxDm) * 100)}"></i></span>
+      ${scoreChip(p)}</li>`;
+  const objs = (tm) => `<span class="a-sb-o">${OBJ_ICONS.map(([k, , one]) => `<span aria-label="${tm[k] || 0} ${one}${(tm[k] || 0) > 1 || (EN && !tm[k]) ? 's' : ''}"><i class="oi ${k}" aria-hidden="true"></i>${tm[k] || 0}</span>`).join('')}</span>`;
   const team = (tm) => {
     const ps = g.players.filter((p) => p.team === tm.id);
-    return `<div class="sb2"><div class="sb2-h ${tm.win ? 'w' : 'l'}"><b>${tm.win ? 'Victoire' : 'Défaite'}</b><small>${tm.id === 100 ? 'côté bleu' : 'côté rouge'}</small>
-        <span class="objs">${OBJ_ICONS.map(([k, l]) => `<span title="${l}"><i class="oi ${k}"></i>${tm[k] || 0}</span>`).join('')}</span>
-        <span class="bans">${(tm.bans || []).map((k) => { const c = Object.entries(DDN.champs).find(([, v]) => v.k === k); return c ? champImg(c[0], 'ban') : ''; }).join('')}</span>
-        <span class="tk"><b>${tm.kills} / ${tm.deaths} / ${tm.assists}</b><small>${kfmt(tm.gold)} or</small></span></div>
-      ${ps.map((p) => `<div class="sb2-r${p.puuid === me.puuid ? ' me' : ''}">${placeTag(p)}
-        <span class="c">${champImg(p.champ)}<i>${p.lvl}</i></span>
-        <span class="sr">${spellImg(p.spells[0])}${runeImg(p.runes.perks[0])}${spellImg(p.spells[1])}${runeImg(p.runes.sub, 'sub')}</span>
-        <a class="n" href="#/p/${reg}/${idPath(p.name + '#' + (p.tag || ''))}"><b>${esc(p.name)}${p.puuid === me.puuid ? '<em>toi</em>' : ''}</b><small class="rk" data-pu="${esc(p.puuid)}">${esc(ROLE_FR[p.pos] || '')}</small></a>
-        <span class="its">${p.items.slice(0, 6).map((x) => itemImg(x)).join('')}${itemImg(p.items[6])}</span>
-        <span class="k"><b>${p.k} / <r>${p.d}</r> / ${p.a}</b><small>${nf((p.k + p.a) / Math.max(1, p.d), 2)} KDA · ${p.kp} % KP</small></span>
-        <span class="cs"><b>${nf(p.cs / g.mins, 1)}</b><small>${p.cs} CS</small></span>
-        <span class="dm"><small>${kfmt(p.dmg)} dégâts · ${nf(p.dmg / g.mins)}/min</small><i style="width:${Math.round(p.dmg / maxDm * 100)}%" class="${tm.id === 100 ? 'b' : 'r'}"></i></span>
-        ${ring(p.score)}</div>`).join('')}</div>`;
+    return `<section class="a-panel a-sb${g.remake ? ' rmk' : ''}" aria-label="${tm.id === 100 ? TX('Équipe bleue', 'Blue team') : TX('Équipe rouge', 'Red team')}"><header class="a-sb-h ${g.remake ? 'rmk' : tm.win ? 'win' : 'loss'}"><b>${g.remake ? 'Remake' : tm.win ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat')}</b><span>${tm.id === 100 ? TX('côté bleu', 'blue side') : TX('côté rouge', 'red side')}</span>
+        ${objs(tm)}
+        <span class="a-sb-bans" aria-label="${TX('Champions bannis', 'Bans')}">${(tm.bans || []).map((k) => { const c = Object.entries(DDN.champs).find(([, v]) => v.k === k); return c ? portrait(c[0], 20) : ''; }).join('')}</span>
+        <span class="a-sb-tk">${kdaH(tm.kills, tm.deaths, tm.assists)}<small>${kfmt(tm.gold)} ${TX('or', 'gold')}</small></span></header>
+      <ul class="a-sb-l">${ps.map(prow).join('')}</ul></section>`;
   };
   if (g.players.length > 10) {
     // Arena : duos classes de la 1re a la 8e place
     const subs = [...new Set(g.players.map((p) => p.sub))].sort((a, b) => (g.players.find((p) => p.sub === a).placement || 9) - (g.players.find((p) => p.sub === b).placement || 9));
     t.innerHTML = subs.map((sb) => { const ps = g.players.filter((p) => p.sub === sb); const pl = ps[0].placement;
-      return `<div class="sb2"><div class="sb2-h ${pl <= 4 ? 'w' : 'l'}"><b>${pl}${pl === 1 ? 're' : 'e'} place</b><span class="tk"><b>${ps.reduce((n, p) => n + p.k, 0)} / ${ps.reduce((n, p) => n + p.d, 0)} / ${ps.reduce((n, p) => n + p.a, 0)}</b></span></div>
-        ${ps.map((p) => `<div class="sb2-r${p.puuid === me.puuid ? ' me' : ''}">${placeTag(p)}<span class="c">${champImg(p.champ)}<i>${p.lvl}</i></span><span class="sr">${spellImg(p.spells[0])}${spellImg(p.spells[1])}</span>
-          <a class="n" href="#/p/${reg}/${idPath(p.name + '#' + (p.tag || ''))}"><b>${esc(p.name)}${p.puuid === me.puuid ? '<em>toi</em>' : ''}</b><small class="rk" data-pu="${esc(p.puuid)}"></small></a>
-          <span class="its">${p.items.slice(0, 6).map((x) => itemImg(x)).join('')}</span><span class="k"><b>${p.k} / <r>${p.d}</r> / ${p.a}</b></span><span class="cs"><b>${kfmt(p.gold)}</b><small>or</small></span>
-          <span class="dm"><small>${kfmt(p.dmg)} dégâts</small><i style="width:${Math.round(p.dmg / maxDm * 100)}%" class="b"></i></span>${ring(p.score)}</div>`).join('')}</div>`; }).join('');
+      return `<section class="a-panel a-sb"><header class="a-sb-h ${pl <= 4 ? 'win' : 'loss'}"><b>${ord(pl, true)} place</b><span class="a-sb-tk">${kdaH(ps.reduce((n, p) => n + p.k, 0), ps.reduce((n, p) => n + p.d, 0), ps.reduce((n, p) => n + p.a, 0))}</span></header><ul class="a-sb-l">${ps.map(prow).join('')}</ul></section>`; }).join('');
   } else {
-    const teams = g.teams.length ? g.teams.slice().sort((a) => (a.id === me.team ? 1 : -1)) : [{ id: 100 }, { id: 200 }];
-    t.innerHTML = teams.map(team).join('');
+    const teams = g.teams.length ? g.teams.slice().sort((a) => (a.id === me.team ? -1 : 1)) : [{ id: 100 }, { id: 200 }];
+    t.innerHTML = teams.map(team).join('') + `<p class="a-sb-leg">${OBJ_ICONS.map(([k, l]) => `<span><i class="oi ${k}" aria-hidden="true"></i>${l}</span>`).join('')}</p>`;
   }
   // rangs des 10 joueurs (une requete chacun, en arriere-plan)
   const pus = g.players.map((p) => p.puuid).filter((p) => p && !(p in rankCache));
@@ -382,131 +395,152 @@ function gScores(t, g, me, reg) {
   fill();
   if (pus.length) api(`/api/ranks?region=${reg}&puuids=${pus.join(',')}`).then((r) => { Object.assign(rankCache, r); fill(); }).catch(() => {});
 }
-function lanePhase(p) {
-  const l = p.lane;
-  if (!l) return '<p class="muted">Pas de vis-à-vis dans cette partie.</p>';
-  const v = (x, unit = '') => (x == null ? '<b class="muted">–</b>' : `<b class="${x > 0 ? 'win-t' : x < 0 ? 'loss-t' : ''}">${sg(x)}${unit}</b>`);
-  return `<div class="lane"><div>${v(l.csd15)}<small>Écart de CS à 15 min</small></div><div>${v(l.gd15)}<small>Écart d'or à 15 min</small></div><div>${v(l.xpd15)}<small>Écart d'XP à 15 min</small></div>
-    <div><b class="${l.lvl2First ? 'win-t' : 'loss-t'}">${l.lvl2First == null ? '–' : l.lvl2First ? 'Oui' : 'Non'}</b><small>Premier niveau 2${p.lvl2 ? ` (${mmss(p.lvl2)})` : ''}</small></div>
-    <div class="vs">contre ${champImg(l.opp)}</div></div>`;
-}
+// onglets « Par joueur », « Détails », « Runes » : memes panneaux que le reste du site (a-panel, a-ptiles, a-tbl)
+const ptile = (lab, val, cls = '') => `<li><small>${lab}</small><b class="num ${cls}">${val}</b></li>`;
+const upDown = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
 function gLoadout(t, g, me0) {
   let sel = me0.puuid;
   const draw = () => {
     const p = g.players.find((x) => x.puuid === sel) || me0;
+    const nm = esc((DDN.champs[p.champ] || {}).n || p.champ);
     const maxC = Math.max(1, ...p.casts);
     // achats regroupes par minute
     const groups = [];
     (p.build || []).forEach(([it, s]) => { const m = Math.floor(s / 60); const last = groups[groups.length - 1]; if (last && last.m === m) last.items.push(it); else groups.push({ m, items: [it] }); });
-    const skills = p.skills || [];
-    const grid = [1, 2, 3, 4].map((sl) => `<div class="skr"><kbd>${'QWER'[sl - 1]}</kbd>${Array.from({ length: 18 }, (_, i) => `<span class="${skills[i] === sl ? 'on s' + sl : ''}">${skills[i] === sl ? i + 1 : ''}</span>`).join('')}</div>`).join('');
-    const pings = Object.entries(p.pings || {}).filter(([, n]) => n > 0);
-    t.innerHTML = `<div class="who">${g.players.map((x) => `<button type="button" data-pu="${esc(x.puuid)}" class="${x.puuid === sel ? 'on' : ''} ${x.team === 100 ? 'b' : 'r'}" title="${esc(x.name)}">${champImg(x.champ)}</button>`).join('')}</div>
-      <div class="lo">
-        <div class="card2"><h3>Phase de lane</h3>${lanePhase(p)}
-          <h3>Vision</h3><div class="lane"><div><b>${p.wards}</b><small>Balises posées</small></div><div><b>${p.wardsKilled}</b><small>Balises détruites</small></div><div><b>${p.ctrl}</b><small>Balises de contrôle</small></div><div><b>${nf(p.vision / g.mins, 2)}</b><small>Vision/min</small></div></div>
-          <h3>Stats globales</h3><div class="lane"><div><b>${nf(p.cs / g.mins, 1)}</b><small>CS/min</small></div><div><b>${nf(p.dmg / g.mins)}</b><small>Dégâts/min</small></div><div><b>${nf(p.gold / g.mins)}</b><small>Or/min</small></div><div><b>${p.solo}</b><small>Solo kills</small></div></div></div>
-        <div class="card2"><h3>Sorts lancés</h3><div class="casts">${p.casts.map((n, i) => `<div><kbd>${'QWER'[i]}</kbd><i style="width:${Math.round(n / maxC * 100)}%"></i><b>${n}</b></div>`).join('')}</div>
-          <div class="scasts">${p.spells.map((s, i) => `<span>${spellImg(s)}<b>${p.scasts[i]}</b></span>`).join('')}</div>
-          <h3>Pings</h3><div class="pings">${pings.length ? pings.map(([k, n]) => `<span><b>${n}</b> ${esc(k)}</span>`).join('') : '<span class="muted">Aucun ping</span>'}</div></div>
-        <div class="card2 wide"><h3>Ordre d'achat</h3><div class="bo">${groups.length ? groups.map((gr) => `<div class="bo-g"><div>${gr.items.map((it) => itemImg(it)).join('')}</div><small>${gr.m === 0 ? 'Départ' : gr.m + ' min'}</small></div>`).join('<i class="arr">›</i>') : '<p class="muted">Pas de timeline pour cette partie.</p>'}</div></div>
-        <div class="card2 wide"><h3>Ordre des compétences</h3><div class="skg">${skills.length ? grid : '<p class="muted">Pas de timeline pour cette partie.</p>'}</div></div>
-      </div>`;
-    t.querySelectorAll('.who button').forEach((b) => b.addEventListener('click', () => { sel = b.dataset.pu; draw(); }));
+    const skills = (p.skills || []).map((s) => 'QWER'[s - 1] || '').join('');
+    const pings = Object.entries(p.pings || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const l = p.lane;
+    const pick = (tm, lab) => `<div class="a-seg a-gwho" role="group" aria-label="${lab}">${g.players.filter((x) => x.team === tm).map((x) => `<button type="button" data-pu="${esc(x.puuid)}" aria-pressed="${x.puuid === sel}">${portrait(x.champ, 24)}<span>${esc(x.name)}</span></button>`).join('')}</div>`;
+    // titres « X de Ahri » / « Ahri's X »
+    const of = (fr, en) => (EN ? `${nm}'s ${en}` : `${fr} ${de(nm)}`);
+    const lane = l ? aPanel('g-lane', of('Phase de lane', 'laning phase'), TX(`contre ${esc((DDN.champs[l.opp] || {}).n || l.opp || '')}, à 15 min`, `vs ${esc((DDN.champs[l.opp] || {}).n || l.opp || '')}, at 15 min`), `<ul class="a-ptiles">${[
+      l.csd15 != null ? ptile(TX('Écart de sbires', 'CS diff'), sg(l.csd15), upDown(l.csd15)) : '',
+      l.gd15 != null ? ptile(TX("Écart d'or", 'Gold diff'), sg(l.gd15), upDown(l.gd15)) : '',
+      l.xpd15 != null ? ptile(TX("Écart d'XP", 'XP diff'), sg(l.xpd15), upDown(l.xpd15)) : '',
+      l.lvl2First != null ? ptile(`${TX('Premier niveau 2', 'First to level 2')}${p.lvl2 ? ` (${mmss(p.lvl2)})` : ''}`, l.lvl2First ? TX('Oui', 'Yes') : TX('Non', 'No'), l.lvl2First ? 'up' : 'down') : '',
+    ].join('')}</ul>`, '', 'h3') : '';
+    const vision = aPanel('g-vis', of('Vision', 'vision'), '', `<ul class="a-ptiles">${ptile(TX('Balises posées', 'Wards placed'), p.wards)}${ptile(TX('Balises détruites', 'Wards destroyed'), p.wardsKilled)}${ptile(TX('Balises de contrôle', 'Control wards'), p.ctrl)}${ptile(TX('Vision par minute', 'Vision per minute'), nf(p.vision / g.mins, 2))}</ul>`, '', 'h3');
+    const pace = aPanel('g-pace', of('Rythme', 'pace'), TX('par minute de jeu', 'per minute of game time'), `<ul class="a-ptiles">${ptile(TX('Sbires', 'CS'), nf(p.cs / g.mins, 1))}${ptile(TX('Dégâts', 'Damage'), nf(p.dmg / g.mins))}${ptile(TX('Or', 'Gold'), nf(p.gold / g.mins))}${ptile('Solo kills', p.solo)}</ul>`, '', 'h3');
+    const castT = TX(`Sorts lancés par ${nm}`, `${nm}'s ability casts`);
+    const casts = aPanel('g-casts', castT, '', aTbl(castT, [[TX('Sort', 'Spell')], [TX('Lancers', 'Casts'), H_N]], [
+      ...p.casts.map((n, i) => `<tr><th scope="row"><kbd class="a-key">${'QWER'[i]}</kbd></th><td class="n"><span class="a-cell"><span class="num">${nf(n)}</span><i class="a-bar" style="--v:${Math.round((n / maxC) * 100)}" aria-hidden="true"></i></span></td></tr>`),
+      ...p.spells.map((s, i) => `<tr><th scope="row"><span class="a-nm"><span class="a-ics">${spellI(s)}</span><span>${esc(SPELL_FR[(DDN.spells[s] || '')] || TX('Sort d\'invocateur', 'Summoner spell'))}</span></span></th><td class="n num">${nf(p.scasts[i])}</td></tr>`),
+    ]), '', 'h3');
+    const pg = pings.length ? aPanel('g-pings', of('Pings', 'pings'), '', aTbl(of('Pings', 'pings'), [['Ping'], [TX('Nombre', 'Count'), H_N]], pings.map(([k, n]) => `<tr><th scope="row">${esc(k)}</th><td class="n num">${nf(n)}</td></tr>`)), '', 'h3') : '';
+    const buy = groups.length ? aPanel('g-buy', of('Ordre d\'achat', 'build path'), TX('objets regroupés par minute', 'items grouped by minute'), `<ol class="a-bo">${groups.map((gr) => `<li><span class="a-ics">${gr.items.map((it) => itemImg(it)).join('')}</span><small>${gr.m === 0 ? TX('Départ', 'Start') : gr.m + ' min'}</small></li>`).join('')}</ol>`, '', 'h3') : '';
+    const sk = skills ? aPanel('g-skills', of('Ordre des compétences', 'skill order'), '', lvlGrid(skills), '', 'h3') : '';
+    t.innerHTML = `<div class="a-controls a-gpick">${pick(100, TX('Équipe bleue', 'Blue team'))}${pick(200, TX('Équipe rouge', 'Red team'))}</div>
+      <div class="a-panels">${lane}${vision}${pace}</div>
+      <div class="a-panels">${casts}${pg}</div>${buy}${sk}`;
+    t.querySelectorAll('.a-gwho button').forEach((b) => b.addEventListener('click', () => { sel = b.dataset.pu; draw(); }));
   };
   draw();
 }
 const DETAIL_ROWS = [
-  ['Combat', [['Kills', 'k', 'max'], ['Morts', 'd', 'min'], ['Assistances', 'a', 'max'], ['Solo kills', 'solo', 'max'], ['Participation (%)', 'kp', 'max']]],
-  ['Dégâts', [['Aux champions', 'dmg', 'max', kfmt], ['Aux objectifs', 'dmgObj', 'max', kfmt], ['Subis', 'taken', 'max', kfmt], ['Soins', 'heal', 'max', kfmt], ['Part des dégâts (%)', 'dshare', 'max'], ['Contrôle (s)', 'cc', 'max']]],
-  ['Vision', [['Score de vision', 'vision', 'max'], ['Balises posées', 'wards', 'max'], ['Balises détruites', 'wardsKilled', 'max'], ['Balises de contrôle', 'ctrl', 'max']]],
-  ['Revenus', [['Or gagné', 'gold', 'max', kfmt], ['Sbires', 'minions', 'max'], ['Monstres', 'jungle', 'max'], ['Total CS', 'cs', 'max'], ['Plaques de tour', 'plates', 'max'], ['Part de l\'or (%)', 'gshare', 'max']]],
-  ['Phase de lane', [['Or à 15 min (écart)', (p) => (p.lane ? p.lane.gd15 : null), 'max'], ['XP à 15 min (écart)', (p) => (p.lane ? p.lane.xpd15 : null), 'max'], ['CS à 15 min (écart)', (p) => (p.lane ? p.lane.csd15 : null), 'max'], ['CS à 10 min', 'cs10', 'max']]],
-  ['Par minute', [['CS/min', (p, g) => p.cs / g.mins, 'max', (x) => nf(x, 1)], ['Or/min', (p, g) => p.gold / g.mins, 'max', (x) => nf(x)], ['Dégâts/min', (p, g) => p.dmg / g.mins, 'max', (x) => nf(x)], ['Vision/min', (p, g) => p.vision / g.mins, 'max', (x) => nf(x, 2)]]],
-  ['Note', [['Score ATMapp /100', 'score', 'max'], ['Place', 'place', 'min']]],
+  ['Combat', [['Kills', 'k', 'max'], [TX('Morts', 'Deaths'), 'd', 'min'], [TX('Assistances', 'Assists'), 'a', 'max'], ['Solo kills', 'solo', 'max'], [TX('Participation (%)', 'Kill participation (%)'), 'kp', 'max']]],
+  [TX('Dégâts', 'Damage'), [[TX('Aux champions', 'To champions'), 'dmg', 'max', kfmt], [TX('Aux objectifs', 'To objectives'), 'dmgObj', 'max', kfmt], [TX('Subis', 'Taken'), 'taken', 'max', kfmt], [TX('Soins', 'Healing'), 'heal', 'max', kfmt], [TX('Part des dégâts (%)', 'Damage share (%)'), 'dshare', 'max'], [TX('Contrôle (s)', 'Crowd control (s)'), 'cc', 'max']]],
+  ['Vision', [[TX('Score de vision', 'Vision score'), 'vision', 'max'], [TX('Balises posées', 'Wards placed'), 'wards', 'max'], [TX('Balises détruites', 'Wards destroyed'), 'wardsKilled', 'max'], [TX('Balises de contrôle', 'Control wards'), 'ctrl', 'max']]],
+  [TX('Revenus', 'Income'), [[TX('Or gagné', 'Gold earned'), 'gold', 'max', kfmt], [TX('Sbires', 'Minions'), 'minions', 'max'], [TX('Monstres', 'Monsters'), 'jungle', 'max'], ['Total CS', 'cs', 'max'], [TX('Plaques de tour', 'Tower plates'), 'plates', 'max'], [TX('Part de l\'or (%)', 'Gold share (%)'), 'gshare', 'max']]],
+  [TX('Phase de lane', 'Laning phase'), [[TX('Or à 15 min (écart)', 'Gold diff @15'), (p) => (p.lane ? p.lane.gd15 : null), 'max', sg], [TX('XP à 15 min (écart)', 'XP diff @15'), (p) => (p.lane ? p.lane.xpd15 : null), 'max', sg], [TX('CS à 15 min (écart)', 'CS diff @15'), (p) => (p.lane ? p.lane.csd15 : null), 'max', sg], [TX('CS à 10 min', 'CS @10'), 'cs10', 'max']]],
+  [TX('Par minute', 'Per minute'), [['CS/min', (p, g) => p.cs / g.mins, 'max', (x) => nf(x, 1)], [TX('Or/min', 'Gold/min'), (p, g) => p.gold / g.mins, 'max', (x) => nf(x)], [TX('Dégâts/min', 'Damage/min'), (p, g) => p.dmg / g.mins, 'max', (x) => nf(x)], ['Vision/min', (p, g) => p.vision / g.mins, 'max', (x) => nf(x, 2)]]],
+  [TX('Note', 'Rating'), [[TX('Score ATMapp /100', 'ATMapp score /100'), 'score', 'max'], ['Place', 'place', 'min']]],
 ];
 function gDetails(t, g, me) {
   const ps = g.teams.length ? [...g.players.filter((p) => p.team === 100), ...g.players.filter((p) => p.team === 200)] : g.players;
-  const rows = DETAIL_ROWS.map(([sec, list]) => list.map(([lab, k, best, fmt], i) => {
+  const body = DETAIL_ROWS.map(([sec, list]) => `<tbody>${list.map(([lab, k, best, fmt], i) => {
     const vals = ps.map((p) => (typeof k === 'function' ? k(p, g) : p[k]));
     const ok = vals.filter((v) => v != null);
     const b = ok.length ? (best === 'max' ? Math.max(...ok) : Math.min(...ok)) : null;
-    return `<tr>${i === 0 ? `<th rowspan="${list.length}" class="sec">${sec}</th>` : ''}<td class="lab">${lab}</td>${vals.map((v, j) => `<td class="${v === b ? 'best' : ''}${ps[j].puuid === me.puuid ? ' me' : ''}">${v == null ? '–' : fmt ? fmt(v) : typeof v === 'number' && k && String(k).match(/d15/) ? sg(v) : nf(v, v % 1 ? 1 : 0)}</td>`).join('')}</tr>`;
-  }).join('')).join('');
-  t.innerHTML = `<div class="card2 dt-wrap"><input class="dt-q" placeholder="Chercher une stat" aria-label="Chercher une stat"><table class="dt"><thead><tr><th></th><th>Stat</th>${ps.map((p) => `<th class="${p.puuid === me.puuid ? 'me' : ''} ${p.team === 100 ? 'b' : 'r'}">${champImg(p.champ)}<small>${esc(p.name)}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted">La meilleure valeur de chaque ligne est surlignée.</p></div>`;
-  t.querySelector('.dt-q').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); t.querySelectorAll('.dt tbody tr').forEach((tr) => { const l = tr.querySelector('.lab'); tr.style.display = !q || (l && l.textContent.toLowerCase().includes(q)) ? '' : 'none'; }); });
+    return `<tr>${i === 0 ? `<th scope="rowgroup" rowspan="${list.length}" class="a-dt-sec">${sec}</th>` : ''}<th scope="row" class="a-dt-lab">${lab}</th>${vals.map((v, j) => `<td class="n${v === b ? ' best' : ''}${ps[j].puuid === me.puuid ? ' me' : ''}">${v == null ? '' : fmt ? fmt(v) : nf(v, v % 1 ? 1 : 0)}</td>`).join('')}</tr>`;
+  }).join('')}</tbody>`).join('');
+  const head = `<thead><tr><th scope="col"></th><th scope="col">Stat</th>${ps.map((p) => `<th scope="col" class="n${p.puuid === me.puuid ? ' me' : ''}">${portrait(p.champ, 24)}<small>${esc(p.name)}</small></th>`).join('')}</tr></thead>`;
+  const fs = TX('Chercher une stat', 'Find a stat');
+  t.innerHTML = `<section class="a-panel" aria-labelledby="g-dt-t"><header class="a-panel-h"><div><h2 class="a-panel-t" id="g-dt-t">${TX('Les 10 joueurs, stat par stat', 'All 10 players, stat by stat')}</h2><p class="a-panel-s">${TX('équipe bleue puis rouge · la meilleure valeur de chaque ligne en gras', 'blue team then red · best value in each row in bold')}</p></div>
+      <div class="a-panel-c"><label class="sr-only" for="dtq">${fs}</label><input class="a-input" id="dtq" type="search" placeholder="${fs}"></div></header>
+    <div class="a-panel-b a-dt-w"><table class="a-tbl a-dt"><caption>${TX('Stats des 10 joueurs de la partie', 'Stats for all 10 players in the game')}</caption>${head}${body}</table></div></section>`;
+  $('#dtq').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); t.querySelectorAll('.a-dt tbody tr').forEach((tr) => { const l = tr.querySelector('.a-dt-lab'); tr.hidden = !!q && !(l && l.textContent.toLowerCase().includes(q)); }); });
 }
 function gRunes(t, g, me) {
-  t.innerHTML = `<div class="rgrid">${g.players.map((p) => `<div class="card2 rp2${p.puuid === me.puuid ? ' me' : ''} ${p.team === 100 ? 'b' : 'r'}">
-    <div class="rp2-h">${champImg(p.champ)}<b>${esc(p.name)}</b></div>
-    <div class="rp2-r">${runeImg(p.runes.perks[0], 'ks')}<div>${p.runes.perks.slice(1, 4).map((x) => runeImg(x)).join('')}</div></div>
-    <div class="rp2-r">${runeImg(p.runes.sub, 'st')}<div>${p.runes.perks.slice(4, 6).map((x) => runeImg(x)).join('')}</div></div>
-    <div class="rp2-s">${(p.runes.shards || []).map((x) => `<span>${esc(SHARD_FR[x] || x)}</span>`).join('')}</div>
-    <small class="muted">${esc((DDN.runes[p.runes.perks[0]]) || '')}</small></div>`).join('')}</div>`;
+  const row = (p) => `<tr${p.puuid === me.puuid ? ' class="me"' : ''}><th scope="row"><span class="a-nm">${portrait(p.champ, 28)}<span>${esc(p.name)}<small class="a-g"> ${esc((DDN.runes[p.runes.perks[0]]) || '')}</small></span></span></th>
+    <td><span class="a-ics a-rp">${runeImg(p.runes.perks[0], 'ks')}${p.runes.perks.slice(1, 4).map((x) => runeImg(x)).join('')}</span></td>
+    <td><span class="a-ics a-rp">${runeImg(p.runes.sub, 'st')}${p.runes.perks.slice(4, 6).map((x) => runeImg(x)).join('')}</span></td>
+    <td data-pri="2" class="a-g">${(p.runes.shards || []).map((x) => esc(SHARD_FR[x] || x)).join(', ')}</td></tr>`;
+  const teams = g.teams.length ? [[100, TX('Runes de l\'équipe bleue', 'Blue team runes')], [200, TX('Runes de l\'équipe rouge', 'Red team runes')]] : [[null, TX('Runes des joueurs', 'Player runes')]];
+  t.innerHTML = teams.map(([tm, title], i) => { const ps = g.players.filter((p) => tm == null || p.team === tm); return aPanel(`g-rp${i}`, title, '', aTbl(title, [[TX('Joueur', 'Player')], [TX('Arbre principal', 'Primary tree')], [TX('Arbre secondaire', 'Secondary tree')], [TX('Fragments', 'Shards'), ' data-pri="2"']], ps.map(row))); }).join('');
 }
 
 // ---------------------------------------------------------------- classements
 async function ladderPage(reg, queue) {
   reg = REG[reg] ? reg : region;
   queue = queue === 'flex' ? 'flex' : 'solo';
-  document.title = 'Classement LoL : meilleurs joueurs | ATMapp';
-  view.innerHTML = `<div class="page-h"><h1>Classements</h1><div class="seg">${['solo', 'flex'].map((q) => `<a href="#/ladder/${reg}/${q}" class="${q === queue ? 'on' : ''}">${q === 'solo' ? 'Solo/Duo' : 'Flex'}</a>`).join('')}</div>
-    <select id="lreg" aria-label="Serveur">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select></div><div id="lad"><div class="loading"><p>Chargement du classement ${REG[reg]}…</p><div class="bar"><i></i></div></div></div>`;
-  $('#lreg').addEventListener('change', (e) => go(`#/ladder/${e.target.value}/${queue}`));
+  document.title = TX('Classement LoL : meilleurs joueurs | ATMapp', 'LoL leaderboard: top players | ATMapp');
+  const qn = queue === 'solo' ? 'Solo/Duo' : 'Flex';
+  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX(`Classement ${REG[reg]} : Challenger et Grand maître`, `${REG[reg]} leaderboard: Challenger and Grandmaster`)}</h1><p>${TX(`Les 100 meilleurs joueurs ${qn} du serveur, relus par Riot toutes les 30 minutes.`, `The server's top 100 ${qn} players, refreshed from Riot every 30 minutes.`)}</p></div></header>
+    <div class="a-controls"><div class="a-seg">${['solo', 'flex'].map((q) => `<a href="/ladder/${reg}/${q}"${q === queue ? ' aria-current="page"' : ''}>${q === 'solo' ? 'Solo/Duo' : 'Flex'}</a>`).join('')}</div>
+      <div class="a-push"><label class="sr-only" for="lreg">${TX('Serveur', 'Server')}</label><select class="a-select" id="lreg">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select></div></div>
+    <div id="lad">${skelPanel('', '', 12)}</div>`;
+  $('#lreg').addEventListener('change', (e) => go(`/ladder/${e.target.value}/${queue}`));
   let d;
-  try { d = await api(`/api/ladder?region=${reg}&queue=${queue}`); } catch (e) { $('#lad').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
-  const name = (r) => (r.name ? `<a href="#/p/${reg}/${idPath(r.name + '#' + r.tag)}"><b>${esc(r.name)}</b><small>#${esc(r.tag)}</small></a>` : '<span class="muted">pseudo inconnu</span>');
-  const wr = (r) => Math.round(r.w / Math.max(1, r.w + r.l) * 100);
-  const pod = d.rows.slice(0, 3);
-  $('#lad').innerHTML = `<div class="podium">${pod.map((r, i) => `<div class="card2 pd p${i + 1}"><span class="pn">${i + 1}</span>${rankImg(r.tier)}<div>${name(r)}</div><b class="lp">${nf(r.lp)} LP</b><small>${nf(r.w)} V – ${nf(r.l)} D · ${wr(r)} %</small></div>`).join('')}</div>
-    <table class="list lad"><thead><tr><th>#</th><th>Joueur</th><th>Rang</th><th>LP</th><th>Victoires</th></tr></thead><tbody>
-    ${d.rows.slice(3).map((r, i) => `<tr><td>${i + 4}</td><td>${name(r)}</td><td>${rankImg(r.tier)} ${TIER[r.tier]}</td><td class="num"><b>${nf(r.lp)}</b></td><td><div class="wrb"><i style="width:${wr(r)}%"></i></div><small>${nf(r.w)} V – ${nf(r.l)} D · ${wr(r)} %</small></td></tr>`).join('')}</tbody></table>
-    <p class="muted">Les pseudos viennent de l'annuaire d'ATMapp ; ceux des 25 premiers sont cherchés chez Riot (la clé limite le nombre de requêtes).</p>`;
+  try { d = await api(`/api/ladder?region=${reg}&queue=${queue}`); } catch (e) { $('#lad').innerHTML = `<section class="a-panel a-msg" role="alert"><header class="a-panel-h"><h2 class="a-panel-t">${TX('Classement indisponible', 'Leaderboard unavailable')}</h2></header><div class="a-panel-b"><p>${esc(e.message)}</p></div></section>`; return; }
+  const me = typeof meGet === 'function' ? meGet() : null;
+  const isMe = (r) => me && r.name && me.name === r.name && me.tag === r.tag;
+  const unres = `<span class="a-g">${TX('Riot ID non résolu', 'Riot ID not resolved')}</span>`;
+  const V = TX('V', 'W'), D = TX('D', 'L');
+  const name = (r) => (r.name ? `<a class="a-champ" href="/p/${reg}/${idPath(r.name + '#' + r.tag)}">${r.icon != null ? `<img class="a-av" src="${img('profileicon', r.icon)}" alt="" width="28" height="28" loading="lazy">` : '<span class="a-av"></span>'}${esc(r.name)} <small>#${esc(r.tag)}</small></a>${isMe(r) ? ` <span class="a-chip accent">${TX('toi', 'you')}</span>` : ''}` : unres);
+  // podium du design d'origine (meme bloc que /ladder, seo/hubs.rs) puis le tableau complet depuis le rang 1
+  const pct1 = (w, l) => (w + l ? (w * 100) / (w + l) : 0);
+  const podium = `<ol class="a-podium">${d.rows.slice(0, 3).map((r, i) => `<li class="a-pd p${i + 1}"><span class="a-pd-n num">${i + 1}</span>${r.name ? `<a class="a-pd-who" href="/p/${reg}/${idPath(r.name + '#' + r.tag)}"><b>${esc(r.name)}</b><small>#${esc(r.tag)}</small></a>` : unres}<b class="a-pd-lp num"><img src="/ranks/mini/${r.tier}.svg" alt="" width="30" height="26">${nf(r.lp)} LP</b><small class="a-pd-wl">${nf(r.w)} ${V} – ${nf(r.l)} ${D} (${pctTxt(pct1(r.w, r.l))})</small><span class="a-pd-g"><b class="num">${nf(r.w + r.l)}</b><small>${TX('parties', 'games')}</small></span></li>`).join('')}</ol>`;
+  $('#lad').innerHTML = podium + `<section class="a-panel" aria-labelledby="p-lad"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-lad">${qn} ${REG[reg]}</h2><p class="a-panel-s">${plur(d.rows.length, TX('joueur', 'player'))} · ${TX('Challenger et Grand maître', 'Challenger and Grandmaster')}</p></div></header>
+    <div class="a-panel-b"><table class="a-tbl a-lad"><caption>${TX(`Classement ${qn} ${REG[reg]}`, `${REG[reg]} ${qn} leaderboard`)}</caption><thead><tr><th scope="col" class="a-rk">#</th><th scope="col">${TX('Joueur', 'Player')}</th><th scope="col" data-pri="2">${TX('Rang', 'Rank')}</th><th scope="col" class="n">LP</th><th scope="col">${TX('Victoires, défaites et winrate', 'Wins, losses and win rate')}</th></tr></thead><tbody>
+    ${d.rows.map((r, i) => `<tr${isMe(r) ? ' class="me"' : ''}><td class="a-rk">${i + 1}</td><th scope="row">${name(r)}</th><td data-pri="2"><span class="a-lv-r"><img src="/ranks/${r.tier}.png" alt="" width="20" height="20">${esc(TIER[r.tier] || r.tier)}</span></td><td class="n a-lp"><img src="/ranks/mini/${r.tier}.svg" alt="" width="20" height="18">${nf(r.lp)} LP</td><td class="a-lad-wl"><div class="a-wl2" style="--p:${pct1(r.w, r.l).toFixed(1)}%"><span>${nf(r.w)} ${V} – ${nf(r.l)} ${D}</span><b class="a-wrchip ${wrClass(pct1(r.w, r.l), r.w + r.l)}">${pctTxt(pct1(r.w, r.l))}</b></div></td></tr>`).join('')}</tbody></table></div>
+    <footer class="a-panel-f"><p>${TX('Les Riot ID viennent de l\'annuaire d\'ATMapp ; ceux des 25 premiers sont demandés à Riot (la clé limite le nombre de requêtes).', 'Riot IDs come from the ATMapp directory. For the top 25 we ask Riot directly (the API key limits how many requests we can make).')}</p></footer></section>`;
 }
-
 // ---------------------------------------------------------------- regarder (parties en cours du haut du classement)
 // Bibliotheque de videos de Challengers : toutes les videos des chaines de donnees/chaines-youtube.txt
 async function vidHub(q) {
   const el = $('#vhub'); if (!el) return;
   let r; try { r = await api(`/api/videos?limit=12${q ? '&champ=' + encodeURIComponent(q) : ''}`); } catch (e) { return; }
   if (!$('#vhub')) return;
+  // bibliotheque vide : pas de panneau (elle se remplit seule depuis les chaines choisies)
+  if (!r.total) { el.innerHTML = ''; return; }
   const champs = Object.entries(DDN ? DDN.champs : {}).sort((a, b) => a[1].n.localeCompare(b[1].n));
-  el.innerHTML = `<div class="vh-h"><h2>Vidéos de Challengers</h2><small class="muted">${nf(r.total)} vidéos${r.running ? ' · mise à jour en cours…' : ''}${r.msg && !r.total ? ' · ' + esc(r.msg) : ''}</small>
-      <select id="vq" aria-label="Champion"><option value="">Les plus récentes</option>${champs.map(([id, c]) => `<option value="${esc(id)}"${id === q ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
-      ${inApp ? '<button class="btn ghost" id="vre" type="button">Mettre à jour</button>' : ''}</div>
-    ${r.videos.length ? `<div class="vgrid">${r.videos.map(videoCard).join('')}</div>` : `<p class="muted">${r.total ? 'Aucune vidéo pour ce champion.' : 'Pas encore de vidéos : la liste se remplit toute seule depuis les chaînes YouTube choisies.'}</p>`}`;
+  const cn = q && DDN && DDN.champs[q] ? DDN.champs[q].n : q;
+  el.innerHTML = `<section class="a-panel vids" aria-labelledby="vh-t"><header class="a-panel-h"><div><h2 class="a-panel-t" id="vh-t">${TX(`Vidéos de Challengers${q ? ' sur ' + esc(cn) : ''}`, `Challenger videos${q ? ' on ' + esc(cn) : ''}`)}</h2><p class="a-panel-s">${TX(`${plur(r.total, 'vidéo')} dans la bibliothèque${r.running ? ' · mise à jour en cours' : ''}`, `${plur(r.total, 'video')} in the library${r.running ? ' · updating' : ''}`)}</p></div>
+      <div class="a-panel-c"><label class="sr-only" for="vq">Champion</label><select class="a-select" id="vq"><option value="">${TX('Les plus récentes', 'Most recent')}</option>${champs.map(([id, c]) => `<option value="${esc(id)}"${id === q ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
+      ${inApp ? `<button class="a-btn" id="vre" type="button">${TX('Mettre à jour', 'Update')}</button>` : ''}</div></header>
+    <div class="a-panel-b">${r.videos.length ? `<div class="vgrid">${r.videos.map(videoCard).join('')}</div>` : `<p>${TX(`Aucune vidéo de ${esc(cn)} dans la bibliothèque.`, `No ${esc(cn)} videos in the library.`)}</p>`}</div></section>`;
   bindVideos(el);
   $('#vq').addEventListener('change', (e) => vidHub(e.target.value));
-  const re = $('#vre'); if (re) re.addEventListener('click', async () => { re.disabled = true; re.textContent = 'Mise à jour…'; await api('/api/videos/refresh'); setTimeout(() => vidHub(q), 8000); });
+  const re = $('#vre'); if (re) re.addEventListener('click', async () => { re.disabled = true; re.textContent = TX('Mise à jour…', 'Updating…'); await api('/api/videos/refresh'); setTimeout(() => vidHub(q), 8000); });
 }
 async function watchPage(reg) {
   reg = REG[reg] ? reg : region;
-  document.title = 'Regarder | ATMapp';
-  view.innerHTML = `<div class="page-h"><h1>Regarder</h1><p class="muted">Les parties en cours des 20 meilleurs joueurs du serveur.</p>
-    <select id="wreg" aria-label="Serveur">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select>
-    <button class="btn ghost" id="wre" type="button">Actualiser</button></div><div id="wl"><div class="loading"><p>Recherche des parties en cours…</p><div class="bar"><i></i></div></div></div>`;
-  $('#wreg').addEventListener('change', (e) => go(`#/watch/${e.target.value}`));
+  document.title = TX('Regarder | ATMapp', 'Watch | ATMapp');
+  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX(`Parties en cours du top ${REG[reg]}`, `Live games from the ${REG[reg]} top`)}</h1><p>${TX('Les parties en cours des 20 meilleurs joueurs du serveur.', 'Games in progress for the server\'s top 20 players.')}</p></div></header>
+    <div class="a-controls"><label class="sr-only" for="wreg">${TX('Serveur', 'Server')}</label><select class="a-select" id="wreg">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select>
+      <button class="a-btn" id="wre" type="button">${TX('Actualiser', 'Refresh')}</button></div>
+    <div id="wl">${skelPanel(TX('Parties en cours', 'Live games'), TX('Recherche des parties en cours.', 'Looking for live games.'), 4)}</div><div id="vhub"></div>`;
+  $('#wreg').addEventListener('change', (e) => go(`/watch/${e.target.value}`));
   $('#wre').addEventListener('click', () => watchPage(reg));
-  view.insertAdjacentHTML('beforeend', '<section class="card2 vids" id="vhub"></section>');
   vidHub('');
   await ddNames();
+  const msg = (title, text) => `<section class="a-panel a-msg" role="status"><header class="a-panel-h"><h2 class="a-panel-t">${title}</h2></header><div class="a-panel-b"><p>${text}</p></div></section>`;
   let d;
-  try { d = await api(`/api/watch?region=${reg}`); } catch (e) { $('#wl').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
-  if (!d.games.length) { $('#wl').innerHTML = `<div class="problem"><h2>Aucune partie en cours</h2><p>Aucun des ${d.checked} premiers joueurs ${REG[reg]} n'est en partie en ce moment.</p></div>`; return; }
-  const side = (g, t) => g.participants.filter((p) => p.team === t).map((p) => `<div class="wp2${p.top ? ' star' : ''}" title="${esc(p.name)}">${champImg(p.champ)}<small>${esc(p.name || '?')}</small>${p.top ? `<i>${nf(p.top.lp)} LP</i>` : ''}</div>`).join('');
-  $('#wl').innerHTML = d.games.map((g) => {
-    const star = g.participants.find((p) => p.top) || g.participants[0];
-    const mins = Math.max(0, Math.round(g.start ? (Date.now() - g.start) / 60000 : (g.length || 0) / 60));
-    return `<div class="card2 wg"><div class="wg-i"><b>${mins} min</b><small>${esc(QUEUE_FR[g.queue] || g.mode || '')}</small>${g.avgLp ? `<span>${rankImg('CHALLENGER')} ${nf(g.avgLp)} LP</span>` : ''}<small>${g.known} joueur${g.known > 1 ? 's' : ''} du top</small></div>
-      <div class="wg-t">${side(g, 100)}</div><b class="vs">VS</b><div class="wg-t">${side(g, 200)}</div>
-      <div class="wg-a">${inApp ? `<button class="btn" type="button" data-pu="${esc(star.puuid)}" data-n="${esc(star.name + '#' + star.tag)}">Regarder</button>` : '<small class="muted">« Regarder » marche dans ATMapp</small>'}
-        <a class="btn ghost" href="#/live/${reg}/${idPath(star.name + '#' + star.tag)}">Détails</a></div></div>`;
-  }).join('');
+  try { d = await api(`/api/watch?region=${reg}`); } catch (e) { $('#wl').innerHTML = msg(TX('Parties indisponibles', 'Games unavailable'), esc(e.message)); return; }
+  if (!d.games.length) { $('#wl').innerHTML = msg(TX('Aucune partie en cours', 'No live games'), TX(`Aucun des ${d.checked} premiers joueurs ${REG[reg]} n'est en partie en ce moment.`, `None of the top ${d.checked} ${REG[reg]} players are in a game right now.`)); return; }
+  const side = (g, t) => `<ul class="a-wg-t">${g.participants.filter((p) => p.team === t).map((p) => `<li${p.top ? ' class="top"' : ''}>${portrait(p.champ, 28)}<span>${esc(p.name || TX('Joueur', 'Player'))}${p.top ? `<small class="num">${nf(p.top.lp)} LP</small>` : ''}</span></li>`).join('')}</ul>`;
+  $('#wl').innerHTML = `<section class="a-panel" aria-labelledby="wl-t"><header class="a-panel-h"><div><h2 class="a-panel-t" id="wl-t">${TX(`${plur(d.games.length, 'partie')} en cours`, `${plur(d.games.length, 'live game')}`)}</h2><p class="a-panel-s">${TX(`sur les ${d.checked} premiers joueurs ${REG[reg]}`, `among the top ${d.checked} ${REG[reg]} players`)}</p></div></header>
+    <ol class="a-wg">${d.games.map((g) => {
+      const star = g.participants.find((p) => p.top) || g.participants[0];
+      const mins = Math.max(0, Math.round(g.start ? (Date.now() - g.start) / 60000 : (g.length || 0) / 60));
+      return `<li><div class="a-wg-i"><b class="num">${mins} min</b><small>${esc(QUEUE_FR[g.queue] || g.mode || '')}</small>${g.avgLp ? `<small class="num">${TX(`${nf(g.avgLp)} LP en moyenne`, `${nf(g.avgLp)} LP average`)}</small>` : ''}<small>${TX(`${plur(g.known, 'joueur')} du top`, `${plur(g.known, 'top player')}`)}</small></div>
+        ${side(g, 100)}${side(g, 200)}
+        <div class="a-wg-a">${inApp ? `<button class="a-btn primary" type="button" data-pu="${esc(star.puuid)}" data-n="${esc(star.name + '#' + star.tag)}">${TX('Regarder', 'Spectate')}</button>` : ''}<a class="a-btn" href="/live/${reg}/${idPath(star.name + '#' + star.tag)}">${TX('Détails', 'Details')}</a></div></li>`;
+    }).join('')}</ol></section>`;
   view.querySelectorAll('[data-pu]').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true; b.textContent = 'Lancement…';
+    b.disabled = true; b.textContent = TX('Lancement…', 'Launching…');
     const ok = await appCall('spectate', { puuid: b.dataset.pu, name: b.dataset.n });
-    b.textContent = ok ? 'Lancé dans League' : 'Client League fermé ?'; b.disabled = false;
+    b.textContent = ok ? TX('Lancé dans League', 'Opened in League') : TX('Client League fermé ?', 'League client closed?'); b.disabled = false;
   }));
 }
 
@@ -516,268 +550,142 @@ const ROLE_OF = { Top: 'TOP', Jungle: 'JUNGLE', Mid: 'MIDDLE', Bot: 'BOTTOM', Su
 let prosCache = null;
 async function prosPage(league) {
   document.title = 'Pros | ATMapp';
-  view.innerHTML = `<div class="page-h"><h1>Équipes pros</h1><p class="muted">Effectifs de l'année et comptes classés des joueurs (source : Leaguepedia).</p></div><div id="pros"><div class="loading"><p>Chargement des équipes (la première fois : quelques secondes)…</p><div class="bar"><i></i></div></div></div>`;
+  view.innerHTML = `<div class="page-h"><h1>${TX('Équipes pros', 'Pro teams')}</h1><p class="muted">${TX('Effectifs de l\'année et comptes classés des joueurs (source : Leaguepedia).', 'This year\'s rosters and the players\' ranked accounts (source: Leaguepedia).')}</p></div><div id="pros"><div class="loading"><p>${TX('Chargement des équipes (la première fois : quelques secondes)…', 'Loading teams (takes a few seconds the first time)…')}</p><div class="bar"><i></i></div></div></div>`;
   let d;
   try { d = prosCache || (prosCache = await api('/api/pros')); } catch (e) { $('#pros').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
   const lgs = (d.leagues || []).filter((l) => l.teams && l.teams.length);
-  if (!lgs.length) { $('#pros').innerHTML = '<div class="problem"><h2>Liste indisponible</h2><p>Leaguepedia n\'a pas répondu. Réessaie dans un moment.</p></div>'; return; }
+  if (!lgs.length) { $('#pros').innerHTML = `<div class="problem">${TX('<h2>Liste indisponible</h2><p>Leaguepedia n\'a pas répondu. Réessaie dans un moment.</p>', '<h2>List unavailable</h2><p>Leaguepedia didn\'t respond. Try again in a moment.</p>')}</div>`; return; }
   const cur = lgs.find((l) => l.key === league) || lgs[0];
-  const acc = (a) => { const reg = PRO_REG[a.region]; const label = `${esc(a.name)}${a.tag ? '<small>#' + esc(a.tag) + '</small>' : ''}`; return reg && a.tag ? `<a class="pacc" href="#/p/${reg}/${idPath(a.name + '#' + a.tag)}"><em>${esc(a.region)}</em>${label}</a>` : `<span class="pacc off"><em>${esc(a.region)}</em>${label}</span>`; };
-  $('#pros').innerHTML = `<div class="seg lg">${lgs.map((l) => `<a href="#/pros/${l.key}" class="${l === cur ? 'on' : ''}">${l.key}</a>`).join('')}</div>
-    <input class="dt-q" id="pq" placeholder="Chercher une équipe ou un joueur">
+  const acc = (a) => { const reg = PRO_REG[a.region]; const label = `${esc(a.name)}${a.tag ? '<small>#' + esc(a.tag) + '</small>' : ''}`; return reg && a.tag ? `<a class="pacc" href="/p/${reg}/${idPath(a.name + '#' + a.tag)}"><em>${esc(a.region)}</em>${label}</a>` : `<span class="pacc off"><em>${esc(a.region)}</em>${label}</span>`; };
+  $('#pros').innerHTML = `<div class="seg lg">${lgs.map((l) => `<a href="/pros/${l.key}" class="${l === cur ? 'on' : ''}">${l.key}</a>`).join('')}</div>
+    <input class="dt-q" id="pq" placeholder="${TX('Chercher une équipe ou un joueur', 'Find a team or player')}">
     <div class="teams2">${cur.teams.map((t) => `<section class="card2 team2"><div class="t2-h">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(t.name)}</b><small>${esc(t.short || '')}</small></div>
       ${t.players.map((p) => `<div class="pl2" data-q="${esc((t.name + ' ' + p.id + ' ' + (p.real || '')).toLowerCase())}">${ROLE_OF[p.role] ? roleIcon(ROLE_OF[p.role]) : `<span class="prole">${esc(p.role || '')}</span>`}
         <div><b>${esc(p.id)}</b><small>${esc((p.real || '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'))}${p.country ? ' · ' + esc(p.country) : ''}</small></div><div class="accs">${(p.accounts || []).slice(0, 3).map(acc).join('')}</div></div>`).join('')}</section>`).join('')}</div>
-    <p class="muted">${d.updated ? `Mis à jour ${ago(d.updated * 1000)}. ` : ''}Les comptes viennent de Leaguepedia et peuvent dater.</p>`;
+    <p class="muted">${d.updated ? TX(`Mis à jour ${ago(d.updated * 1000)}. `, `Updated ${ago(d.updated * 1000)}. `) : ''}${TX('Les comptes viennent de Leaguepedia et peuvent dater.', 'Accounts come from Leaguepedia and may be out of date.')}</p>`;
   $('#pq').addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
     view.querySelectorAll('.team2').forEach((t) => { let any = false; t.querySelectorAll('.pl2').forEach((r) => { const ok = !q || r.dataset.q.includes(q); r.style.display = ok ? '' : 'none'; any = any || ok; }); t.style.display = any ? '' : 'none'; });
   });
 }
 
-// ---------------------------------------------------------------- data studio (stats globales de la collecte)
-async function studioPage() {
-  document.title = 'Statistiques LoL du patch | ATMapp';
-  view.innerHTML = `<div class="page-h"><h1>Statistiques du patch</h1><p class="muted" id="dsSub"></p></div><div id="ds"><div class="loading"><div class="bar"><i></i></div></div></div>`;
-  let d;
-  try { [d] = await Promise.all([api('/api/studio'), ddNames()]); } catch (e) { $('#ds').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
-  $('#dsSub').textContent = `${nf(d.matches)} parties classées collectées (tous les rangs) · patch ${d.patch || '?'} · ${d.champions} champions`;
-  const bar = (v, max) => `<i class="dsb"><b style="width:${Math.round(v / max * 100)}%"></b></i>`;
-  const wr = (w) => `<em class="${w >= 50 ? 'win-t' : 'loss-t'}">${nf(w, 1)} %</em>`;
-  const block = (title, rows, icon, label, unit = 'des joueurs', head = 'Popularité') => {
-    if (!rows || !rows.length) return '';
-    const mx = Math.max(...rows.map((r) => r.pr));
-    return `<section class="card2 ds-b"><h2>${title}</h2><div class="dsr-h"><span></span><small>Nom</small><small class="pop">${head} (${unit})</small><small>Victoires</small></div>${rows.map((r) => `<div class="dsr">${icon(r)}<span class="n">${label(r)}</span>${bar(r.pr, mx)}<span class="v">${nf(r.pr, 1)} %</span>${wr(r.wr)}</div>`).join('')}</section>`;
-  };
-  const spl = (k) => k.split('-').map((x) => spellImg(Number(x))).join('');
-  const SPF = { Flash: 'Saut éclair', Dot: 'Embrasement', Smite: 'Châtiment', Teleport: 'Téléportation', Heal: 'Soins', Exhaust: 'Fatigue', Barrier: 'Barrière', Haste: 'Fantôme', Boost: 'Purge', Mana: 'Clarté', Snowball: 'Boule de neige' };
-  const spn = (k) => k.split('-').map((x) => { const n = (DDN.spells[x] || '').replace('Summoner', ''); return SPF[n] || n || x; }).join(' + ');
-  const cname = (id) => esc((DDN.champs[id] || {}).n || id);
-  const ROLE_N = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
-  const rtot = d.roles.reduce((n, r) => n + r.n, 0) || 1;
-  $('#ds').innerHTML = `<div class="ds-grid">
-    ${block('Champions les plus joués', d.picked, (r) => champImg(r.id), (r) => cname(r.id), 'des parties')}
-    ${block('Les plus bannis', d.banned, (r) => champImg(r.id), (r) => cname(r.id), 'des parties', 'Bannissements')}
-    ${block('Meilleurs taux de victoire', d.best, (r) => champImg(r.id), (r) => cname(r.id), 'des parties')}
-    ${block('Pires taux de victoire', d.worst, (r) => champImg(r.id), (r) => cname(r.id), 'des parties')}
-    ${block('Runes principales', d.keystones, (r) => runeImg(Number(r.id)), (r) => esc(DDN.runes[r.id] || r.id))}
-    ${block('Arbres secondaires', d.styles, (r) => runeImg(Number(r.id)), (r) => esc(DDN.runes[r.id] || r.id))}
-    ${block('Sorts d\'invocateur', d.spells, (r) => `<span class="sp2i">${spl(r.id)}</span>`, (r) => esc(spn(r.id)))}
-    ${block('Objets les plus construits', d.items, (r) => itemImg(Number(r.id)), (r) => esc(DDN.items[r.id] || r.id))}
-    ${block('Ordre de montée des compétences', d.skills, (r) => `<span class="skx">${r.id.split('').map((k) => `<kbd>${k}</kbd>`).join('')}</span>`, (r) => esc(r.id.split('').join(' › ')))}
-  </div><p class="muted">Calculé sur les parties classées collectées par Collector. Plus il tourne, plus les chiffres sont précis.</p>`;
-}
-
-// ---------------------------------------------------------------- matchups (face-a-face de deux champions)
-async function matchupsPage(a, b) {
-  document.title = 'Matchups | ATMapp';
-  await ddNames();
-  const opts = Object.entries(DDN.champs).sort((x, y) => x[1].n.localeCompare(y[1].n)).map(([id, c]) => `<option value="${esc(id)}"${id.toLowerCase() === (a || '').toLowerCase() ? ' selected' : ''}>${esc(c.n)}</option>`).join('');
-  let optsB = opts.replace(' selected', '').replace(`value="${esc(b || '')}"`, `value="${esc(b || '')}" selected`);
-  // champion absent de la liste (noms pas encore charges) : on l'ajoute pour que la selection reste visible
-  if (b && !optsB.includes(' selected')) optsB = `<option value="${esc(b)}" selected>${esc(b)}</option>` + optsB;
-  view.innerHTML = `<div class="page-h"><h1>Matchups</h1><p class="muted">Choisis ton champion et celui d'en face : duels par niveau, écart d'or, builds et vidéos de Challengers sur ce matchup.</p></div>
-    <div class="mu-pick card2"><select id="muA" aria-label="Ton champion"><option value="">Ton champion</option>${opts}</select>
-      <button class="btn ghost mu-swap" id="muSwap" type="button" title="Inverser" aria-label="Inverser les champions">⇄</button>
-      <select id="muB" aria-label="Adversaire"><option value="">Adversaire</option>${optsB}</select></div><div id="mu"></div>`;
-  const ch = () => { const x = $('#muA').value, y = $('#muB').value; if (x && y) go(`#/matchups/${x}/${y}`); };
-  $('#muA').addEventListener('change', ch); $('#muB').addEventListener('change', ch);
-  $('#muSwap').addEventListener('click', () => { const x = $('#muA').value, y = $('#muB').value; if (x && y) go(`#/matchups/${y}/${x}`); });
-  if (!a || !b) { $('#mu').innerHTML = '<div class="card2 mu-empty"><b>Choisis deux champions</b><small>Par exemple ton champion et celui que tu croises le plus souvent.</small></div>'; return; }
-  $('#mu').innerHTML = '<div class="loading"><div class="bar"><i></i></div></div>';
-  let m;
-  try { m = await api(`/api/matchup2?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`); } catch (e) { $('#mu').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
-  if (!m) { $('#mu').innerHTML = '<div class="problem"><p>Champion inconnu.</p></div>'; return; }
-  document.title = `${m.nameA} contre ${m.nameB} : matchup, build et conseils | ATMapp`;
-  const A = m.nameA, B = m.nameB;
-  const me = m.me || m.otp, him = m.him || m.otpHim;
-  // ---- verdict
-  const wr = m.g ? m.wr : me ? me.wr : 50;
-  const verdict = wr >= 53 ? ['fav', 'Matchup favorable'] : wr <= 47 ? ['dur', 'Matchup difficile'] : ['eq', 'Matchup équilibré'];
-  const hero = `<div class="mu-hero card2">
-    <a class="mu-ch" href="#/champion/${encodeURIComponent(m.a)}/ranked">${champImg(m.imgA)}<b>${esc(A)}</b><small>${nf(m.wrA, 1)} % de victoires en général</small></a>
-    <div class="mu-v ${verdict[0]}">${ring(Math.round(wr))}<b>${nf(wr, 1)} %</b><span>${verdict[1]}</span>
-      <small>${m.g ? `${nf(m.g)} parties face à face · patch ${esc(m.patch || '')}` : 'Pas encore de parties face à face'}</small>
-      ${me && me.fb != null && me.fbn >= 5 ? `<small>Premier kill du duel : <b class="${me.fb >= 50 ? 'win-t' : 'loss-t'}">${nf(me.fb)} %</b> pour ${esc(A)}</small>` : ''}
-      ${m.g && m.g < 30 ? '<small class="muted">Peu de parties : à prendre avec prudence.</small>' : ''}</div>
-    <a class="mu-ch" href="#/champion/${encodeURIComponent(m.b)}/ranked">${champImg(m.imgB)}<b>${esc(B)}</b><small>${nf(m.wrB, 1)} % de victoires en général</small></a></div>`;
-  // ---- niveaux : duels gagnes par tranche de niveau
-  const duels = me ? me.duels : [];
-  const lvl = duels.map((d) => {
-    const n = d.w + d.l, ok = n >= 4;
-    const cls = !ok ? 'na' : d.wr >= 54 ? 'up' : d.wr <= 46 ? 'down' : 'mid';
-    const lab = !ok ? 'Pas assez de duels' : d.wr >= 54 ? 'Fort' : d.wr <= 46 ? 'Faible' : 'Égal';
-    return `<div class="mu-lv ${cls}"><small>Niv. ${d.lv}</small><div class="mu-bar"><i style="height:${ok ? Math.max(6, d.wr) : 0}%"></i></div><b>${ok ? nf(d.wr) + ' %' : '–'}</b><em>${lab}</em><small class="muted">${n ? nf(n) + ' duels' : ''}</small></div>`;
-  }).join('');
-  // ---- or au fil de la lane (courbe)
-  const ph = me ? me.phase : [];
-  let curve = '';
-  if (ph.length >= 2) {
-    const W = 520, H = 170, pad = 28, max = Math.max(400, ...ph.map((p) => Math.abs(p.gold))) * 1.15;
-    const x = (i) => pad + i * (W - 2 * pad) / (ph.length - 1), y = (v) => H / 2 - v / max * (H / 2 - 18);
-    const pts = ph.map((p, i) => `${x(i).toFixed(1)},${y(p.gold).toFixed(1)}`).join(' ');
-    curve = `<svg class="mu-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Écart d'or moyen">
-      <rect x="0" y="0" width="${W}" height="${H / 2}" class="ah"/><rect x="0" y="${H / 2}" width="${W}" height="${H / 2}" class="bh"/>
-      <line x1="${pad}" x2="${W - pad}" y1="${H / 2}" y2="${H / 2}" class="zero"/>
-      <text x="8" y="14" class="lbl">${esc(A)} devant</text><text x="8" y="${H - 6}" class="lbl">${esc(B)} devant</text>
-      <polyline points="${pts}" class="ln"/>
-      ${ph.map((p, i) => `<g><circle cx="${x(i)}" cy="${y(p.gold)}" r="4.5" class="${p.gold >= 0 ? 'pa' : 'pb'}"><title>${p.min} min : ${p.gold >= 0 ? '+' : ''}${nf(p.gold)} or, ${p.lvl >= 0 ? '+' : ''}${nf(p.lvl, 1)} niveau (${nf(p.n)} parties)</title></circle>
-        <text x="${x(i)}" y="${y(p.gold) + (p.gold >= 0 ? -10 : 18)}" class="val" text-anchor="middle">${p.gold >= 0 ? '+' : ''}${nf(p.gold)}</text>
-        <text x="${x(i)}" y="${H / 2 + 14}" class="min" text-anchor="middle">${p.min}'</text></g>`).join('')}</svg>`;
-  }
-  // ---- points forts / faibles (d'apres les chiffres)
-  const good = [], bad = [];
-  duels.filter((d) => d.w + d.l >= 20).forEach((d) => {
-    if (d.wr >= 54) good.push(`Niveaux ${d.lv} : ${nf(d.wr)} % des duels gagnés. Cherche les échanges.`);
-    if (d.wr <= 46) bad.push(`Niveaux ${d.lv} : ${nf(d.wr)} % des duels gagnés seulement. Échanges courts, et farm sous ta tour si besoin.`);
-  });
-  const at = (mn) => ph.find((p) => p.min === mn);
-  const g10 = at(10), g20 = at(20) || at(15);
-  if (g10 && g10.gold >= 150) good.push(`+${nf(g10.gold)} or à 10 min en moyenne.`);
-  if (g10 && g10.gold <= -150) bad.push(`${nf(g10.gold)} or à 10 min en moyenne. Joue prudent et attends ton jungler.`);
-  if (g10 && g20 && g20.gold - g10.gold >= 350) good.push(`L'écart tourne en ta faveur ensuite : ${g20.gold >= 0 ? '+' : ''}${nf(g20.gold)} or à ${g20.min} min.`);
-  if (g10 && g20 && g20.gold - g10.gold <= -350) bad.push(`${esc(B)} reprend l'avantage ensuite : ${nf(g20.gold)} or à ${g20.min} min. Utilise ton avance tôt.`);
-  if (g10 && g10.lvl >= 0.3) good.push(`+${nf(g10.lvl, 1)} niveau à 10 min en moyenne.`);
-  if (g10 && g10.lvl <= -0.3) bad.push(`${nf(g10.lvl, 1)} niveau à 10 min en moyenne.`);
-  if (me && me.fb != null && me.fbn >= 5 && me.fb >= 58) good.push(`Premier kill du duel pour ${esc(A)} dans ${nf(me.fb)} % des parties.`);
-  if (me && me.fb != null && me.fbn >= 5 && me.fb <= 42) bad.push(`Premier kill du duel pour ${esc(B)} dans ${nf(100 - me.fb)} % des parties. Méfie-toi de ses premiers niveaux.`);
-  const tips = `<div class="mu-two"><section class="card2 mu-tips good"><h3>Ce qui marche pour ${esc(A)}</h3>${good.length ? `<ul>${good.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="muted">Pas assez de données pour l\'instant.</p>'}</section>
-    <section class="card2 mu-tips bad"><h3>Ce qui coince pour ${esc(A)}</h3>${bad.length ? `<ul>${bad.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="muted">Pas assez de données pour l\'instant.</p>'}</section></div>`;
-  const lane = me && me.n ? `<section class="card2 mu-lane"><h3>La lane, niveau par niveau</h3><p class="muted">Duels gagnés par ${esc(A)} selon son niveau (kills entre vous deux), sur ${nf(me.n)} parties analysées minute par minute.</p>
-      <div class="mu-lvs">${lvl}</div>${curve ? `<h3>Écart d'or moyen pendant la partie</h3>${curve}` : ''}</section>`
-    : '<section class="card2 mu-lane"><h3>La lane, niveau par niveau</h3><p class="muted">Les duels et l\'écart d\'or arrivent avec les prochaines parties lues par Collector (il analyse maintenant chaque face-à-face minute par minute).</p></section>';
-  // ---- build dans ce matchup
-  const build = (x, who, vsName, tag) => {
-    if (!x) return '';
-    return `<div class="mu-build" data-k="${tag}"><div class="mu-bk"><small>Rune clé</small>${x.keys.slice(0, 2).map((k) => `<span class="mu-pk">${runeImg(k.id)}<b>${esc(k.name)}</b><em>${nf(k.pick)} % · <i class="${k.wr >= 50 ? 'win-t' : 'loss-t'}">${nf(k.wr)} %</i></em></span>`).join('')}</div>
-      ${x.starts.length ? `<div class="mu-bk"><small>Départ</small>${x.starts.map((st) => `<span class="mu-set">${st.items.map((i) => itemImg(i)).join('')}<em>${nf(st.g)} · ${nf(st.wr)} %</em></span>`).join('')}</div>` : ''}
-      ${x.skills.length ? `<div class="mu-bk"><small>Compétences</small><div class="skills sm">${x.skills[0].order.split('').map((k, i) => `<kbd>${k}</kbd>${i < 2 ? '<span>›</span>' : ''}`).join('')}</div></div>` : ''}
-      <div class="mu-bk wide"><small>Objets contre ${esc(vsName)}</small><div class="mu-its">${x.items.map((it) => `<span class="${it.boots ? 'boots' : ''}" title="${esc(it.name)} : dans ${nf(it.pick)} % des parties, ${nf(it.wr)} % de victoires">${itemImg(it.id)}<em class="${it.wr >= 50 ? 'win-t' : 'loss-t'}">${nf(it.wr)} %</em></span>`).join('')}</div></div>
-      <p class="legend">${who} : ${nf(x.g)} parties, ${nf(x.wr, 1)} % de victoires.</p></div>`;
-  };
-  const tabs = [m.me && ['all', 'Tous les joueurs', build(m.me, 'Tous les joueurs', B, 'all')], m.otp && ['otp', 'One-tricks et Challengers', build(m.otp, 'One-tricks et Challengers', B, 'otp')]].filter(Boolean);
-  const buildSec = tabs.length ? `<section class="card2 mu-bs"><div class="mu-bh"><h3>Ton build contre ${esc(B)}</h3>${tabs.length > 1 ? `<div class="seg">${tabs.map((t, i) => `<button type="button" data-t="${t[0]}" class="${i === (m.otp ? 1 : 0) ? 'on' : ''}">${t[1]}</button>`).join('')}</div>` : ''}</div>
-      ${tabs.map((t, i) => `<div class="mu-tab" data-t="${t[0]}"${i === (tabs.length > 1 && m.otp ? 1 : 0) ? '' : ' hidden'}>${t[2]}</div>`).join('')}</section>` : '';
-  const hisSec = him ? `<section class="card2 mu-bs him"><h3>Ce que ${esc(B)} joue contre ${esc(A)}</h3>${build(him, esc(B), A, 'him')}</section>` : '';
-  const vids = (m.videos || []).concat(m.videosHim || []);
-  const vidSec = vids.length ? `<section class="card2 vids"><h3>Vidéos de Challengers : ${esc(A)} contre ${esc(B)}</h3><div class="vgrid">${vids.map(videoCard).join('')}</div></section>` : '';
-  $('#mu').innerHTML = hero + tips + lane + buildSec + hisSec + vidSec;
-  view.querySelectorAll('.mu-bs .seg button').forEach((bt) => bt.addEventListener('click', () => {
-    view.querySelectorAll('.mu-bs .seg button').forEach((x) => x.classList.toggle('on', x === bt));
-    view.querySelectorAll('.mu-tab').forEach((x) => { x.hidden = x.dataset.t !== bt.dataset.t; });
-  }));
-  bindVideos($('#mu'));
-}
-
 // ---------------------------------------------------------------- analyse d'une video (chronologie officielle Riot)
 async function recAnalyse(cur, vid) {
   const box = $('#ra');
   const me = meGet();
-  if (!me) { box.innerHTML = '<h2>Analyse de la partie</h2><p class="muted">Relie ton compte (Réglages) : ATMapp retrouve ta partie sur les serveurs Riot et l\'analyse minute par minute.</p>'; return; }
+  const h2 = `<h2>${TX('Analyse de la partie', 'Game analysis')}</h2>`;
+  if (!me) { box.innerHTML = h2 + `<p class="muted">${TX('Relie ton compte (Réglages) : ATMapp retrouve ta partie sur les serveurs Riot et l\'analyse minute par minute.', 'Link your account (Settings): ATMapp finds your game on Riot\'s servers and breaks it down minute by minute.')}</p>`; return; }
   const len = Number.isFinite(vid.duration) ? vid.duration : 0;
   const end = cur.mtime, start = Math.round(end - len * 1000);
   let a;
-  try { a = await api(`/api/rec-analyse?region=${me.region}&id=${encodeURIComponent(me.name + '#' + me.tag)}&start=${start}&end=${end}`); } catch (e) { box.innerHTML = `<h2>Analyse de la partie</h2><p class="muted">${esc(e.message)}</p>`; return; }
-  if (!a) { box.innerHTML = '<h2>Analyse de la partie</h2><p class="muted">Partie introuvable.</p>'; return; }
+  try { a = await api(`/api/rec-analyse?region=${me.region}&id=${encodeURIComponent(me.name + '#' + me.tag)}&start=${start}&end=${end}`); } catch (e) { box.innerHTML = `${h2}<p class="muted">${esc(e.message)}</p>`; return; }
+  if (!a) { box.innerHTML = h2 + `<p class="muted">${TX('Partie introuvable.', 'Game not found.')}</p>`; return; }
   const off = a.offset || 0, dur = a.dur || 1;
   const seek = (t) => { vid.currentTime = Math.max(0, t + off - 8); vid.play(); vid.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   const sign = (n) => (n > 0 ? '+' : '') + nf(n);
-  const opp = a.opp ? esc(a.opp.name) : 'ton vis-à-vis';
+  const opp = a.opp ? esc(a.opp.name) : TX('ton vis-à-vis', 'your lane opponent');
+  const vs = TX(`contre ${opp}`, `vs ${opp}`);
   // ---- chiffres
-  const tiles = [['KDA', `${a.k} / ${a.d} / ${a.a}`, `${nf(a.kp)} % de participation`], ['CS à 10 min', nf(a.cs10), `${nf(a.cs)} au total`],
-    ['Or à 10 min', sign(a.gd10), `contre ${opp}`], ['Or à 15 min', sign(a.gd15), `contre ${opp}`], ['Dégâts', nf(a.dmg), `${nf(a.gold)} or gagnés`], ['Vision', nf(a.vision), `${nf(a.wards)} balises posées`]]
+  const tiles = [['KDA', `${a.k} / ${a.d} / ${a.a}`, TX(`${nf(a.kp)} % de participation`, `${nf(a.kp)}% kill participation`)], [TX('CS à 10 min', 'CS @10'), nf(a.cs10), TX(`${nf(a.cs)} au total`, `${nf(a.cs)} total`)],
+    [TX('Or à 10 min', 'Gold @10'), sign(a.gd10), vs], [TX('Or à 15 min', 'Gold @15'), sign(a.gd15), vs], [TX('Dégâts', 'Damage'), nf(a.dmg), TX(`${nf(a.gold)} or gagnés`, `${nf(a.gold)} gold earned`)], ['Vision', nf(a.vision), TX(`${nf(a.wards)} balises posées`, `${nf(a.wards)} wards placed`)]]
     .map(([l, v, s2]) => `<div class="ra-t"><small>${l}</small><b>${v}</b><em>${s2}</em></div>`).join('');
   // ---- frise : kills, morts, objectifs, objets
   const pct = (t) => Math.min(100, t / dur * 100).toFixed(2);
+  const killT = (k) => (k.mine ? TX(`Kill sur ${esc(k.victim)}`, `Killed ${esc(k.victim)}`) : TX(`Assistance sur ${esc(k.victim)}`, `Assist on ${esc(k.victim)}`));
   const marks = [
-    ...a.kills.map((k) => `<button type="button" class="rm kill" style="left:${pct(k.t)}%" data-s="${k.t}" title="${mmss(k.t)} · ${k.mine ? 'Kill' : 'Assistance'} sur ${esc(k.victim)}"></button>`),
-    ...a.deaths.map((d) => `<button type="button" class="rm death" style="left:${pct(d.t)}%" data-s="${d.t}" title="${mmss(d.t)} · Mort contre ${esc(d.killer)} (${esc(d.zone)})"></button>`),
-    ...a.objs.filter((o) => !o.label.startsWith('Tour') || o.me).map((o) => `<button type="button" class="rm obj ${o.ours ? 'us' : 'them'}" style="left:${pct(o.t)}%" data-s="${o.t}" title="${mmss(o.t)} · ${esc(o.label)} ${o.ours ? 'pour ton équipe' : 'pour l\'équipe adverse'}"></button>`),
+    ...a.kills.map((k) => `<button type="button" class="rm kill" style="left:${pct(k.t)}%" data-s="${k.t}" title="${mmss(k.t)} · ${killT(k)}"></button>`),
+    ...a.deaths.map((d) => `<button type="button" class="rm death" style="left:${pct(d.t)}%" data-s="${d.t}" title="${mmss(d.t)} · ${TX(`Mort contre ${esc(d.killer)}`, `Killed by ${esc(d.killer)}`)} (${esc(d.zone)})"></button>`),
+    ...a.objs.filter((o) => !/^(Tour|Tower)/.test(o.label) || o.me).map((o) => `<button type="button" class="rm obj ${o.ours ? 'us' : 'them'}" style="left:${pct(o.t)}%" data-s="${o.t}" title="${mmss(o.t)} · ${esc(o.label)} ${o.ours ? TX('pour ton équipe', 'for your team') : TX('pour l\'équipe adverse', 'for the enemy team')}"></button>`),
   ].join('');
-  const itemsRow = a.items.map((it) => `<button type="button" class="ri" style="left:${pct(it.t)}%" data-s="${it.t}" title="${mmss(it.t)} · ${esc(it.name)}">${itemImg(it.id)}</button>`).join('');
+  const itemsRow = a.items.map((it) => `<button type="button" class="ri" style="left:${pct(it.t)}%" data-s="${it.t}" title="${mmss(it.t)} · ${esc(it.name)}"><img src="${img('item', it.id)}" alt=""></button>`).join('');
   const ticks = Array.from({ length: Math.floor(dur / 300) + 1 }, (_, n) => `<span style="left:${pct(n * 300)}%">${n * 5}'</span>`).join('');
   const frise = `<div class="ra-fr"><div class="ra-its">${itemsRow}</div><div class="ra-line">${marks}</div><div class="ra-ticks">${ticks}</div>
-    <p class="legend"><i class="lg kill"></i>kills et assistances <i class="lg death"></i>morts <i class="lg us"></i>objectifs pris <i class="lg them"></i>objectifs perdus · clique pour revoir le moment</p></div>`;
+    <p class="legend">${TX('<i class="lg kill"></i>kills et assistances <i class="lg death"></i>morts <i class="lg us"></i>objectifs pris <i class="lg them"></i>objectifs perdus · clique pour revoir le moment', '<i class="lg kill"></i>kills and assists <i class="lg death"></i>deaths <i class="lg us"></i>objectives taken <i class="lg them"></i>objectives lost · click to replay the moment')}</p></div>`;
   // ---- carte : morts et kills
   const S = 300, P = (v) => (v / 14870 * S).toFixed(1), Q = (v) => (S - v / 14870 * S).toFixed(1);
-  const map = `<svg class="ra-map" viewBox="0 0 ${S} ${S}" role="img" aria-label="Carte des kills et des morts">
+  const map = `<svg class="ra-map" viewBox="0 0 ${S} ${S}" role="img" aria-label="${TX('Carte des kills et des morts', 'Map of kills and deaths')}">
     <rect width="${S}" height="${S}" rx="10" class="bg"/>
     <path d="M18 282 L18 18 L282 18" class="lane"/><path d="M18 282 L282 282 L282 18" class="lane"/><path d="M30 270 L270 30" class="lane"/>
     <path d="M30 30 L270 270" class="river"/>
     <circle cx="22" cy="278" r="16" class="base us"/><circle cx="278" cy="22" r="16" class="base them"/>
-    ${a.kills.map((k) => k.x || k.y ? `<circle cx="${P(k.x)}" cy="${Q(k.y)}" r="5" class="pk" data-s="${k.t}"><title>${mmss(k.t)} · ${k.mine ? 'Kill' : 'Assistance'} sur ${esc(k.victim)}</title></circle>` : '').join('')}
-    ${a.deaths.map((d, n) => `<g class="pd" data-s="${d.t}" transform="translate(${P(d.x)} ${Q(d.y)})"><path d="M-6 -6 L6 6 M6 -6 L-6 6"/><text y="-9" text-anchor="middle">${n + 1}</text><title>${mmss(d.t)} · mort n°${n + 1} contre ${esc(d.killer)}</title></g>`).join('')}
+    ${a.kills.map((k) => k.x || k.y ? `<circle cx="${P(k.x)}" cy="${Q(k.y)}" r="5" class="pk" data-s="${k.t}"><title>${mmss(k.t)} · ${killT(k)}</title></circle>` : '').join('')}
+    ${a.deaths.map((d, n) => `<g class="pd" data-s="${d.t}" transform="translate(${P(d.x)} ${Q(d.y)})"><path d="M-6 -6 L6 6 M6 -6 L-6 6"/><text y="-9" text-anchor="middle">${n + 1}</text><title>${mmss(d.t)} · ${TX(`mort n°${n + 1} contre ${esc(d.killer)}`, `death #${n + 1}, killed by ${esc(d.killer)}`)}</title></g>`).join('')}
   </svg>`;
   // ---- conseils
-  const tips = a.tips.length ? `<ul class="ra-tips">${a.tips.slice(0, 7).map((t) => `<li class="${t.kind}">${esc(t.text)}</li>`).join('')}</ul>` : '<p class="muted">Rien de marquant à corriger dans cette partie.</p>';
+  const tips = a.tips.length ? `<ul class="ra-tips">${a.tips.slice(0, 7).map((t) => `<li class="${t.kind}">${esc(t.text)}</li>`).join('')}</ul>` : `<p class="muted">${TX('Rien de marquant à corriger dans cette partie.', 'Nothing major to fix in this game.')}</p>`;
   // ---- courbe d'or contre le vis-a-vis
   const cv = a.curve.filter((c) => c.min > 0);
   let gold = '';
   if (cv.length > 2 && a.opp) {
     const W = 560, H = 160, pd = 26, gds = cv.map((c) => c.gold - c.oGold), mx = Math.max(500, ...gds.map(Math.abs)) * 1.1;
     const x = (n) => pd + n * (W - 2 * pd) / (cv.length - 1), y = (v) => H / 2 - v / mx * (H / 2 - 14);
-    gold = `<svg class="mu-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Écart d'or avec ${opp}"><rect width="${W}" height="${H / 2}" class="ah"/><rect y="${H / 2}" width="${W}" height="${H / 2}" class="bh"/>
-      <line x1="${pd}" x2="${W - pd}" y1="${H / 2}" y2="${H / 2}" class="zero"/><text x="6" y="13" class="lbl">Tu es devant</text><text x="6" y="${H - 5}" class="lbl">${opp} devant</text>
+    gold = `<svg class="mu-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="${TX(`Écart d'or avec ${opp}`, `Gold difference vs ${opp}`)}"><rect width="${W}" height="${H / 2}" class="ah"/><rect y="${H / 2}" width="${W}" height="${H / 2}" class="bh"/>
+      <line x1="${pd}" x2="${W - pd}" y1="${H / 2}" y2="${H / 2}" class="zero"/><text x="6" y="13" class="lbl">${TX('Tu es devant', 'You\'re ahead')}</text><text x="6" y="${H - 5}" class="lbl">${TX(`${opp} devant`, `${opp} ahead`)}</text>
       <polyline class="ln" points="${gds.map((g, n) => `${x(n).toFixed(1)},${y(g).toFixed(1)}`).join(' ')}"/>
       ${gds.map((g, n) => (n + 1) % 5 === 0 ? `<g><circle cx="${x(n)}" cy="${y(g)}" r="4" class="${g >= 0 ? 'pa' : 'pb'}"/><text x="${x(n)}" y="${y(g) + (g >= 0 ? -8 : 16)}" class="val" text-anchor="middle">${sign(g)}</text><text x="${x(n)}" y="${H / 2 + 13}" class="min" text-anchor="middle">${n + 1}'</text></g>` : '').join('')}</svg>`;
   }
   // ---- morts une par une
   const deaths = a.deaths.length ? `<div class="ra-ds">${a.deaths.map((d, n) => `<button type="button" class="ra-d" data-s="${d.t}"><b>${n + 1}</b><span class="tm">${mmss(d.t)}</span>${champImg(d.killerImg)}
-      <span><b>${esc(d.zone)}</b><small>${d.enemies >= 3 ? `seul contre ${d.enemies}` : d.enemies === 2 ? '2 contre toi' : 'en 1 contre 1'}${d.allies ? `, ${d.allies} allié${d.allies > 1 ? 's' : ''} proche${d.allies > 1 ? 's' : ''}` : ', aucun allié proche'}${d.unspent >= 1300 ? ` · ${nf(d.unspent)} or non dépensés` : ''}${d.shutdown ? ` · prime de ${nf(d.shutdown)} or perdue` : ''}</small></span>
-      <em class="${d.gd >= 0 ? 'win-t' : 'loss-t'}">${sign(d.gd)} or</em><i>Revoir ›</i></button>`).join('')}</div>` : '<p class="muted">Aucune mort : bien joué.</p>';
-  const lv = a.levels.map((l) => `Niveau ${l.lvl} à ${mmss(l.t)}`).join(' · ');
-  box.innerHTML = `<div class="ra-h">${champImg(a.champImg)}<div><h2>${esc(a.champ)}${a.opp ? ` <small>contre ${esc(a.opp.name)}</small>` : ''}</h2>
-      <small class="${a.win ? 'win-t' : 'loss-t'}">${a.win ? 'Victoire' : 'Défaite'}</small><small> · ${mmss(a.dur)} · données officielles Riot, synchronisées avec la vidéo</small></div></div>
+      <span><b>${esc(d.zone)}</b><small>${EN
+        ? `${d.enemies >= 3 ? `alone vs ${d.enemies}` : d.enemies === 2 ? '2 on you' : '1v1'}${d.allies ? `, ${d.allies} ${d.allies > 1 ? 'allies' : 'ally'} nearby` : ', no allies nearby'}${d.unspent >= 1300 ? ` · ${nf(d.unspent)} gold unspent` : ''}${d.shutdown ? ` · ${nf(d.shutdown)} gold shutdown given up` : ''}`
+        : `${d.enemies >= 3 ? `seul contre ${d.enemies}` : d.enemies === 2 ? '2 contre toi' : 'en 1 contre 1'}${d.allies ? `, ${d.allies} allié${d.allies > 1 ? 's' : ''} proche${d.allies > 1 ? 's' : ''}` : ', aucun allié proche'}${d.unspent >= 1300 ? ` · ${nf(d.unspent)} or non dépensés` : ''}${d.shutdown ? ` · prime de ${nf(d.shutdown)} or perdue` : ''}`}</small></span>
+      <em class="${d.gd >= 0 ? 'win-t' : 'loss-t'}">${sign(d.gd)} ${TX('or', 'gold')}</em><i>${TX('Revoir ›', 'Replay ›')}</i></button>`).join('')}</div>` : `<p class="muted">${TX('Aucune mort : bien joué.', 'No deaths. Well played.')}</p>`;
+  const lv = a.levels.map((l) => TX(`Niveau ${l.lvl} à ${mmss(l.t)}`, `Level ${l.lvl} at ${mmss(l.t)}`)).join(' · ');
+  box.innerHTML = `<div class="ra-h">${champImg(a.champImg)}<div><h2>${esc(a.champ)}${a.opp ? ` <small>${TX('contre', 'vs')} ${esc(a.opp.name)}</small>` : ''}</h2>
+      <small class="${a.win ? 'win-t' : 'loss-t'}">${a.win ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat')}</small><small> · ${mmss(a.dur)} · ${TX('données officielles Riot, synchronisées avec la vidéo', 'official Riot data, synced with the video')}</small></div></div>
     <div class="ra-tiles">${tiles}</div>${frise}
-    <div class="ra-two"><div><h3>Conseils pour cette partie</h3>${tips}</div><div><h3>Où ça s'est passé</h3>${map}<p class="legend"><i class="lg kill"></i>kills <i class="lg death"></i>morts (numérotées)</p></div></div>
-    ${gold ? `<h3>Écart d'or avec ${opp}, minute par minute</h3>${gold}` : ''}
-    <h3>Tes morts, une par une</h3>${deaths}
-    <div class="ra-foot"><span><b>Ordre des compétences</b> <code>${esc(a.skills)}</code></span>${lv ? `<span><b>Paliers</b> ${lv}</span>` : ''}</div>`;
+    <div class="ra-two"><div><h3>${TX('Conseils pour cette partie', 'Tips for this game')}</h3>${tips}</div><div><h3>${TX('Où ça s\'est passé', 'Where it happened')}</h3>${map}<p class="legend">${TX('<i class="lg kill"></i>kills <i class="lg death"></i>morts (numérotées)', '<i class="lg kill"></i>kills <i class="lg death"></i>deaths (numbered)')}</p></div></div>
+    ${gold ? `<h3>${TX(`Écart d'or avec ${opp}, minute par minute`, `Gold difference vs ${opp}, minute by minute`)}</h3>${gold}` : ''}
+    <h3>${TX('Tes morts, une par une', 'Your deaths, one by one')}</h3>${deaths}
+    <div class="ra-foot"><span><b>${TX('Ordre des compétences', 'Skill order')}</b> <code>${esc(a.skills)}</code></span>${lv ? `<span><b>${TX('Paliers', 'Level-ups')}</b> ${lv}</span>` : ''}</div>`;
   box.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => seek(Number(b.dataset.s))));
 }
 
 // ---------------------------------------------------------------- enregistrements (videos des parties + moments forts)
-const MODE_FR = { CLASSIC: 'Faille de l\'invocateur', ARAM: 'ARAM', CHERRY: 'Arena', SWIFTPLAY: 'Partie rapide', URF: 'URF', KIWI: 'ARAM Mayhem' };
-const MARK_FR = { kill: 'Kill', death: 'Mort', assist: 'Assist', multi: 'Multi-kill', obj: 'Objectif' };
+const MODE_FR = EN
+  ? { CLASSIC: 'Summoner\'s Rift', ARAM: 'ARAM', CHERRY: 'Arena', SWIFTPLAY: 'Swiftplay', URF: 'URF', KIWI: 'ARAM Mayhem' }
+  : { CLASSIC: 'Faille de l\'invocateur', ARAM: 'ARAM', CHERRY: 'Arena', SWIFTPLAY: 'Partie rapide', URF: 'URF', KIWI: 'ARAM Mayhem' };
+const MARK_FR = { kill: 'Kill', death: TX('Mort', 'Death'), assist: 'Assist', multi: 'Multi-kill', obj: TX('Objectif', 'Objective') };
 async function recordingsPage(sel) {
-  document.title = 'Enregistrements | ATMapp';
+  document.title = TX('Enregistrements | ATMapp', 'Recordings | ATMapp');
   const info = inApp ? await appCall('rec_info') : null;
   const p = inApp ? await appCall('overlay_prefs') : null;
   const on = !!(p && p.features && p.features.record === true);
-  view.innerHTML = `<div class="page-h"><h1>Enregistrements</h1>
-    ${inApp ? `<label class="rec-sw"><input type="checkbox" class="sw" id="recOn"${on ? ' checked' : ''}><span>${on ? 'Enregistrement automatique activé' : 'Enregistrement désactivé'}</span></label>
-      <div class="acts"><button class="btn ghost" id="recDir" type="button">Ouvrir le dossier</button></div>` : ''}</div>
-    ${inApp && info && !info.ffmpeg ? '<p class="note-app">Pour enregistrer, ATMapp utilise FFmpeg (gratuit). Lance <b>installer-ffmpeg.bat</b> dans le dossier ATMapp, puis relance ATMapp.</p>' : ''}
-    ${inApp ? '<p class="muted">Tes parties sont filmées en arrière-plan par la carte graphique (presque rien pour le processeur). Tout reste sur ton PC, dans Vidéos\\ATMapp.</p>' : ''}
+  const recLab = (x) => (x ? TX('Enregistrement automatique activé', 'Auto-recording on') : TX('Enregistrement désactivé', 'Recording off'));
+  view.innerHTML = `<div class="page-h"><h1>${TX('Enregistrements', 'Recordings')}</h1>
+    ${inApp ? `<label class="rec-sw"><input type="checkbox" class="sw" id="recOn"${on ? ' checked' : ''}><span>${recLab(on)}</span></label>
+      <div class="acts"><button class="btn ghost" id="recDir" type="button">${TX('Ouvrir le dossier', 'Open folder')}</button></div>` : ''}</div>
+    ${inApp && info && !info.ffmpeg ? `<p class="note-app">${TX('Pour enregistrer, ATMapp utilise FFmpeg (gratuit). Lance <b>installer-ffmpeg.bat</b> dans le dossier ATMapp, puis relance ATMapp.', 'ATMapp records with FFmpeg (free). Run <b>installer-ffmpeg.bat</b> in the ATMapp folder, then restart ATMapp.')}</p>` : ''}
+    ${inApp ? `<p class="muted">${TX('Tes parties sont filmées en arrière-plan par la carte graphique (presque rien pour le processeur). Tout reste sur ton PC, dans Vidéos\\ATMapp.', 'Your games are recorded in the background by your graphics card (almost no CPU cost). Everything stays on your PC, in Videos\\ATMapp.')}</p>` : ''}
     <div id="recs"><div class="loading"><div class="bar"><i></i></div></div></div>`;
   const ro = $('#recOn');
-  if (ro) ro.addEventListener('change', async () => { await appCall('set_feature', { key: 'record', on: ro.checked }); ro.nextElementSibling.textContent = ro.checked ? 'Enregistrement automatique activé' : 'Enregistrement désactivé'; });
+  if (ro) ro.addEventListener('change', async () => { await appCall('set_feature', { key: 'record', on: ro.checked }); ro.nextElementSibling.textContent = recLab(ro.checked); });
   const rd = $('#recDir');
   if (rd) rd.addEventListener('click', () => appCall('rec_open_dir'));
   let d;
   try { d = await api('/api/recordings'); } catch (e) { $('#recs').innerHTML = `<div class="problem"><p>${esc(e.message)}</p></div>`; return; }
-  if (!d.items.length) { $('#recs').innerHTML = `<div class="rec-empty card2"><b>Aucune partie enregistrée</b><small>${on ? 'Ta prochaine partie sera enregistrée automatiquement.' : 'Active l\'enregistrement, et ta prochaine partie sera filmée en arrière-plan.'}</small></div>`; return; }
+  if (!d.items.length) { $('#recs').innerHTML = `<div class="rec-empty card2"><b>${TX('Aucune partie enregistrée', 'No recorded games')}</b><small>${on ? TX('Ta prochaine partie sera enregistrée automatiquement.', 'Your next game will be recorded automatically.') : TX('Active l\'enregistrement, et ta prochaine partie sera filmée en arrière-plan.', 'Turn recording on and your next game will be recorded in the background.')}</small></div>`; return; }
   const cur = d.items.find((x) => x.file === sel) || d.items[0];
   const m = cur.meta || {};
   const len = m.length || 0;
   const marks = (m.marks || []);
   $('#recs').innerHTML = `<div class="rec-g"><div class="card2 rec-p"><video id="vid" src="/rec/${encodeURIComponent(cur.file)}" controls preload="metadata"></video>
       <div class="rec-tl">${len ? marks.map((k) => `<button type="button" class="mk ${k.kind}" style="left:${Math.min(100, k.t / len * 100)}%" data-t="${k.t}" title="${esc(k.label)} · ${mmss(k.t)}"></button>`).join('') : ''}</div>
-      <div class="rec-h"><b>${esc(m.champ || 'Partie')}</b>${m.result ? `<span class="${m.result === 'Win' ? 'win-t' : 'loss-t'}">${m.result === 'Win' ? 'Victoire' : 'Défaite'}</span>` : ''}<small>${esc(MODE_FR[m.mode] || m.mode || '')} · ${new Date(cur.mtime).toLocaleString('fr-FR')} · ${(cur.size / 1e6).toFixed(0)} Mo</small>
-        ${inApp ? `<button class="btn ghost" id="recDel" type="button">Supprimer</button>` : ''}</div>
-      <div class="rec-ms">${marks.length ? marks.map((k) => `<button type="button" class="mrow ${k.kind}" data-t="${k.t}"><i></i><b>${mmss(k.t)}</b>${esc(k.label)}</button>`).join('') : '<small class="muted">Pas de moments forts pour cette vidéo.</small>'}</div></div>
-    <div class="card2 rec-l">${d.items.map((x) => { const mm = x.meta || {}; return `<a class="rl${x === cur ? ' on' : ''}" href="#/recordings/${encodeURIComponent(x.file)}">${mm.champ ? champImg(mm.champ) : '<span class="ph"></span>'}<div><b>${esc(mm.champ || x.file)}</b><small>${new Date(x.mtime).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${mm.length ? ' · ' + mmss(mm.length) : ''}</small></div>${mm.result ? `<em class="${mm.result === 'Win' ? 'win-t' : 'loss-t'}">${mm.result === 'Win' ? 'V' : 'D'}</em>` : ''}</a>`; }).join('')}</div></div>`;
+      <div class="rec-h"><b>${esc(m.champ || TX('Partie', 'Game'))}</b>${m.result ? `<span class="${m.result === 'Win' ? 'win-t' : 'loss-t'}">${m.result === 'Win' ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat')}</span>` : ''}<small>${esc(MODE_FR[m.mode] || m.mode || '')} · ${new Date(cur.mtime).toLocaleString(LOC)} · ${(cur.size / 1e6).toFixed(0)} ${TX('Mo', 'MB')}</small>
+        ${inApp ? `<button class="btn ghost" id="recDel" type="button">${TX('Supprimer', 'Delete')}</button>` : ''}</div>
+      <div class="rec-ms">${marks.length ? marks.map((k) => `<button type="button" class="mrow ${k.kind}" data-t="${k.t}"><i></i><b>${mmss(k.t)}</b>${esc(k.label)}</button>`).join('') : `<small class="muted">${TX('Pas de moments forts pour cette vidéo.', 'No highlights for this video.')}</small>`}</div></div>
+    <div class="card2 rec-l">${d.items.map((x) => { const mm = x.meta || {}; return `<a class="rl${x === cur ? ' on' : ''}" href="/recordings/${encodeURIComponent(x.file)}">${mm.champ ? champImg(mm.champ) : '<span class="ph"></span>'}<div><b>${esc(mm.champ || x.file)}</b><small>${new Date(x.mtime).toLocaleString(LOC, { dateStyle: 'short', timeStyle: 'short' })}${mm.length ? ' · ' + mmss(mm.length) : ''}</small></div>${mm.result ? `<em class="${mm.result === 'Win' ? 'win-t' : 'loss-t'}">${mm.result === 'Win' ? TX('V', 'W') : TX('D', 'L')}</em>` : ''}</a>`; }).join('')}</div></div>`;
   const vid = $('#vid');
   view.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { vid.currentTime = Math.max(0, Number(b.dataset.t) - 5); vid.play(); }));
-  $('#recs').insertAdjacentHTML('beforeend', '<section class="card2 ra" id="ra"><h2>Analyse de la partie</h2><div class="loading"><div class="bar"><i></i></div></div></section>');
+  $('#recs').insertAdjacentHTML('beforeend', `<section class="card2 ra" id="ra"><h2>${TX('Analyse de la partie', 'Game analysis')}</h2><div class="loading"><div class="bar"><i></i></div></div></section>`);
   const runAnalyse = () => recAnalyse(cur, vid);
   if (vid.readyState >= 1) runAnalyse(); else vid.addEventListener('loadedmetadata', runAnalyse, { once: true });
   const del = $('#recDel');
   if (del) del.addEventListener('click', async () => {
-    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Confirmer la suppression'; return; }
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = TX('Confirmer la suppression', 'Confirm delete'); return; }
     vid.removeAttribute('src'); vid.load();
     await appCall('rec_delete', { name: cur.file });
-    go('#/recordings');
+    go('/recordings');
   });
 }
 
@@ -785,25 +693,26 @@ async function recordingsPage(sel) {
 async function collectionsPage(tab) {
   document.title = 'Collections | ATMapp';
   tab = tab === 'wards' ? 'wards' : 'skins';
-  view.innerHTML = `<div class="page-h"><h1>Collections</h1><div class="seg">${[['skins', 'Skins'], ['wards', 'Balises']].map(([k, l]) => `<a href="#/collections/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>
-    <div class="acts"><span class="muted" id="pfSt"></span><button class="btn ghost" id="pfGo" type="button">Tout télécharger</button></div></div><div id="col"><div class="loading"><p>Lecture de ta collection dans le client League…</p><div class="bar"><i></i></div></div></div>`;
+  view.innerHTML = `<div class="page-h"><h1>Collections</h1><div class="seg">${[['skins', 'Skins'], ['wards', TX('Balises', 'Wards')]].map(([k, l]) => `<a href="/collections/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>
+    <div class="acts"><span class="muted" id="pfSt"></span><button class="btn ghost" id="pfGo" type="button">${TX('Tout télécharger', 'Download all')}</button></div></div><div id="col"><div class="loading"><p>${TX('Lecture de ta collection dans le client League…', 'Reading your collection from the League client…')}</p><div class="bar"><i></i></div></div></div>`;
   // « Tout télécharger » : icônes des champions, vignettes et splash arts de tous les skins, toutes les balises
   const pfShow = async (start) => {
     let p; try { p = await api('/api/prefetch' + (start ? '?start=1' : '')); } catch (e) { return; }
     const st = $('#pfSt'), b = $('#pfGo'); if (!st) return;
     b.disabled = p.running;
-    st.textContent = p.running ? `Téléchargement : ${nf(p.done)} / ${nf(p.total)} images (${Math.round(p.done / Math.max(1, p.total) * 100)} %)` : p.total ? `Terminé : ${nf(p.total)} images sur ce PC` : '';
+    const pc = Math.round(p.done / Math.max(1, p.total) * 100);
+    st.textContent = p.running ? TX(`Téléchargement : ${nf(p.done)} / ${nf(p.total)} images (${pc} %)`, `Downloading: ${nf(p.done)} / ${nf(p.total)} images (${pc}%)`) : p.total ? TX(`Terminé : ${nf(p.total)} images sur ce PC`, `Done: ${nf(p.total)} images on this PC`) : '';
     if (p.running) setTimeout(() => { if ($('#pfSt')) pfShow(false); }, 2000);
   };
   $('#pfGo').addEventListener('click', () => pfShow(true));
   pfShow(false);
-  if (!inApp) { $('#col').innerHTML = '<p class="note-app">Ta collection se lit dans le client League : ouvre cette page depuis ATMapp.</p>'; return; }
+  if (!inApp) { $('#col').innerHTML = `<p class="note-app">${TX('Ta collection se lit dans le client League : ouvre cette page depuis ATMapp.', 'Your collection is read from the League client, so open this page from ATMapp.')}</p>`; return; }
   const c = await appCall('collection');
-  if (!c) { $('#col').innerHTML = `<div class="problem"><h2>Client League introuvable</h2><p>Lance le client League puis actualise.</p>${appErr ? `<p class="muted">Détail : ${esc(appErr)}</p>` : ''}</div>`; return; }
+  if (!c) { $('#col').innerHTML = `<div class="problem">${TX('<h2>Client League introuvable</h2><p>Lance le client League puis actualise.</p>', '<h2>League client not found</h2><p>Open the League client, then refresh.</p>')}${appErr ? `<p class="muted">${TX('Détail : ', 'Details: ')}${esc(appErr)}</p>` : ''}</div>`; return; }
   const CD = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default';
   if (tab === 'wards') {
     const own = c.wards.filter((w) => w.owned).length;
-    $('#col').innerHTML = `<p class="muted">${own} balises sur ${c.wards.length}.</p><div class="wards">${c.wards.map((w) => `<div class="ward${w.owned ? '' : ' no'}"><img src="/api/ward/${w.id}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><small>${esc(w.name)}</small></div>`).join('')}</div>`;
+    $('#col').innerHTML = `<p class="muted">${TX(`${own} balises sur ${c.wards.length}.`, `${own} of ${c.wards.length} wards.`)}</p><div class="wards">${c.wards.map((w) => `<div class="ward${w.owned ? '' : ' no'}"><img src="/api/ward/${w.id}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><small>${esc(w.name)}</small></div>`).join('')}</div>`;
     return;
   }
   const all = c.champs.flatMap((ch) => ch.skins.map((k) => Object.assign({ champ: ch.name, cid: ch.id, alias: ch.alias }, k)));
@@ -811,7 +720,7 @@ async function collectionsPage(tab) {
   const draw = (filter, q) => {
     const list = all.filter((k) => (filter === 'all' || (filter === 'own') === k.owned) && (!q || (k.name + ' ' + k.champ).toLowerCase().includes(q)));
     shown = list.slice(0, 400);
-    $('#skins').innerHTML = shown.map((k, i) => `<button type="button" class="skin${k.owned ? '' : ' no'}" data-i="${i}" title="Voir le splash art"><img src="/api/skin/tile/${k.cid}/${k.id}.jpg" alt="" loading="lazy"><small>${esc(k.name)}</small></button>`).join('') + (list.length > 400 ? `<p class="muted">… et ${list.length - 400} autres (affine la recherche).</p>` : '');
+    $('#skins').innerHTML = shown.map((k, i) => `<button type="button" class="skin${k.owned ? '' : ' no'}" data-i="${i}" title="${TX('Voir le splash art', 'View splash art')}"><img src="/api/skin/tile/${k.cid}/${k.id}.jpg" alt="" loading="lazy"><small>${esc(k.name)}</small></button>`).join('') + (list.length > 400 ? `<p class="muted">${TX(`… et ${list.length - 400} autres (affine la recherche).`, `… and ${list.length - 400} more (narrow your search).`)}</p>` : '');
   };
   // aperçu en grand : splash art du skin (Community Dragon), flèches pour passer au suivant, Échap pour fermer
   let shown = [];
@@ -820,11 +729,11 @@ async function collectionsPage(tab) {
     let box = $('#splashBox');
     if (!box) { box = document.createElement('div'); box.id = 'splashBox'; box.className = 'splash-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); document.body.appendChild(box); }
     box.dataset.i = i;
-    box.innerHTML = `<figure><img src="/api/skin/splash/${k.cid}/${k.id}.jpg" alt="Splash art de ${esc(k.name)}">
+    box.innerHTML = `<figure><img src="/api/skin/splash/${k.cid}/${k.id}.jpg" alt="${TX(`Splash art de ${esc(k.name)}`, `${esc(k.name)} splash art`)}">
       <figcaption><b>${esc(k.name)}</b><span>${esc(k.champ)}${k.rarity && k.rarity !== 'kNoRarity' ? ' · ' + esc(String(k.rarity).replace(/^k/, '')) : ''}</span>
-        <em class="${k.owned ? 'own' : 'miss'}">${k.owned ? 'Possédé' : 'Pas encore possédé'}</em></figcaption></figure>
-      <button type="button" class="sb-x" aria-label="Fermer">×</button>
-      ${i > 0 ? '<button type="button" class="sb-p" aria-label="Skin précédent">‹</button>' : ''}${i < shown.length - 1 ? '<button type="button" class="sb-n" aria-label="Skin suivant">›</button>' : ''}`;
+        <em class="${k.owned ? 'own' : 'miss'}">${k.owned ? TX('Possédé', 'Owned') : TX('Pas encore possédé', 'Not owned')}</em></figcaption></figure>
+      <button type="button" class="sb-x" aria-label="${TX('Fermer', 'Close')}">×</button>
+      ${i > 0 ? `<button type="button" class="sb-p" aria-label="${TX('Skin précédent', 'Previous skin')}">‹</button>` : ''}${i < shown.length - 1 ? `<button type="button" class="sb-n" aria-label="${TX('Skin suivant', 'Next skin')}">›</button>` : ''}`;
     box.querySelector('.sb-x').onclick = close;
     const pv = box.querySelector('.sb-p'), nx = box.querySelector('.sb-n');
     if (pv) pv.onclick = (e) => { e.stopPropagation(); open(i - 1); };
@@ -841,10 +750,11 @@ async function collectionsPage(tab) {
   };
   document.removeEventListener('keydown', window.__skinKey || (() => {}));
   window.__skinKey = onKey; document.addEventListener('keydown', onKey);
-  window.addEventListener('hashchange', close, { once: true });
-  $('#col').innerHTML = `<div class="colbar"><b>${own}</b> skins possédés sur ${all.length} (${Math.round(own / Math.max(1, all.length) * 100)} %)
-    <span class="seg" id="cf"><a data-f="own" class="on" href="javascript:void 0">Possédés</a><a data-f="no" href="javascript:void 0">Manquants</a><a data-f="all" href="javascript:void 0">Tous</a></span>
-    <input id="cq" placeholder="Chercher un skin ou un champion"></div><div class="skins" id="skins"></div>`;
+  window.addEventListener('atm-nav', close, { once: true });
+  const opc = Math.round(own / Math.max(1, all.length) * 100);
+  $('#col').innerHTML = `<div class="colbar">${TX(`<b>${own}</b> skins possédés sur ${all.length} (${opc} %)`, `<b>${own}</b> of ${all.length} skins owned (${opc}%)`)}
+    <span class="seg" id="cf"><a data-f="own" class="on" href="javascript:void 0">${TX('Possédés', 'Owned')}</a><a data-f="no" href="javascript:void 0">${TX('Manquants', 'Missing')}</a><a data-f="all" href="javascript:void 0">${TX('Tous', 'All')}</a></span>
+    <input id="cq" placeholder="${TX('Chercher un skin ou un champion', 'Find a skin or champion')}"></div><div class="skins" id="skins"></div>`;
   let f = 'own';
   draw(f, '');
   view.querySelectorAll('#cf a').forEach((a) => a.addEventListener('click', () => { f = a.dataset.f; view.querySelectorAll('#cf a').forEach((x) => x.classList.toggle('on', x === a)); draw(f, $('#cq').value.trim().toLowerCase()); }));
@@ -853,7 +763,30 @@ async function collectionsPage(tab) {
 }
 
 // ---------------------------------------------------------------- overlays et réglages (dans ATM App)
-const OVERLAYS = [
+const OVERLAYS = EN ? [
+  ['In game', [
+    ['timers', 'Objectives', 'Voidgrubs, dragon, Herald, Baron and inhibitors: time until they respawn.'],
+    ['buffs', 'Objective buffs', 'Who has Baron or Elder, the time left, and who died (and lost the buff).'],
+    ['winprob', 'Gold difference', 'The gold gap between teams (item value) and its graph.'],
+    ['lanes', 'Gold difference by lane', 'Hold Tab: each champion\'s gold against their lane opponent, plus both team totals.'],
+    ['bench', 'Benchmarking', 'Your CS, gold, kill participation and vision per minute against your role\'s benchmarks and your lane opponent.'],
+    ['skillup', 'Skill level-up', 'When you have a point to spend: the skill to level, based on the most played order.'],
+  ]],
+  ['Notifications', [
+    ['reminders', 'Objective reminders', 'An alert 30 s before voidgrubs (7:00), every dragon, Herald and Baron.'],
+    ['suggest', 'Item suggestion (Alt+I)', 'The next item in your build and how much gold you still need.'],
+    ['buy', 'You can buy', 'Your current gold against the next item in your build: the alert fires when you can afford it.'],
+    ['notifs', 'Trinket, support, jungle', 'Swap to the red trinket, upgrade your support item, and your full clear time in the jungle.'],
+  ]],
+  ['Champ select', [
+    ['loading', 'Loading screen', 'While loading: rank, recent form and best champions for all 10 players.'],
+    ['lobby', 'Your team\'s ranks', 'Rank and recent games for allies whose name is visible (your party). In Solo/Duo the others stay anonymous, so we show their champion, AD or AP, and its role in the comp.'],
+    ['autoimport', 'Auto import', 'Runes, spells and items written to the client as soon as your champion is locked in.'],
+  ]],
+  ['After the game', [
+    ['history', 'History and scoreboard', 'Every game kept on this PC, with the /100 rating for all 10 players, MVP and ACE.'],
+  ]],
+] : [
   ['En jeu', [
     ['timers', 'Objectifs', 'Larves, dragon, héraut, Baron et inhibiteurs : le temps avant leur réapparition.'],
     ['buffs', 'Buffs d\'objectifs', 'Qui a le Nashor ou l\'Ancien, le temps restant, et qui est mort (le buff se perd).'],
@@ -877,27 +810,29 @@ const OVERLAYS = [
     ['history', 'Historique et tableau des scores', 'Chaque partie gardée sur ce PC, avec la note /100 des 10 joueurs, MVP et ACE.'],
   ]],
 ];
-const LANE_KEYS = [[9, 'Tab'], [0xDE, '² (au-dessus de Tab)'], [0x14, 'Verr. Maj'], [0x12, 'Alt'], [0xA0, 'Maj gauche'], [0x05, 'Bouton souris 4'], [0x06, 'Bouton souris 5'], [0x20, 'Espace'],
+const LANE_KEYS = [[9, 'Tab'], [0xDE, TX('² (au-dessus de Tab)', '² (above Tab on AZERTY)')], [0x14, TX('Verr. Maj', 'Caps Lock')], [0x12, 'Alt'], [0xA0, TX('Maj gauche', 'Left Shift')], [0x05, TX('Bouton souris 4', 'Mouse button 4')], [0x06, TX('Bouton souris 5', 'Mouse button 5')], [0x20, TX('Espace', 'Space')],
   ...Array.from({ length: 12 }, (_, i) => [0x70 + i, 'F' + (i + 1)]), ...'AZERTYUIOPQSDFGHJKLMWXCVBN'.split('').map((c) => [c.charCodeAt(0), c])];
 async function overlaysPage() {
   document.title = 'Overlays | ATMapp';
   const f = inApp ? await prefsLoad() : {};
   const on = (k) => (k === 'autoimport' ? f[k] === true : f[k] !== false);
-  view.innerHTML = `<div class="page-h"><h1>Overlays</h1><div class="acts">${inApp ? '<button class="btn ghost" data-ov="toggle" type="button">Afficher / masquer</button><button class="btn ghost" data-ov="move" type="button">Déplacer</button><button class="btn ghost" data-ov="reset" type="button">Replacer</button>' : ''}</div></div>
-    ${inApp ? '' : '<p class="note-app">Ces réglages se changent depuis la fenêtre d\'ATMapp (icône près de l\'horloge, « Ouvrir ATMapp »).</p>'}
+  // ligne de réglage : [titre, aide]
+  const row = (fr, en) => { const [b, s] = EN ? en : fr; return `<span><b>${b}</b><small>${s}</small></span>`; };
+  view.innerHTML = `<div class="page-h"><h1>Overlays</h1><div class="acts">${inApp ? `<button class="btn ghost" data-ov="toggle" type="button">${TX('Afficher / masquer', 'Show / hide')}</button><button class="btn ghost" data-ov="move" type="button">${TX('Déplacer', 'Move')}</button><button class="btn ghost" data-ov="reset" type="button">${TX('Replacer', 'Reset position')}</button>` : ''}</div></div>
+    ${inApp ? '' : `<p class="note-app">${TX('Ces réglages se changent depuis la fenêtre d\'ATMapp (icône près de l\'horloge, « Ouvrir ATMapp »).', 'Change these settings from the ATMapp window (icon next to the clock, "Open ATMapp").')}</p>`}
     ${OVERLAYS.map(([sec, list]) => `<h2 class="sec-h">${sec}</h2><div class="ovg">${list.map(([k, t, d]) => `<label class="card2 ov"><div><b>${t}</b><small>${d}</small></div><input type="checkbox" class="sw" data-k="${k}"${on(k) ? ' checked' : ''}${inApp ? '' : ' disabled'}></label>`).join('')}</div>`).join('')}
-    ${inApp ? `<h2 class="sec-h">Réglages des overlays</h2><div class="card2 set ovset">
-      <div class="row"><span><b>Objectifs suivis</b><small>Les pastilles affichées en jeu.</small></span><span class="chk">${[['gr', 'Larves'], ['dr', 'Dragon'], ['he', 'Héraut'], ['ba', 'Baron'], ['in', 'Inhibiteurs']].map(([k, l]) => `<label><input type="checkbox" data-hide="${k}"${(f.obj_hide || []).includes(k) ? '' : ' checked'}> ${l}</label>`).join('')}</span></div>
-      <div class="row"><span><b>Afficher les objectifs à partir de</b><small>Avant, rien n'est affiché.</small></span><span><input type="range" id="objFrom" min="0" max="20" step="1" value="${Number(f.obj_from || 0)}"> <b id="objFromV">${Number(f.obj_from || 0)} min</b></span></div>
-      <div class="row"><span><b>Benchmarking : comparer à</b><small>Les repères de ton rôle, ton vis-à-vis, ou les deux.</small></span><span class="seg" id="bcmp">${[['both', 'Les deux'], ['rank', 'Rang'], ['opp', 'Adversaire']].map(([k, l]) => `<a href="javascript:void 0" data-v="${k}" class="${(f.bench_cmp || 'both') === k ? 'on' : ''}">${l}</a>`).join('')}</span></div>
-      <div class="row"><span><b>Écart d'or par voie : touche</b><small>Le tableau des scores de League s'ouvre avec Tab : garde Tab pour que les deux s'affichent ensemble.</small></span>
+    ${inApp ? `<h2 class="sec-h">${TX('Réglages des overlays', 'Overlay settings')}</h2><div class="card2 set ovset">
+      <div class="row">${row(['Objectifs suivis', 'Les pastilles affichées en jeu.'], ['Tracked objectives', 'The timers shown in game.'])}<span class="chk">${[['gr', TX('Larves', 'Voidgrubs')], ['dr', 'Dragon'], ['he', TX('Héraut', 'Herald')], ['ba', 'Baron'], ['in', TX('Inhibiteurs', 'Inhibitors')]].map(([k, l]) => `<label><input type="checkbox" data-hide="${k}"${(f.obj_hide || []).includes(k) ? '' : ' checked'}> ${l}</label>`).join('')}</span></div>
+      <div class="row">${row(['Afficher les objectifs à partir de', 'Avant, rien n\'est affiché.'], ['Show objectives from', 'Nothing shows before that.'])}<span><input type="range" id="objFrom" min="0" max="20" step="1" value="${Number(f.obj_from || 0)}"> <b id="objFromV">${Number(f.obj_from || 0)} min</b></span></div>
+      <div class="row">${row(['Benchmarking : comparer à', 'Les repères de ton rôle, ton vis-à-vis, ou les deux.'], ['Benchmarking: compare with', 'Your role\'s benchmarks, your lane opponent, or both.'])}<span class="seg" id="bcmp">${[['both', TX('Les deux', 'Both')], ['rank', TX('Rang', 'Rank')], ['opp', TX('Adversaire', 'Opponent')]].map(([k, l]) => `<a href="javascript:void 0" data-v="${k}" class="${(f.bench_cmp || 'both') === k ? 'on' : ''}">${l}</a>`).join('')}</span></div>
+      <div class="row">${row(['Écart d\'or par voie : touche', 'Le tableau des scores de League s\'ouvre avec Tab : garde Tab pour que les deux s\'affichent ensemble.'], ['Gold difference by lane: key', 'League\'s scoreboard opens with Tab. Keep Tab so both show together.'])}
         <select id="lanesKey">${LANE_KEYS.map(([v, l]) => `<option value="${v}"${Number(f.lanes_key || 9) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="row"><span><b>Écart d'or par voie : affichage</b><small>Maintenir : visible tant que la touche est enfoncée. Basculer : un appui l'affiche, un autre le cache.</small></span>
-        <span class="seg" id="lanesMode">${[['hold', 'Maintenir'], ['toggle', 'Basculer']].map(([k, l]) => `<a href="javascript:void 0" data-v="${k}" class="${(f.lanes_mode || 'hold') === k ? 'on' : ''}">${l}</a>`).join('')}</span></div>
-      <div class="row"><span><b>Écart d'or par voie : espacement des lignes</b><small>À ajuster si les lignes ne tombent pas pile sous celles du tableau (Ctrl+P en jeu pour le déplacer).</small></span><span><input type="range" id="lanesGap" min="4" max="10" step="0.1" value="${Number(f.lanes_gap || 6.84)}"> <b id="lanesGapV">${Number(f.lanes_gap || 6.84).toFixed(1)}</b></span></div>
-      <div class="row"><span><b>Écart d'or par voie toujours visible</b><small>Sinon, seulement avec la touche ci-dessus.</small></span><input type="checkbox" class="sw" id="lanesAlways"${f.lanes_always === true ? ' checked' : ''}></div></div>` : ''}
-    <p class="muted">Raccourcis en jeu : Tab écart d'or par voie · Alt+I prochain objet · Ctrl+X masquer les overlays · Ctrl+P placer les overlays (glisser-déposer) · Ctrl+Maj+Q quitter.</p>
-    ${inApp ? '<div class="savebar" id="saveBar"><span id="svMsg"></span><button class="btn ghost" id="svCancel" type="button">Annuler</button><button class="btn" id="svSave" type="button">Enregistrer</button></div>' : ''}`;
+      <div class="row">${row(['Écart d\'or par voie : affichage', 'Maintenir : visible tant que la touche est enfoncée. Basculer : un appui l\'affiche, un autre le cache.'], ['Gold difference by lane: display', 'Hold: visible while the key is held down. Toggle: one press shows it, another hides it.'])}
+        <span class="seg" id="lanesMode">${[['hold', TX('Maintenir', 'Hold')], ['toggle', TX('Basculer', 'Toggle')]].map(([k, l]) => `<a href="javascript:void 0" data-v="${k}" class="${(f.lanes_mode || 'hold') === k ? 'on' : ''}">${l}</a>`).join('')}</span></div>
+      <div class="row">${row(['Écart d\'or par voie : espacement des lignes', 'À ajuster si les lignes ne tombent pas pile sous celles du tableau (Ctrl+P en jeu pour le déplacer).'], ['Gold difference by lane: row spacing', 'Adjust if the rows don\'t line up with the scoreboard rows (Ctrl+P in game to move it).'])}<span><input type="range" id="lanesGap" min="4" max="10" step="0.1" value="${Number(f.lanes_gap || 6.84)}"> <b id="lanesGapV">${Number(f.lanes_gap || 6.84).toFixed(1)}</b></span></div>
+      <div class="row">${row(['Écart d\'or par voie toujours visible', 'Sinon, seulement avec la touche ci-dessus.'], ['Gold difference by lane always visible', 'Otherwise, only with the key above.'])}<input type="checkbox" class="sw" id="lanesAlways"${f.lanes_always === true ? ' checked' : ''}></div></div>` : ''}
+    <p class="muted">${TX('Raccourcis en jeu : Tab écart d\'or par voie · Alt+I prochain objet · Ctrl+X masquer les overlays · Ctrl+P placer les overlays (glisser-déposer) · Ctrl+Maj+Q quitter.', 'In-game shortcuts: Tab gold difference by lane · Alt+I next item · Ctrl+X hide overlays · Ctrl+P place overlays (drag and drop) · Ctrl+Shift+Q quit.')}</p>
+    ${inApp ? `<div class="savebar" id="saveBar"><span id="svMsg"></span><button class="btn ghost" id="svCancel" type="button">${TX('Annuler', 'Cancel')}</button><button class="btn" id="svSave" type="button">${TX('Enregistrer', 'Save')}</button></div>` : ''}`;
   view.querySelectorAll('[data-ov]').forEach((b) => b.addEventListener('click', () => appCall('overlay_cmd', { what: b.dataset.ov })));
   if (!inApp) return;
   // les changements attendent le bouton « Enregistrer »
@@ -906,7 +841,7 @@ async function overlaysPage() {
   const mark = (k, v) => {
     dirty[k] = v; const n = Object.keys(dirty).length;
     bar.classList.remove('ok', 'err'); bar.classList.add('on');
-    msg.textContent = n > 1 ? `${n} modifications non enregistrées` : '1 modification non enregistrée';
+    msg.textContent = n > 1 ? TX(`${n} modifications non enregistrées`, `${n} unsaved changes`) : TX('1 modification non enregistrée', '1 unsaved change');
   };
   view.querySelectorAll('.sw[data-k]').forEach((c) => c.addEventListener('change', () => mark(c.dataset.k, c.checked)));
   view.querySelectorAll('[data-hide]').forEach((c) => c.addEventListener('change', () => mark('obj_hide', [...view.querySelectorAll('[data-hide]')].filter((x) => !x.checked).map((x) => x.dataset.hide))));
@@ -923,50 +858,52 @@ async function overlaysPage() {
   $('#svCancel').addEventListener('click', () => overlaysPage());
   sv.addEventListener('click', async () => {
     const keys = Object.keys(dirty); if (!keys.length) return;
-    sv.disabled = true; sv.textContent = 'Enregistrement…';
+    sv.disabled = true; sv.textContent = TX('Enregistrement…', 'Saving…');
     const ok = await prefsSave(dirty);
     const back = ok ? await prefsLoad() : {};
     const good = ok && keys.every((k) => JSON.stringify(back[k]) === JSON.stringify(dirty[k]));
-    sv.disabled = false; sv.textContent = 'Enregistrer';
+    sv.disabled = false; sv.textContent = TX('Enregistrer', 'Save');
     if (good) {
       keys.forEach((k) => delete dirty[k]);
-      bar.classList.add('ok'); msg.textContent = "Enregistré. L'overlay est à jour.";
+      bar.classList.add('ok'); msg.textContent = TX("Enregistré. L'overlay est à jour.", 'Saved. The overlay is up to date.');
       setTimeout(() => { if (!Object.keys(dirty).length) bar.classList.remove('on', 'ok'); }, 2500);
-    } else { bar.classList.add('err'); msg.textContent = "L'enregistrement a échoué. Réessaie, ou relance ATMapp."; }
+    } else { bar.classList.add('err'); msg.textContent = TX("L'enregistrement a échoué. Réessaie, ou relance ATMapp.", 'Saving failed. Try again, or restart ATMapp.'); }
   });
 }
-const POOL_ROLES = [['ALL', 'Tous les rôles'], ['TOP', 'Top'], ['JUNGLE', 'Jungle'], ['MIDDLE', 'Mid'], ['BOTTOM', 'ADC'], ['UTILITY', 'Support']];
-const chip = (id) => `<span class="chip" data-id="${esc(id)}">${champImg((DDN.champs[id] || {}).n ? id : id)}${esc((DDN.champs[id] || {}).n || id)}<button type="button" aria-label="Retirer">×</button></span>`;
+const POOL_ROLES = [['ALL', TX('Tous les rôles', 'All roles')], ['TOP', 'Top'], ['JUNGLE', 'Jungle'], ['MIDDLE', 'Mid'], ['BOTTOM', 'Bot'], ['UTILITY', 'Support']];
+const chip = (id) => `<span class="chip" data-id="${esc(id)}">${champImg((DDN.champs[id] || {}).n ? id : id)}${esc((DDN.champs[id] || {}).n || id)}<button type="button" aria-label="${TX('Retirer', 'Remove')}">×</button></span>`;
 async function settingsPage() {
-  document.title = 'Réglages | ATMapp';
+  document.title = TX('Réglages | ATMapp', 'Settings | ATMapp');
   const m = meGet();
   await ddNames();
   const p = inApp ? await appCall('overlay_prefs') : null;
   const feats = (p && p.features) || {};
   const prot = !p || !p.features || p.features.protect !== false;
-  view.innerHTML = `<div class="page-h"><h1>Réglages</h1></div>
-    <section class="card2 set"><h2>Ton compte</h2><p class="muted">${inApp ? 'Relié automatiquement quand le client League est ouvert. Tu peux aussi l\'écrire toi-même.' : 'Ton Riot ID : ton tableau de bord s\'ouvre dessus en arrivant sur le site.'}</p>
-      <form id="setMe" class="big-search sm" autocomplete="off"><select name="region" aria-label="Serveur">${regionOptions()}</select><input name="id" placeholder="Pseudo#TAG" value="${m ? esc(m.name + '#' + m.tag) : ''}" aria-label="Ton Riot ID"><button type="submit">Enregistrer</button></form>
-      ${inApp ? '<button class="btn ghost" id="relink" type="button">Relire depuis le client League</button>' : ''}<span id="setMsg" class="muted"></span></section>
-    ${publicSite ? '' : `<section class="card2 set"><h2>Sélection des champions</h2>
-      <label class="row"><span><b>Position du Saut éclair</b><small>Utilisée par l'import des sorts.</small></span><span class="seg" id="flash">${['D', 'F'].map((k) => `<a href="javascript:void 0" data-f="${k}" class="${(feats.flash || 'D') === k ? 'on' : ''}">${k === 'D' ? 'Gauche (D)' : 'Droite (F)'}</a>`).join('')}</span></label>
-      <h3>Pool de champions</h3><p class="muted">Les suggestions de la sélection se limitent à ce pool. Un rôle vide utilise le pool « tous les rôles ».</p>
-      <div class="pools">${POOL_ROLES.map(([r, l]) => `<div class="pool" data-r="${r}"><b>${l}</b><span class="chips">${((feats.pool || {})[r] || []).map((c) => chip(c)).join('')}</span><input placeholder="Ajouter un champion" list="champlist"></div>`).join('')}</div>
-      <h3>Liste de bans</h3><p class="muted">Proposés en premier quand c'est à toi de bannir.</p>
-      <div class="pool" data-r="BANS"><span class="chips">${(feats.bans || []).map((c) => chip(c)).join('')}</span><input placeholder="Ajouter un champion" list="champlist"></div>
+  const row = (fr, en) => { const [b, s] = EN ? en : fr; return `<span><b>${b}</b><small>${s}</small></span>`; };
+  const addC = TX('Ajouter un champion', 'Add a champion');
+  view.innerHTML = `<div class="page-h"><h1>${TX('Réglages', 'Settings')}</h1></div>
+    <section class="card2 set"><h2>${TX('Ton compte', 'Your account')}</h2><p class="muted">${inApp ? TX('Relié automatiquement quand le client League est ouvert. Tu peux aussi l\'écrire toi-même.', 'Linked automatically while the League client is open. You can also type it yourself.') : TX('Ton Riot ID : ton tableau de bord s\'ouvre dessus en arrivant sur le site.', 'Your Riot ID: your dashboard opens on it when you come to the site.')}</p>
+      <form id="setMe" class="big-search sm" autocomplete="off"><select name="region" aria-label="${TX('Serveur', 'Server')}">${regionOptions()}</select><input name="id" placeholder="${TX('Pseudo#TAG', 'Name#TAG')}" value="${m ? esc(m.name + '#' + m.tag) : ''}" aria-label="${TX('Ton Riot ID', 'Your Riot ID')}"><button type="submit">${TX('Enregistrer', 'Save')}</button></form>
+      ${inApp ? `<button class="btn ghost" id="relink" type="button">${TX('Relire depuis le client League', 'Read again from the League client')}</button>` : ''}<span id="setMsg" class="muted"></span></section>
+    ${publicSite ? '' : `<section class="card2 set"><h2>${TX('Sélection des champions', 'Champ select')}</h2>
+      <label class="row">${row(['Position du Saut éclair', 'Utilisée par l\'import des sorts.'], ['Flash position', 'Used when importing summoner spells.'])}<span class="seg" id="flash">${['D', 'F'].map((k) => `<a href="javascript:void 0" data-f="${k}" class="${(feats.flash || 'D') === k ? 'on' : ''}">${k === 'D' ? TX('Gauche (D)', 'Left (D)') : TX('Droite (F)', 'Right (F)')}</a>`).join('')}</span></label>
+      <h3>${TX('Pool de champions', 'Champion pool')}</h3><p class="muted">${TX('Les suggestions de la sélection se limitent à ce pool. Un rôle vide utilise le pool « tous les rôles ».', 'Champ select suggestions stick to this pool. An empty role falls back to the "All roles" pool.')}</p>
+      <div class="pools">${POOL_ROLES.map(([r, l]) => `<div class="pool" data-r="${r}"><b>${l}</b><span class="chips">${((feats.pool || {})[r] || []).map((c) => chip(c)).join('')}</span><input placeholder="${addC}" list="champlist"></div>`).join('')}</div>
+      <h3>${TX('Liste de bans', 'Ban list')}</h3><p class="muted">${TX('Proposés en premier quand c\'est à toi de bannir.', 'Suggested first when it\'s your turn to ban.')}</p>
+      <div class="pool" data-r="BANS"><span class="chips">${(feats.bans || []).map((c) => chip(c)).join('')}</span><input placeholder="${addC}" list="champlist"></div>
       <datalist id="champlist">${Object.entries(DDN.champs).sort((a, b) => a[1].n.localeCompare(b[1].n)).map(([id, c]) => `<option value="${esc(c.n)}" data-id="${esc(id)}">`).join('')}</datalist>
-      ${inApp ? '' : '<p class="muted">Ces réglages s\'enregistrent dans ATMapp.</p>'}</section>`}
-    ${inApp ? `<section class="card2 set"><h2>Application</h2><label class="row"><span><b>Démarrer avec Windows</b><small>ATMapp se lance dans la zone de notification (près de l'horloge), sans fenêtre.</small></span><input type="checkbox" class="sw" id="autoS"></label>
-      <label class="row"><span><b>Continuer en arrière-plan</b><small>Désactivé : fermer la fenêtre ATMapp ferme tout (overlays compris). Activé : elle se range près de l'horloge et les overlays continuent.</small></span><input type="checkbox" class="sw" id="bgRun"${feats.background ? ' checked' : ''}></label>
-      <div class="row"><span><b>Collector (collecte de données)</b><small>Un programme à part, qui télécharge en continu des parties de tous les rangs dans 4 régions pour la tierlist, les builds et les matchups. Lance-le avec Collector.bat ; ferme-le depuis son icône près de l'horloge. ATMapp marche avec ou sans lui.</small></span><b id="colState" class="muted">…</b></div>
-      <label class="row"><span><b>Ouvrir « Partie en direct » au début de chaque partie</b><small>Les 10 joueurs (rang, forme, stats sur leur champion) s'affichent sur ton 2e écran dès que la partie commence, sans prendre la main sur le jeu.</small></span><input type="checkbox" class="sw" id="liveOpen"${feats.live_open === false ? '' : ' checked'}></label>
-      <label class="row"><span><b>Ouvrir cachée</b><small>Au lancement, seule l'icône près de l'horloge apparaît.</small></span><input type="checkbox" class="sw" id="startHidden"${feats.start_hidden_ui ? ' checked' : ''}></label></section>` : ''}
-    ${inApp ? `<section class="card2 set"><h2>Overlay</h2><label class="row"><span><b>Cacher l'overlay des captures et des streams</b><small>Décoche pour pouvoir faire des captures d'écran de l'overlay.</small></span><input type="checkbox" class="sw" id="prot"${prot ? ' checked' : ''}></label></section>` : ''}
-    <section class="card2 set"><h2>À propos</h2><p class="muted">ATMapp${esc(status.version ? ', données du patch ' + status.version : '')}. ${publicSite ? '' : status.key ? 'Clé Riot trouvée. ' : 'Aucune clé Riot : lance cle-riot.bat. '}Les statistiques viennent de l'API Riot. ATMapp n'est pas affilié à Riot Games.</p></section>`;
+      ${inApp ? '' : `<p class="muted">${TX('Ces réglages s\'enregistrent dans ATMapp.', 'These settings are saved in ATMapp.')}</p>`}</section>`}
+    ${inApp ? `<section class="card2 set"><h2>Application</h2><label class="row">${row(['Démarrer avec Windows', 'ATMapp se lance dans la zone de notification (près de l\'horloge), sans fenêtre.'], ['Start with Windows', 'ATMapp starts in the notification area (next to the clock), with no window.'])}<input type="checkbox" class="sw" id="autoS"></label>
+      <label class="row">${row(['Continuer en arrière-plan', 'Désactivé : fermer la fenêtre ATMapp ferme tout (overlays compris). Activé : elle se range près de l\'horloge et les overlays continuent.'], ['Keep running in the background', 'Off: closing the ATMapp window closes everything (overlays too). On: it tucks away next to the clock and the overlays keep running.'])}<input type="checkbox" class="sw" id="bgRun"${feats.background ? ' checked' : ''}></label>
+      <div class="row">${row(['Collector (collecte de données)', 'Un programme à part, qui télécharge en continu des parties de tous les rangs dans 4 régions pour la tierlist, les builds et les matchups. Lance-le avec Collector.bat ; ferme-le depuis son icône près de l\'horloge. ATMapp marche avec ou sans lui.'], ['Collector (data collection)', 'A separate program that keeps downloading games from every rank in 4 regions for the tier list, builds and matchups. Start it with Collector.bat and close it from its icon next to the clock. ATMapp works with or without it.'])}<b id="colState" class="muted">…</b></div>
+      <label class="row">${row(['Ouvrir « Partie en direct » au début de chaque partie', 'Les 10 joueurs (rang, forme, stats sur leur champion) s\'affichent sur ton 2e écran dès que la partie commence, sans prendre la main sur le jeu.'], ['Open "Live game" when each game starts', 'All 10 players (rank, form, stats on their champion) show on your second screen as soon as the game starts, without stealing focus from the game.'])}<input type="checkbox" class="sw" id="liveOpen"${feats.live_open === false ? '' : ' checked'}></label>
+      <label class="row">${row(['Ouvrir cachée', 'Au lancement, seule l\'icône près de l\'horloge apparaît.'], ['Start hidden', 'On launch, only the icon next to the clock shows up.'])}<input type="checkbox" class="sw" id="startHidden"${feats.start_hidden_ui ? ' checked' : ''}></label></section>` : ''}
+    ${inApp ? `<section class="card2 set"><h2>Overlay</h2><label class="row">${row(['Cacher l\'overlay des captures et des streams', 'Décoche pour pouvoir faire des captures d\'écran de l\'overlay.'], ['Hide the overlay from captures and streams', 'Uncheck to take screenshots of the overlay.'])}<input type="checkbox" class="sw" id="prot"${prot ? ' checked' : ''}></label></section>` : ''}
+    <section class="card2 set"><h2>${TX('À propos', 'About')}</h2><p class="muted">ATMapp${esc(status.version ? TX(', données du jeu ', ', game data ') + status.version : '')}. ${publicSite ? '' : status.key ? TX('Clé Riot trouvée. ', 'Riot key found. ') : TX('Aucune clé Riot : lance cle-riot.bat. ', 'No Riot key: run cle-riot.bat. ')}${TX('Les statistiques viennent de l\'API Riot. ATMapp n\'est pas affilié à Riot Games.', 'Stats come from the Riot API. ATMapp isn\'t affiliated with Riot Games.')}</p></section>`;
   const f = $('#setMe');
-  f.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(f); if (!id) return; const [n, t] = id.split('#'); meSet({ name: n.trim(), tag: t.trim(), region: f.region.value, auto: false }); $('#setMsg').textContent = 'Enregistré.'; });
+  f.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(f); if (!id) return; const [n, t] = id.split('#'); meSet({ name: n.trim(), tag: t.trim(), region: f.region.value, auto: false }); $('#setMsg').textContent = TX('Enregistré.', 'Saved.'); });
   const rl = $('#relink');
-  if (rl) rl.addEventListener('click', async () => { $('#setMsg').textContent = (await meFromClient()) ? 'Compte relu depuis le client.' : 'Client League introuvable : lance-le puis réessaie.'; settingsPage(); });
+  if (rl) rl.addEventListener('click', async () => { $('#setMsg').textContent = (await meFromClient()) ? TX('Compte relu depuis le client.', 'Account read again from the client.') : TX('Client League introuvable : lance-le puis réessaie.', 'League client not found. Open it and try again.'); settingsPage(); });
   // pool, bans, Saut eclair
   const save = () => {
     const pool = {};
@@ -992,7 +929,7 @@ async function settingsPage() {
   const bgr = $('#bgRun');
   if (bgr) bgr.addEventListener('change', () => appCall('set_feature', { key: 'background', on: bgr.checked }));
   const cst = $('#colState');
-  if (cst) appCall('collect_status').then((c) => { cst.textContent = c && c.collector ? `En marche · ${nf(c.matches)} parties` : `Arrêté${c ? ' · ' + nf(c.matches) + ' parties' : ''}`; cst.className = c && c.collector ? 'win-t' : 'muted'; });
+  if (cst) appCall('collect_status').then((c) => { cst.textContent = c && c.collector ? TX(`En marche · ${nf(c.matches)} parties`, `Running · ${nf(c.matches)} games`) : TX('Arrêté', 'Stopped') + (c ? ` · ${nf(c.matches)} ${TX('parties', 'games')}` : ''); cst.className = c && c.collector ? 'win-t' : 'muted'; });
   const lo = $('#liveOpen');
   if (lo) lo.addEventListener('change', () => appCall('set_feature', { key: 'live_open', on: lo.checked }));
   const sh = $('#startHidden');
@@ -1018,7 +955,7 @@ async function csRefresh() {
   if (key === csKey) return;
   csKey = key;
   csDraft = await appCall('draft', { me: myC ? myC[0] : '', role, allies, enemies, owned: [] });
-  if (location.hash.startsWith('#/champselect')) csDraw();
+  if (LP().startsWith('/champselect')) csDraw();
 }
 // ---- styles de compo (comme les pros) : champions typiques de chaque style ----
 const STYLE_CH = {
@@ -1029,7 +966,13 @@ const STYLE_CH = {
   split: 'TwistedFate Leblanc Fiora Jax Tryndamere Camille Yorick Nasus Gwen Trundle Shen Sion Riven Irelia Yone Quinn Udyr Garen Olaf Darius Kayle Aatrox'.split(' '),
   protect: 'Lulu Janna Karma Milio Soraka Yuumi Nami Renata Sona Taric Braum Zilean Kayle Ivern Seraphine Kogmaw KogMaw Aphelios Jinx Twitch Vayne Zeri'.split(' '),
 };
-const STYLE = {
+const STYLE = EN ? {
+  engage: ['Teamfight / engage', 'Group up around dragons and Baron, and look for the 5v5.'],
+  pick: ['Pick', 'Take vision and catch isolated targets before every objective.'],
+  poke: ['Poke / siege', 'Chip them down from range, siege towers, and avoid close fights.'],
+  split: ['Split push', 'One player pushes a side lane while the other 4 hold mid.'],
+  protect: ['Protect / disengage', 'Everything revolves around the carry: peel anyone who dives them and let them deal damage.'],
+} : {
   engage: ['Teamfight / engage', 'Jouez groupés autour des dragons et du Baron, et cherchez le combat à 5.'],
   pick: ['Pick', 'Prenez la vision et attrapez les cibles isolées avant chaque objectif.'],
   poke: ['Poke / siège', 'Affaiblissez à distance, assiégez les tours, et évitez les combats rapprochés.'],
@@ -1058,70 +1001,73 @@ function compOf(list) {
 const ROLE_OF_POS = { top: 'TOP', jungle: 'JUNGLE', middle: 'MIDDLE', mid: 'MIDDLE', bottom: 'BOTTOM', utility: 'UTILITY', support: 'UTILITY' };
 function champCard(x, c) {
   const pos = ROLE_OF_POS[(x.pos || '').toLowerCase()] || '';
-  if (!c) return `<div class="card2 csp anon"><span class="ph"></span><div><b>Allié${pos ? ' · ' + esc(ROLE_FR[pos] || '') : ''}</b><small>Pseudo masqué par le client · pas encore de champion</small></div></div>`;
+  if (!c) return `<div class="card2 csp anon"><span class="ph"></span><div><b>${TX('Allié', 'Ally')}${pos ? ' · ' + esc(ROLE_FR[pos] || '') : ''}</b><small>${TX('Pseudo masqué par le client · pas encore de champion', 'Name hidden by the client · no champion yet')}</small></div></div>`;
   const id = c[0], d = dmgType(id), front = isFront(id);
   const style = Object.keys(STYLE_CH).find((k) => STYLE_CH[k].includes(id));
   const tc = tierCache['ranked|'] || tierCache['ranked|' + (typeof tlRank === 'string' ? tlRank : '')];
   const tl = (tc && tc.d && tc.d.champs) || [];
   const e = tl.find((t) => t.key === id && (!pos || t.role === pos)) || tl.find((t) => t.key === id);
-  const tags = [d !== '?' ? `<span class="tg ${d === 'AP' ? 'info' : 'good'}">${d === 'mixte' ? 'Dégâts mixtes' : d}</span>` : '', front ? '<span class="tg warn">Solide</span>' : '', style ? `<span class="tg">${esc(STYLE[style][0])}</span>` : ''].join('');
+  const tags = [d !== '?' ? `<span class="tg ${d === 'AP' ? 'info' : 'good'}">${d === 'mixte' ? TX('Dégâts mixtes', 'Mixed damage') : d}</span>` : '', front ? `<span class="tg warn">${TX('Solide', 'Tanky')}</span>` : '', style ? `<span class="tg">${esc(STYLE[style][0])}</span>` : ''].join('');
   return `<div class="card2 csp anon">${champImg(id)}<div><b>${esc((DDN.champs[id] || {}).n || id)}</b>
-      <small>${pos ? esc(ROLE_FR[pos] || '') + ' · ' : ''}pseudo masqué${e ? ` · ${nf(e.wr, 1)} % de victoires, tier ${esc(e.tier)}` : ''}</small><div class="tags">${tags}</div></div></div>`;
+      <small>${pos ? esc(ROLE_FR[pos] || '') + ' · ' : ''}${TX('pseudo masqué', 'name hidden')}${e ? TX(` · ${nf(e.wr, 1)} % de victoires, tier ${esc(e.tier)}`, ` · ${nf(e.wr, 1)}% win rate, tier ${esc(e.tier)}`) : ''}</small><div class="tags">${tags}</div></div></div>`;
 }
 function draftAnalysis(allies, enemies, me, sugg) {
   const mine = compOf(allies.filter((c) => c !== me)), theirs = compOf(enemies);
   const needAP = mine.n >= 2 && mine.AP + mine.mixte === 0, needAD = mine.n >= 2 && mine.AD + mine.mixte === 0, needFront = mine.n >= 2 && mine.front === 0;
   const notes = [];
-  if (needAP) notes.push(['warn', 'Ton équipe n\'a pas de dégâts magiques : un champion AP rendra l\'armure adverse inutile.']);
-  if (needAD) notes.push(['warn', 'Ton équipe n\'a pas de dégâts physiques : un champion AD équilibrera.']);
-  if (needFront) notes.push(['warn', 'Pas de frontline dans ton équipe : un champion solide pour encaisser et engager aidera.']);
-  if (theirs.n >= 3 && theirs.AD >= theirs.n - 1) notes.push(['info', `Leur équipe frappe surtout en physique (${theirs.AD} AD) : l'armure sera très rentable.`]);
-  if (theirs.n >= 3 && theirs.AP >= theirs.n - 1) notes.push(['info', `Leur équipe frappe surtout en magique (${theirs.AP} AP) : pense résistance magique.`]);
-  if (theirs.front >= 2) notes.push(['info', `${theirs.front} champions solides en face : des dégâts en % de PV ou de la pénétration seront utiles.`]);
+  if (needAP) notes.push(['warn', TX('Ton équipe n\'a pas de dégâts magiques : un champion AP rendra l\'armure adverse inutile.', 'Your team has no magic damage. An AP champion makes their armor useless.')]);
+  if (needAD) notes.push(['warn', TX('Ton équipe n\'a pas de dégâts physiques : un champion AD équilibrera.', 'Your team has no physical damage. An AD champion will balance it out.')]);
+  if (needFront) notes.push(['warn', TX('Pas de frontline dans ton équipe : un champion solide pour encaisser et engager aidera.', 'No frontline on your team. A tanky champion to soak damage and engage will help.')]);
+  if (theirs.n >= 3 && theirs.AD >= theirs.n - 1) notes.push(['info', TX(`Leur équipe frappe surtout en physique (${theirs.AD} AD) : l'armure sera très rentable.`, `Their team is mostly physical damage (${theirs.AD} AD), so armor pays off big.`)]);
+  if (theirs.n >= 3 && theirs.AP >= theirs.n - 1) notes.push(['info', TX(`Leur équipe frappe surtout en magique (${theirs.AP} AP) : pense résistance magique.`, `Their team is mostly magic damage (${theirs.AP} AP), so think magic resist.`)]);
+  if (theirs.front >= 2) notes.push(['info', TX(`${theirs.front} champions solides en face : des dégâts en % de PV ou de la pénétration seront utiles.`, `${theirs.front} tanky champions on their side: % health damage or penetration will help.`)]);
   const nm = (c) => esc((DDN.champs[c] || {}).n || c);
   const myStyle = styleOf(allies), theirStyle = styleOf(enemies);
+  const sty = (k) => STYLE[k][0].toLowerCase();
   const want = myStyle || (theirStyle && Object.keys(STYLE_BEATS).find((k) => STYLE_BEATS[k].includes(theirStyle))); // style a renforcer, ou un style qui bat le leur
-  if (myStyle && theirStyle && STYLE_BEATS[myStyle].includes(theirStyle)) notes.push(['good', `Votre ${STYLE[myStyle][0].toLowerCase()} est bien placé contre leur ${STYLE[theirStyle][0].toLowerCase()}.`]);
-  if (myStyle && theirStyle && STYLE_BEATS[theirStyle].includes(myStyle)) notes.push(['warn', `Leur ${STYLE[theirStyle][0].toLowerCase()} a l'avantage sur votre ${STYLE[myStyle][0].toLowerCase()} : jouez sur vos points forts et évitez leur terrain.`]);
+  if (myStyle && theirStyle && STYLE_BEATS[myStyle].includes(theirStyle)) notes.push(['good', TX(`Votre ${sty(myStyle)} est bien placé contre leur ${sty(theirStyle)}.`, `Your ${sty(myStyle)} comp is well set up against their ${sty(theirStyle)}.`)]);
+  if (myStyle && theirStyle && STYLE_BEATS[theirStyle].includes(myStyle)) notes.push(['warn', TX(`Leur ${sty(theirStyle)} a l'avantage sur votre ${sty(myStyle)} : jouez sur vos points forts et évitez leur terrain.`, `Their ${sty(theirStyle)} has the edge over your ${sty(myStyle)}. Play to your strengths and avoid their kind of fight.`)]);
   const list = (sugg || []).map((x) => {
     let bonus = 0; const why = [];
-    if (want && STYLE_CH[want].includes(x.champ)) { bonus += 1; why.push(['info', myStyle ? `Renforce votre ${STYLE[want][0].toLowerCase()}` : `Bon contre leur ${STYLE[theirStyle][0].toLowerCase()}`]); }
+    if (want && STYLE_CH[want].includes(x.champ)) { bonus += 1; why.push(['info', myStyle ? TX(`Renforce votre ${sty(want)}`, `Fits your ${sty(want)}`) : TX(`Bon contre leur ${sty(theirStyle)}`, `Good against their ${sty(theirStyle)}`)]); }
     const d = dmgType(x.champ);
-    if (needAP && (d === 'AP' || d === 'mixte')) { bonus += 1.5; why.push(['good', 'Apporte des dégâts magiques']); }
-    if (needAD && (d === 'AD' || d === 'mixte')) { bonus += 1.5; why.push(['good', 'Apporte des dégâts physiques']); }
-    if (needFront && isFront(x.champ)) { bonus += 1.5; why.push(['good', 'Apporte une frontline']); }
+    if (needAP && (d === 'AP' || d === 'mixte')) { bonus += 1.5; why.push(['good', TX('Apporte des dégâts magiques', 'Adds magic damage')]); }
+    if (needAD && (d === 'AD' || d === 'mixte')) { bonus += 1.5; why.push(['good', TX('Apporte des dégâts physiques', 'Adds physical damage')]); }
+    if (needFront && isFront(x.champ)) { bonus += 1.5; why.push(['good', TX('Apporte une frontline', 'Adds a frontline')]); }
     const vs = (x.vs || []).slice().sort((a, b) => b.d - a.d);
-    vs.filter((v) => v.d >= 1.5).slice(0, 2).forEach((v) => why.push(['good', `Fort contre ${nm(v.foe)} (+${nf(v.d, 1)} %)`]));
-    vs.filter((v) => v.d <= -1.5).slice(-1).forEach((v) => why.push(['bad', `Difficile contre ${nm(v.foe)} (${nf(v.d, 1)} %)`]));
+    vs.filter((v) => v.d >= 1.5).slice(0, 2).forEach((v) => why.push(['good', TX(`Fort contre ${nm(v.foe)} (+${nf(v.d, 1)} %)`, `Strong vs ${nm(v.foe)} (+${nf(v.d, 1)}%)`)]));
+    vs.filter((v) => v.d <= -1.5).slice(-1).forEach((v) => why.push(['bad', TX(`Difficile contre ${nm(v.foe)} (${nf(v.d, 1)} %)`, `Tough vs ${nm(v.foe)} (${nf(v.d, 1)}%)`)]));
     return Object.assign({}, x, { score2: (x.score || 0) + bonus, why });
   }).sort((a, b) => b.score2 - a.score2).slice(0, 6);
-  const bar = (t) => `${t.AD} AD · ${t.AP} AP${t.mixte ? ` · ${t.mixte} mixte` : ''} · ${t.front} solide${t.front > 1 ? 's' : ''}`;
-  return `<h3>Analyse de draft</h3>
-    <div class="dr-comp"><div><small>Ton équipe</small><b>${mine.n ? bar(mine) : '–'}</b>${myStyle ? `<em>${STYLE[myStyle][0]}</em><small>${STYLE[myStyle][1]}</small>` : ''}</div>
-      <div><small>En face</small><b>${theirs.n ? bar(theirs) : 'pas encore de pick'}</b>${theirStyle ? `<em>${STYLE[theirStyle][0]}</em><small>${STYLE[theirStyle][1]}</small>` : ''}</div></div>
+  const bar = (t) => (EN
+    ? `${t.AD} AD · ${t.AP} AP${t.mixte ? ` · ${t.mixte} mixed` : ''} · ${t.front} tank${t.front === 1 ? '' : 's'}`
+    : `${t.AD} AD · ${t.AP} AP${t.mixte ? ` · ${t.mixte} mixte` : ''} · ${t.front} solide${t.front > 1 ? 's' : ''}`);
+  return `<h3>${TX('Analyse de draft', 'Draft analysis')}</h3>
+    <div class="dr-comp"><div><small>${TX('Ton équipe', 'Your team')}</small><b>${mine.n ? bar(mine) : '–'}</b>${myStyle ? `<em>${STYLE[myStyle][0]}</em><small>${STYLE[myStyle][1]}</small>` : ''}</div>
+      <div><small>${TX('En face', 'Enemy team')}</small><b>${theirs.n ? bar(theirs) : TX('aucun pick', 'no picks')}</b>${theirStyle ? `<em>${STYLE[theirStyle][0]}</em><small>${STYLE[theirStyle][1]}</small>` : ''}</div></div>
     ${notes.length ? `<ul class="dr-notes">${notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('')}</ul>` : ''}
-    <h3>Quoi prendre</h3>${list.length ? `<div class="dr-sug">${list.map((x) => `<div class="dr-s">${champImg(x.champ)}<div><b>${nm(x.champ)}</b> <small>${nf(x.wr, 1)} % de victoires</small>
-      <div class="dr-why">${x.why.map(([c, t]) => `<span class="tg ${c}">${t}</span>`).join('') || '<span class="tg">Solide dans ce rôle</span>'}</div></div></div>`).join('')}</div>` : '<p class="muted">Dès que ton rôle est connu.</p>'}`;
+    <h3>${TX('Quoi prendre', 'What to pick')}</h3>${list.length ? `<div class="dr-sug">${list.map((x) => `<div class="dr-s">${champImg(x.champ)}<div><b>${nm(x.champ)}</b> <small>${TX(`${nf(x.wr, 1)} % de victoires`, `${nf(x.wr, 1)}% win rate`)}</small>
+      <div class="dr-why">${x.why.map(([c, t]) => `<span class="tg ${c}">${t}</span>`).join('') || `<span class="tg">${TX('Solide dans ce rôle', 'Solid in this role')}</span>`}</div></div></div>`).join('')}</div>` : `<p class="muted">${TX('Dès que ton rôle est connu.', 'As soon as your role is known.')}</p>`}`;
 }
 function csDraw() {
   const el = $('#cs');
   if (!el) return;
   const s = csState;
-  if (!s || !s.active) { el.innerHTML = '<div class="rec-empty card2"><b>Pas de sélection en cours</b><small>Cette page se remplit toute seule dès que tu entres en sélection des champions.</small></div>'; return; }
+  if (!s || !s.active) { el.innerHTML = `<div class="rec-empty card2">${TX('<b>Pas de sélection en cours</b><small>Cette page se remplit toute seule dès que tu entres en sélection des champions.</small>', '<b>No champ select in progress</b><small>This page fills itself in as soon as you enter champ select.</small>')}</div>`; return; }
   const b = csDraft && csDraft.build;
   const pg = b && b.pages && b.pages[0];
   const flashD = ((csFeats || {}).flash || 'D') === 'D';
   const sp = b && b.spells && b.spells[0] ? b.spells[0].k.split('-').map(Number) : [];
   const spells = sp.includes(4) ? (flashD ? [4, sp.find((x) => x !== 4)] : [sp.find((x) => x !== 4), 4]) : sp;
   const items = b ? (b.items || []).slice(0, 7).map((x) => Number(x.k)) : [];
-  const build = b ? `<div class="card2 csb"><div class="csb-h">${champImg(b.champ)}<div><b>${esc((DDN.champs[b.champ] || {}).n || b.champ)}</b><small>${nf(b.wr, 1)} % de victoires sur ${nf(b.g)} parties</small></div><button class="btn" id="csImp" type="button">Importer dans le client</button></div>
-      <h3>Runes</h3>${pg ? `<div class="rp2-r">${runeImg(pg.perks[0], 'ks')}<div>${pg.perks.slice(1, 4).map((x) => runeImg(x)).join('')}</div>${runeImg(pg.sub, 'st')}<div>${pg.perks.slice(4, 6).map((x) => runeImg(x)).join('')}</div></div><div class="rp2-s">${pg.perks.slice(6, 9).map((x) => `<span>${esc(SHARD_FR[x] || x)}</span>`).join('')}<small class="muted">${nf(pg.pick, 1)} % des parties · ${nf(pg.wr, 1)} %</small></div>` : '<p class="muted">Page complète bientôt (collecte en cours).</p>'}
-      <div class="csb-row"><div><h3>Sorts</h3><div class="scasts">${spells.map((k) => spellImg(k)).join('')}</div></div>
-        <div><h3>Compétences</h3><div class="skx2">${(b.skills && b.skills[0] ? b.skills[0].k.split('') : []).map((k) => `<kbd>${k}</kbd>`).join('<i>›</i>')}</div></div></div>
-      <h3>Objets</h3><div class="its big">${items.map((x) => itemImg(x)).join('')}</div><p class="imp-msg">${esc(csMsg)}</p></div>`
-    : `<div class="card2 csb"><b>Choisis ton champion</b><p class="muted">Le build complet (runes, sorts, objets) s'affiche ici, prêt à être importé.</p></div>`;
+  const build = b ? `<div class="card2 csb"><div class="csb-h">${champImg(b.champ)}<div><b>${esc((DDN.champs[b.champ] || {}).n || b.champ)}</b><small>${TX(`${nf(b.wr, 1)} % de victoires sur ${nf(b.g)} parties`, `${nf(b.wr, 1)}% win rate over ${nf(b.g)} games`)}</small></div><button class="btn" id="csImp" type="button">${TX('Importer dans le client', 'Import to client')}</button></div>
+      <h3>Runes</h3>${pg ? `<div class="rp2-r">${runeImg(pg.perks[0], 'ks')}<div>${pg.perks.slice(1, 4).map((x) => runeImg(x)).join('')}</div>${runeImg(pg.sub, 'st')}<div>${pg.perks.slice(4, 6).map((x) => runeImg(x)).join('')}</div></div><div class="rp2-s">${pg.perks.slice(6, 9).map((x) => `<span>${esc(SHARD_FR[x] || x)}</span>`).join('')}<small class="muted">${TX(`${nf(pg.pick, 1)} % des parties · ${nf(pg.wr, 1)} %`, `${nf(pg.pick, 1)}% of games · ${nf(pg.wr, 1)}%`)}</small></div>` : `<p class="muted">${TX('Page complète bientôt (collecte en cours).', 'Full page soon (still collecting games).')}</p>`}
+      <div class="csb-row"><div><h3>${TX('Sorts', 'Summoner spells')}</h3><div class="scasts">${spells.map((k) => spellImg(k)).join('')}</div></div>
+        <div><h3>${TX('Compétences', 'Skills')}</h3><div class="skx2">${(b.skills && b.skills[0] ? b.skills[0].k.split('') : []).map((k) => `<kbd>${k}</kbd>`).join('<i>›</i>')}</div></div></div>
+      <h3>${TX('Objets', 'Items')}</h3><div class="its big">${items.map((x) => itemImg(x)).join('')}</div><p class="imp-msg">${esc(csMsg)}</p></div>`
+    : `<div class="card2 csb">${TX('<b>Choisis ton champion</b><p class="muted">Le build complet (runes, sorts, objets) s\'affiche ici, prêt à être importé.</p>', '<b>Pick your champion</b><p class="muted">The full build (runes, spells, items) shows up here, ready to import.</p>')}</div>`;
   const dp = csDraft && csDraft.draft;
-  const side = `<div class="card2 css">${dp ? `<h3>Draft</h3><div class="dpb"><b class="${dp.p >= 50 ? 'win-t' : 'loss-t'}">${nf(dp.p, 1)} %</b><small>de victoire estimée pour ton équipe</small></div>` : ''}
+  const side = `<div class="card2 css">${dp ? `<h3>Draft</h3><div class="dpb"><b class="${dp.p >= 50 ? 'win-t' : 'loss-t'}">${nf(dp.p, 1)}${TX(' %', '%')}</b><small>${TX('de victoire estimée pour ton équipe', 'estimated win chance for your team')}</small></div>` : ''}
       ${draftAnalysis((csState.players || []).map((p) => champOfKey(p.championId)).filter(Boolean).map((c) => c[0]), (csState.enemies || []).map(champOfKey).filter(Boolean).map((c) => c[0]), b && b.champ, csDraft && csDraft.suggestions)}</div>`;
   // etat en direct (champions) + profils charges (meme ordre) ; un joueur anonyme garde son anonymat
   const live = (s.players || []).length ? s.players : csList;
@@ -1132,36 +1078,36 @@ function csDraw() {
     const c = champOfKey(x.championId);
     if (pr.hidden) return champCard(x, c);
     return `<div class="card2 csp ${x.side === 'enemy' ? 'en' : ''}">${c ? champImg(c[0]) : '<span class="ph"></span>'}<div><b>${esc(x.name || '…')}<small>${x.tag ? '#' + esc(x.tag) : ''}</small></b>
-      <small>${pr.tier ? esc(rankShort(pr.tier, pr.div)) + (pr.lp != null ? ' · ' + nf(pr.lp) + ' LP' : '') : pr.loading ? 'chargement…' : 'non classé'}</small></div>
-      ${pr.n ? `<span class="csw"><b class="${pr.wr >= 50 ? 'win-t' : 'loss-t'}">${pr.wr} %</b><small>${pr.n} parties · KDA ${nf(pr.kda, 2)}</small></span>` : ''}</div>`;
+      <small>${pr.tier ? esc(rankShort(pr.tier, pr.div)) + (pr.lp != null ? ' · ' + nf(pr.lp) + ' LP' : '') : pr.loading ? TX('chargement…', 'loading…') : TX('non classé', 'unranked')}</small></div>
+      ${pr.n ? `<span class="csw"><b class="${pr.wr >= 50 ? 'win-t' : 'loss-t'}">${pr.wr}${TX(' %', '%')}</b><small>${pr.n} ${TX('parties', 'games')} · KDA ${nf(pr.kda, 2)}</small></span>` : ''}</div>`;
   }).join('');
-  el.innerHTML = s.phase === 'LOADING' ? `<h2 class="sec-h">Écran de chargement</h2><div class="cspl">${cards}</div>` : `<div class="cs-g">${build}${side}</div><h2 class="sec-h">Ton équipe</h2><div class="cspl">${cards}</div>`;
+  el.innerHTML = s.phase === 'LOADING' ? `<h2 class="sec-h">${TX('Écran de chargement', 'Loading screen')}</h2><div class="cspl">${cards}</div>` : `<div class="cs-g">${build}${side}</div><h2 class="sec-h">${TX('Ton équipe', 'Your team')}</h2><div class="cspl">${cards}</div>`;
   const ib = $('#csImp');
   if (ib) ib.addEventListener('click', async () => {
-    ib.disabled = true; csMsg = 'Import en cours…'; 
+    ib.disabled = true; csMsg = TX('Import en cours…', 'Importing…');
     const ch = DDN.champs[b.champ] || {};
-    const r = await appCall('import_build', { champKey: ch.k || 0, champName: ch.n || b.champ, page: pg || null, spells: spells.length === 2 ? spells : null, blocks: [{ type: `Build ATMapp (${nf(b.wr, 1)} %)`, items: items.map((id) => ({ id: String(id), count: 1 })) }, { type: 'Consommables', items: [{ id: '2003', count: 1 }, { id: '2055', count: 1 }] }] });
-    csMsg = r ? Object.entries(r).map(([k, ok]) => `${{ runes: 'Runes', spells: 'Sorts', items: 'Objets' }[k]} ${ok ? '✓' : '✗'}`).join(' · ') : 'Client League introuvable';
+    const r = await appCall('import_build', { champKey: ch.k || 0, champName: ch.n || b.champ, page: pg || null, spells: spells.length === 2 ? spells : null, blocks: [{ type: `Build ATMapp (${nf(b.wr, 1)}${TX(' %', '%')})`, items: items.map((id) => ({ id: String(id), count: 1 })) }, { type: TX('Consommables', 'Consumables'), items: [{ id: '2003', count: 1 }, { id: '2055', count: 1 }] }] });
+    csMsg = r ? Object.entries(r).map(([k, ok]) => `${(EN ? { runes: 'Runes', spells: 'Spells', items: 'Items' } : { runes: 'Runes', spells: 'Sorts', items: 'Objets' })[k]} ${ok ? '✓' : '✗'}`).join(' · ') : TX('Client League introuvable', 'League client not found');
     csDraw();
   });
 }
 let csFeats = null;
 async function champSelectPage() {
-  document.title = 'Sélection | ATMapp';
+  document.title = TX('Sélection | ATMapp', 'Champ select | ATMapp');
   await ddNames();
   // winrates des champions pour les allies anonymes (tierlist en cache)
-  tierData('ranked').then(() => { if (location.hash.startsWith('#/champselect') && typeof csDraw === 'function') csDraw(); }).catch(() => {});
+  tierData('ranked').then(() => { if (LP().startsWith('/champselect') && typeof csDraw === 'function') csDraw(); }).catch(() => {});
   const p = inApp ? await appCall('overlay_prefs') : null;
   csFeats = (p && p.features) || {};
-  view.innerHTML = `<div class="page-h"><h1>Sélection des champions</h1>${inApp ? `<label class="rec-sw"><input type="checkbox" class="sw" id="csFocus"${csFeats.cs_focus ? ' checked' : ''}><span>Ouvrir cette page au début de chaque sélection</span></label>` : ''}</div>
-    ${tauriListen ? '' : '<p class="note-app">Cette page vit dans ATMapp : elle lit la sélection depuis le client League.</p>'}<div id="cs"></div>`;
+  view.innerHTML = `<div class="page-h"><h1>${TX('Sélection des champions', 'Champ select')}</h1>${inApp ? `<label class="rec-sw"><input type="checkbox" class="sw" id="csFocus"${csFeats.cs_focus ? ' checked' : ''}><span>${TX('Ouvrir cette page au début de chaque sélection', 'Open this page when each champ select starts')}</span></label>` : ''}</div>
+    ${tauriListen ? '' : `<p class="note-app">${TX('Cette page vit dans ATMapp : elle lit la sélection depuis le client League.', 'This page lives in ATMapp: it reads champ select from the League client.')}</p>`}<div id="cs"></div>`;
   const cf = $('#csFocus');
   if (cf) cf.addEventListener('change', () => appCall('set_feature', { key: 'cs_focus', on: cf.checked }));
   csDraw();
 }
 if (tauriListen) {
-  tauriListen('lobby-state', (e) => { csState = e.payload; if (!csState || !csState.active) { csList = []; csDraft = null; csKey = ''; csMsg = ''; } csRefresh(); if (location.hash.startsWith('#/champselect')) csDraw(); });
-  tauriListen('lobby', (e) => { csList = e.payload || []; if (location.hash.startsWith('#/champselect')) csDraw(); });
+  tauriListen('lobby-state', (e) => { csState = e.payload; if (!csState || !csState.active) { csList = []; csDraft = null; csKey = ''; csMsg = ''; } csRefresh(); if (LP().startsWith('/champselect')) csDraw(); });
+  tauriListen('lobby', (e) => { csList = e.payload || []; if (LP().startsWith('/champselect')) csDraw(); });
   tauriListen('goto', (e) => { if (typeof e.payload === 'string') go(e.payload); });
 }
 
@@ -1172,16 +1118,18 @@ function globalExtras(q) {
   if (!k) return [];
   const champs = DDN ? Object.entries(DDN.champs).filter(([id, c]) => f(c.n).startsWith(k) || f(id).startsWith(k)).slice(0, 3).map(([id, c]) => ({ kind: 'champ', id, name: c.n })) : [];
   const pros = [];
-  if (prosCache) prosCache.leagues.forEach((l) => l.teams.forEach((t) => { if (f(t.name).startsWith(k) || f(t.short || '') === k) pros.push({ kind: 'pro', name: t.name, team: l.key, league: l.key, role: 'équipe' }); t.players.forEach((p) => { if (f(p.id).startsWith(k)) pros.push({ kind: 'pro', name: p.id, team: `${t.name} · ${l.key}`, league: l.key, role: p.role }); }); }));
+  if (prosCache) prosCache.leagues.forEach((l) => l.teams.forEach((t) => { if (f(t.name).startsWith(k) || f(t.short || '') === k) pros.push({ kind: 'pro', name: t.name, team: l.key, league: l.key, role: TX('équipe', 'team') }); t.players.forEach((p) => { if (f(p.id).startsWith(k)) pros.push({ kind: 'pro', name: p.id, team: `${t.name} · ${l.key}`, league: l.key, role: p.role }); }); }));
   return champs.concat(pros.slice(0, 3));
 }
 
 // ---------------------------------------------------------------- barre latérale, raccourcis
 function sideActive() {
-  const h = location.hash || (location.pathname.length > 1 ? '#' + location.pathname : '#/');
-  document.querySelectorAll('.side a[data-nav]').forEach((a) => {
+  const h = LP();
+  document.querySelectorAll('.a-nav a[data-nav]').forEach((a) => {
     const k = a.dataset.nav;
-    a.classList.toggle('on', k === 'dash' ? (h === '#/' || h === '' || h.startsWith('#/game')) : h.startsWith('#/' + k));
+    const on = k === 'dash' ? (h === '/' || h.startsWith('/game')) : h.startsWith('/' + k);
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 (function clientInit() {
@@ -1192,12 +1140,12 @@ function sideActive() {
   nb('#nav-reload', () => route());
   drawAccount();
   const ts = $('#topSearch input[name=id]');
-  if (ts) { ts.dataset.global = '1'; ts.placeholder = 'Joueur#TAG, champion, équipe, pro…'; }
+  if (ts) { ts.dataset.global = '1'; ts.placeholder = TX('Joueur#TAG, champion, équipe, pro…', 'Player#TAG, champion, team, pro…'); }
   ddNames();
   api('/api/pros').then((d) => { prosCache = d; }).catch(() => {});
   if (inApp) {
     document.body.classList.add('in-app');
-    meFromClient().then((ok) => { if (ok && (location.hash === '' || location.hash === '#/')) route(); });
+    meFromClient().then((ok) => { if (ok && LP() === '/') route(); });
     setInterval(meFromClient, 60000);
   }
 })();
@@ -1206,68 +1154,57 @@ function sideActive() {
 // ---------------------------------------------------------------- recherche multiple (salon, équipe Clash)
 // Colle les messages du salon (« Pseudo#TAG a rejoint le salon ») ou une liste de Riot ID.
 async function multiPage(reg, list) {
-  document.title = 'Recherche multiple : analyse ton salon | ATMapp';
+  document.title = TX('Recherche multiple : analyse ton salon | ATMapp', 'Multi-search: scout your lobby | ATMapp');
   const ids = (list || '').split('|').filter(Boolean);
-  view.innerHTML = `<div class="page-h"><h1>Recherche multiple</h1><p class="muted">Colle les messages du salon (« Pseudo#TAG a rejoint le salon ») ou des Riot ID séparés par des virgules. Jusqu'à 10 joueurs.</p></div>
-    <form class="multi-f card2" id="mf"><textarea name="t" rows="4" placeholder="Pseudo#EUW a rejoint le salon&#10;Autre joueur#1234 a rejoint le salon">${esc(ids.join('\n'))}</textarea>
-      <div><select name="region" aria-label="Serveur">${regionOptions()}</select><button class="btn" type="submit">Analyser</button></div></form>
-    <div class="multi-g" id="mg"></div>`;
+  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX('Recherche multiple', 'Multi-search')}</h1><p>${TX('Coller les messages du salon (« Pseudo#TAG a rejoint le salon ») ou des Riot ID séparés par des virgules. Jusqu\'à 10 joueurs.', 'Paste the lobby chat ("Name#TAG joined the lobby") or comma-separated Riot IDs. Up to 10 players.')}</p></div></header>
+    <form class="a-mform" id="mf"><label class="sr-only" for="mft">${TX('Riot ID ou messages du salon', 'Riot IDs or lobby chat')}</label><textarea class="a-input" id="mft" name="t" rows="4" placeholder="${TX('Pseudo#EUW a rejoint le salon&#10;Autre joueur#1234 a rejoint le salon', 'Name#EUW joined the lobby&#10;Other player#1234 joined the lobby')}">${esc(ids.join('\n'))}</textarea>
+      <div><label class="sr-only" for="mfr">${TX('Serveur', 'Server')}</label><select class="a-select" id="mfr" name="region">${regionOptions()}</select><button class="a-btn primary" type="submit">${TX('Analyser', 'Analyze')}</button></div><p class="a-mform-e" id="mfe" role="status"></p></form>
+    <div id="mg"></div>`;
   const f = $('#mf');
   f.region.value = REG[reg] ? reg : region;
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const found = [...f.t.value.matchAll(/([^\n,#]{2,16}?)\s*#\s*([\p{L}\p{N}]{2,5})/gu)].map((m) => `${m[1].replace(/^[\s:>-]+/, '').trim()}#${m[2]}`);
     const uniq = [...new Set(found)].slice(0, 10);
-    if (!uniq.length) { $('#mg').innerHTML = '<p class="muted">Aucun Riot ID trouvé. Il faut le pseudo et le #tag.</p>'; return; }
-    go(`#/multi/${f.region.value}/${uniq.map(encodeURIComponent).join('|')}`);
+    if (!uniq.length) { $('#mfe').textContent = TX('Aucun Riot ID trouvé : il faut le pseudo et le #tag.', 'No Riot ID found: you need the name and the #tag.'); return; }
+    go(`/multi/${f.region.value}/${uniq.map(encodeURIComponent).join('|')}`);
   });
   if (!ids.length) return;
-  const g = $('#mg');
-  g.innerHTML = ids.map((id, i) => `<div class="card2 mc" id="mc${i}"><b>${esc(id.split('#')[0])}<small class="muted">#${esc(id.split('#')[1] || '')}</small></b><p class="muted">Chargement…</p></div>`).join('');
+  $('#mg').innerHTML = `<section class="a-panel" aria-labelledby="p-multi"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-multi">${plur(ids.length, TX('joueur', 'player'))}</h2><p class="a-panel-s">${REG[reg] || reg} · ${TX('rang Solo/Duo, saison, dernières parties classées', 'Solo/Duo rank, season, recent ranked games')}</p></div></header>
+    <div class="a-panel-b"><table class="a-tbl a-multi"><caption>${TX('Joueurs du salon', 'Lobby players')}</caption><thead><tr><th scope="col">${TX('Joueur', 'Player')}</th><th scope="col" data-pri="2">${TX('Rang', 'Rank')}</th><th scope="col" data-pri="2">${TX('Saison', 'Season')}</th><th scope="col" data-pri="3">${TX('Maîtrise', 'Mastery')}</th><th scope="col">${TX('Récemment', 'Recent')}</th></tr></thead><tbody>
+    ${ids.map((id, i) => `<tr id="mc${i}"><th scope="row"><b>${esc(id.split('#')[0])}</b> <small class="a-g">#${esc(id.split('#')[1] || '')}</small></th><td colspan="4"><div class="a-skel-row"></div></td></tr>`).join('')}</tbody></table></div></section>`;
   const one = async (id, i) => {
-    const box = $(`#mc${i}`);
+    const tr = $(`#mc${i}`);
     let h;
-    try { h = await api(`/api/profile?region=${reg}&id=${encodeURIComponent(id)}&count=10&head=1`); } catch (e) { if (box) box.innerHTML = `<b>${esc(id)}</b><p class="muted">${esc(e.message)}</p>`; return; }
-    if (!box) return;
+    try { h = await api(`/api/profile?region=${reg}&id=${encodeURIComponent(id)}&count=10&head=1`); } catch (e) { if (tr) tr.lastElementChild.innerHTML = `<span class="a-g">${esc(e.message)}</span>`; return; }
+    if (!tr) return;
     const solo = (h.ranks || []).find((r) => r.queue === 'Solo/Duo');
-    const link = `#/p/${reg}/${idPath(id)}`;
-    box.innerHTML = `<a class="mc-h" href="${link}"><img src="${img('profileicon', h.icon)}" alt=""><b>${esc(h.name)}<small class="muted">#${esc(h.tag)}</small></b></a>
-      <div class="mc-r">${solo ? `${rankImg(solo.tier)}<div><b>${esc(rankTxt(solo))}</b><small class="muted">${nf(solo.w)} V ${nf(solo.l)} D, ${Math.round(solo.w / Math.max(1, solo.w + solo.l) * 100)} %</small></div>` : '<div><b>Non classé</b><small class="muted">en Solo/Duo</small></div>'}</div>
-      <div class="mc-m">${(h.mastery || []).slice(0, 4).map((m) => `<span title="${esc(m.name || '')} : ${nf(m.points)} points">${champImg(m.champ)}</span>`).join('')}</div>
-      <div class="mc-f"><p class="muted">Dernières parties…</p></div>`;
+    tr.innerHTML = `<th scope="row"><a class="a-champ" href="/p/${reg}/${idPath(id)}"><img class="a-av" src="${img('profileicon', h.icon)}" alt="" width="28" height="28">${esc(h.name)} <small>#${esc(h.tag)}</small></a>${solo ? `<small class="a-g a-mob">${esc(rankShort(solo.tier, solo.div))} · ${nf(solo.lp)} LP</small>` : ''}</th>
+      <td data-pri="2">${solo ? `<span class="a-lv-r"><img src="/ranks/${solo.tier}.png" alt="" width="20" height="20">${esc(rankShort(solo.tier, solo.div))}</span><small class="a-g num">${nf(solo.lp)} LP</small>` : `<span class="a-g">${TX('Non classé', 'Unranked')}</span>`}</td>
+      <td data-pri="2" class="a-lv-wl">${solo ? `${wlBar(solo.w, solo.l)}${wrB(solo.w, solo.w + solo.l, 'a-lv-wr')}` : ''}</td>
+      <td data-pri="3"><span class="a-mast">${(h.mastery || []).slice(0, 3).map((m) => portrait(m.champ, 24)).join('')}</span></td>
+      <td data-f="form"><div class="a-skel-row"></div></td>`;
     let c; try { c = await api(`/api/pcard?region=${reg}&puuid=${encodeURIComponent(h.puuid)}`); } catch (e) { c = null; }
-    const fb = box.querySelector('.mc-f');
+    const fb = tr.querySelector('[data-f="form"]');
     if (!fb) return;
-    if (!c || !c.n) { fb.innerHTML = '<p class="muted">Pas de partie classée récente.</p>'; return; }
-    fb.innerHTML = `<div class="lv-dots" title="${c.form.length} dernières classées, la plus récente à gauche">${c.form.map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</div>
-      <small class="muted">${Math.round(c.w / c.n * 100)} % sur ses ${c.n} dernières${c.role ? ' · ' + (ROLE_FR[c.role] || '') : ''}<br>KDA ${nf((c.kda[0] + c.kda[2]) / Math.max(1, c.kda[1]), 2)}</small>
-      <div class="tags">${c.tags.map((t) => `<span class="tg ${t.c}">${esc(t.t)}</span>`).join('')}</div>`;
+    fb.innerHTML = !c || !c.n ? `<span class="a-g">${TX('Aucune partie classée récente', 'No recent ranked games')}</span>`
+      : `<span class="a-form sm" role="img" aria-label="${TX(`${c.form.filter(Boolean).length} V sur les ${c.form.length} dernières`, `${c.form.filter(Boolean).length} W in the last ${c.form.length}`)}">${c.form.slice().reverse().map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span>${wrB(c.w, c.n)} <small class="a-g">${TX('sur', 'over')} ${c.n}${c.role ? ' · ' + (ROLE_FR[c.role] || '') : ''} · KDA ${nf((c.kda[0] + c.kda[2]) / Math.max(1, c.kda[1]), 2)}</small>${c.tags.length ? `<span class="a-lv-tags">${c.tags.map((t) => `<span class="a-chip ${t.c === 'good' ? 'good' : t.c === 'bad' ? 'bad' : ''}">${esc(t.t)}</span>`).join('')}</span>` : ''}`;
   };
   for (let i = 0; i < ids.length; i += 2) await Promise.all([one(ids[i], i), ids[i + 1] ? one(ids[i + 1], i + 1) : null]);
 }
 
 
 // ---------------------------------------------------------------- conditions d'utilisation et confidentialite
-const LEGAL_DATE = '12 décembre 2026';
-function legalPage(kind) {
-  const tos = kind === 'conditions';
-  document.title = (tos ? "Conditions d'utilisation" : 'Politique de confidentialité') + ' | ATMapp';
-  const sec = (t, ps) => `<h2>${t}</h2>${ps.map((p) => `<p>${p}</p>`).join('')}`;
-  const body = tos ? [
-    sec('Le service', ["ATMapp est un site et une application gratuits de statistiques pour League of Legends : profils de joueurs, historique des parties, tierlist, builds, matchups et overlay en jeu.", "L'accès est gratuit. Aucune fonction n'est payante et le site ne propose ni pari ni jeu d'argent."]),
-    sec('Données de jeu', ["Les statistiques viennent de l'API officielle de Riot Games et des fichiers Data Dragon. Elles sont calculées automatiquement et peuvent contenir des erreurs ou des retards.", "Les joueurs dont le profil est masqué par le jeu (mode streamer, pseudos cachés en sélection des champions) ne sont ni identifiés ni analysés."]),
-    sec('Règles de jeu', ["L'overlay en jeu n'affiche que des informations déjà disponibles pour le joueur : il ne suit pas les temps de recharge adverses, n'envoie pas d'alertes qui dictent une action et ne modifie pas le jeu.", "ATMapp ne lit que les interfaces publiées par Riot (API Riot, API du client et API Live Client Data)."]),
-    sec('Utilisation', ["Tu t'engages à ne pas surcharger le service (requêtes automatisées en masse), à ne pas tenter de contourner ses protections et à ne pas l'utiliser pour harceler un joueur.", "Le service peut évoluer, être interrompu ou supprimer des fonctions à tout moment, notamment pour rester conforme aux règles de Riot Games."]),
-    sec('Contact', ["Une question, un bug ou une demande : <a href=\"mailto:gamedatalabs@gmail.com\">gamedatalabs@gmail.com</a>."]),
-    sec('Responsabilité', ["ATMapp est fourni tel quel. Nous ne garantissons pas l'exactitude des statistiques ni la disponibilité du service, et ne sommes pas responsables des décisions prises à partir de ces informations."]),
-    sec('Riot Games', ["ATMapp n'est ni approuvé ni soutenu par Riot Games et ne reflète pas l'avis de Riot Games ni de quiconque participe officiellement à la production ou à la gestion de ses propriétés. Riot Games et toutes les propriétés associées sont des marques commerciales ou déposées de Riot Games, Inc."]),
-  ] : [
-    sec("Ce que nous traitons", ["Les données publiques de parties League of Legends fournies par l'API Riot Games : Riot ID, rang, parties classées, champions joués et statistiques de jeu.", "Les Riot ID que tu recherches, pour afficher les profils et accélérer les prochaines recherches.", "Des journaux techniques du serveur (adresse IP, page demandée, date), gardés au plus 30 jours pour la sécurité et le bon fonctionnement."]),
-    sec('Ce que nous ne faisons pas', ["Pas de compte à créer, pas de mot de passe, pas de publicité ciblée, pas de revente de données.", "Pas de cookie de suivi : seuls tes réglages (serveur choisi, compte relié, préférences d'affichage) sont gardés dans le stockage local de ton navigateur ou de l'application.", "Les joueurs masqués par le jeu ne sont ni identifiés ni analysés."]),
-    sec('Application pour Windows', ["L'application lit le client League et la partie en cours sur ton PC (API publiées par Riot) pour afficher la sélection des champions et l'overlay. Ces données restent sur ton ordinateur.", "Les enregistrements vidéo de tes parties, s'ils sont activés, sont gardés uniquement sur ton PC."]),
-    sec('Tes droits', ["Tu peux demander la suppression des données liées à ton Riot ID (profil mis en cache, historique de recherche) en écrivant à <a href=\"mailto:gamedatalabs@gmail.com\">gamedatalabs@gmail.com</a>. Les données redeviennent visibles si quelqu'un recherche à nouveau ton profil, puisqu'elles sont publiques chez Riot Games."]),
-    sec('Contact', ["Pour toute question sur tes données : <a href=\"mailto:gamedatalabs@gmail.com\">gamedatalabs@gmail.com</a>."]),
-  ];
-  view.innerHTML = `<article class="legal"><h1>${tos ? "Conditions d'utilisation" : 'Politique de confidentialité'}</h1><p class="muted">Dernière mise à jour : ${LEGAL_DATE}</p>${body.join('')}
-    <p class="muted"><a href="#/${tos ? 'confidentialite' : 'conditions'}">${tos ? 'Politique de confidentialité' : "Conditions d'utilisation"}</a></p></article>`;
+// Le texte vient du serveur (seo.rs), seule source : la meme page est lue par les moteurs de recherche.
+async function legalPage(kind) {
+  const ssr = view.querySelector('article.seo');
+  const cls = ['conditions', 'confidentialite', 'a-propos', 'contact', 'mentions-legales'].includes(kind) ? 'seo legal' : 'seo';
+  if (ssr && LP() === '/' + kind) { ssr.className = cls; return; }
+  try {
+    const html = await (await fetch(LH('/' + kind), { cache: 'no-store' })).text();
+    const art = new DOMParser().parseFromString(html, 'text/html').querySelector('article.seo');
+    if (art) view.innerHTML = `<article class="${cls}">${art.innerHTML}</article>`;
+    const t = html.match(/<title>([^<]*)<\/title>/);
+    if (t) document.title = new DOMParser().parseFromString(t[1], 'text/html').documentElement.textContent;
+  } catch (e) { problem(TX('Page indisponible', 'Page unavailable'), TX('Réessaie dans un instant.', 'Try again in a moment.')); }
 }

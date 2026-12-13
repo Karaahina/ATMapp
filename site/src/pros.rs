@@ -16,6 +16,19 @@ pub const LEAGUES: &[(&str, &str, &str)] = &[
     ("LCP", "League of Legends Championship Pacific", "Pacifique"),
 ];
 
+/// regions des ligues en anglais (la liste gardee sur le disque reste en francais, traduite a la lecture)
+const REGION_EN: [(&str, &str); 6] = [("Europe", "Europe"), ("Corée", "Korea"), ("Chine", "China"), ("Amérique du Nord", "North America"), ("Brésil", "Brazil"), ("Pacifique", "Pacific")];
+fn localize(mut v: Value) -> Value {
+    if crate::i18n::en() {
+        for l in v["leagues"].as_array_mut().into_iter().flatten() {
+            if let Some(r) = REGION_EN.iter().find(|r| l["region"] == r.0) {
+                l["region"] = json!(r.1);
+            }
+        }
+    }
+    v
+}
+
 pub struct Pros {
     file: PathBuf,
     http: reqwest::Client,
@@ -93,6 +106,9 @@ impl Pros {
     }
     /// Liste complete (depuis le cache si elle a moins de 24 h).
     pub async fn get(&self, year: i32) -> Value {
+        localize(self.get_fr(year).await)
+    }
+    async fn get_fr(&self, year: i32) -> Value {
         if let Some((at, v)) = self.mem.lock().unwrap().as_ref() {
             if at.elapsed() < Duration::from_secs(6 * 3600) {
                 return v.clone();
@@ -235,5 +251,8 @@ mod tests {
         assert_eq!(v[1]["tag"], "000");
         let w = super::parse_ids("'''KR:''' DYN FIESTA, GLASSy SMILEy");
         assert_eq!(w.len(), 2);
+        let l = serde_json::json!({ "leagues": [{ "region": "Corée" }] });
+        assert_eq!(super::localize(l.clone())["leagues"][0]["region"], "Corée");
+        assert_eq!(crate::i18n::sync_scope(true, || super::localize(l))["leagues"][0]["region"], "Korea");
     }
 }

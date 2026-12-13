@@ -30,6 +30,9 @@ pub struct CP {
     pub level: i64,
     pub items: Vec<i64>,
     pub spells: Vec<i64>,
+    /// rune principale et arbre secondaire (0 pour les parties gardees avant leur ajout)
+    pub rune: i64,
+    pub sub: i64,
 }
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
@@ -99,6 +102,8 @@ pub fn compact_match(id: &str, m: &Value) -> CMatch {
                         level: i(&x["champLevel"]),
                         items: (0..7).map(|n| i(&x[format!("item{n}")])).collect(),
                         spells: vec![i(&x["summoner1Id"]), i(&x["summoner2Id"])],
+                        rune: i(&x["perks"]["styles"][0]["selections"][0]["perk"]),
+                        sub: i(&x["perks"]["styles"][1]["style"]),
                     })
                     .collect()
             })
@@ -132,12 +137,14 @@ pub fn compact_timeline(t: &Value) -> CTl {
 
 pub struct Store {
     dir: PathBuf,
+    /// parties deja lues (une partie ne change jamais) ; videe quand elle depasse 5000 parties
+    mem: std::sync::Mutex<HashMap<String, CMatch>>,
 }
 impl Store {
     pub fn new(dir: PathBuf) -> Self {
         let _ = std::fs::create_dir_all(dir.join("m"));
         let _ = std::fs::create_dir_all(dir.join("t"));
-        Store { dir }
+        Store { dir, mem: Default::default() }
     }
     /// Partie deja enregistree sur ce PC (aucune requete)
     pub fn cached(&self, id: &str) -> Option<CMatch> {
@@ -167,21 +174,33 @@ impl Store {
         if !Self::safe(id) {
             return Err(RErr::NotFound);
         }
-        let f = self.dir.join("m").join(format!("{id}.json"));
-        if let Some(m) = std::fs::read_to_string(&f).ok().and_then(|s| serde_json::from_str(&s).ok()) {
-            return Ok(m);
+        if let Some(m) = self.mem.lock().unwrap().get(id) {
+            return Ok(m.clone());
         }
+        let f = self.dir.join("m").join(format!("{id}.json"));
+        let m = match std::fs::read_to_string(&f).ok().and_then(|s| serde_json::from_str::<CMatch>(&s).ok()) {
+            Some(m) => m,
+            None => self.download(riot, region, id, &f).await?,
+        };
+        let mut mem = self.mem.lock().unwrap();
+        if mem.len() > 5000 {
+            mem.clear();
+        }
+        mem.insert(id.to_string(), m.clone());
+        Ok(m)
+    }
+    async fn download(&self, riot: &Riot, region: &str, id: &str, f: &std::path::Path) -> Result<CMatch, RErr> {
         let v = riot.get(&format!("{region}.api.riotgames.com"), &format!("/lol/match/v5/matches/{id}"), None).await?;
         let m = compact_match(id, &v);
         if !riot.demo {
-            let _ = std::fs::write(&f, serde_json::to_string(&m).unwrap_or_default());
+            let _ = std::fs::write(f, serde_json::to_string(&m).unwrap_or_default());
         }
         Ok(m)
     }
     pub fn has_timeline(&self, id: &str) -> bool {
         Self::safe(id) && self.dir.join("t").join(format!("{id}.json")).exists()
     }
-    pub async fn timeline(&self, riot: &Riot, region: &str, id: &str) -> Option<CTl> {
+    pub async fn timeline(&self, riot: &Riot, region: &str, id: &str, low: bool) -> Option<CTl> {
         if !Self::safe(id) {
             return None;
         }
@@ -189,7 +208,8 @@ impl Store {
         if let Some(t) = std::fs::read_to_string(&f).ok().and_then(|s| serde_json::from_str(&s).ok()) {
             return Some(t);
         }
-        let v = riot.get(&format!("{region}.api.riotgames.com"), &format!("/lol/match/v5/matches/{id}/timeline"), None).await.ok()?;
+        let (host, path) = (format!("{region}.api.riotgames.com"), format!("/lol/match/v5/matches/{id}/timeline"));
+        let v = if low { riot.get_low(&host, &path, None).await } else { riot.get(&host, &path, None).await }.ok()?;
         let t = compact_timeline(&v);
         if !riot.demo {
             let _ = std::fs::write(&f, serde_json::to_string(&t).unwrap_or_default());

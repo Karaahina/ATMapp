@@ -61,10 +61,22 @@ impl Players {
         let map: HashMap<String, P> = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let me = Players { file, map: Mutex::new(map), dirty: Mutex::new(false) };
         // joueurs de haut rang collectes par ATM App (EUW)
-        if let Some(v) = std::fs::read_to_string(stats).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
-            for (pu, p) in v["players"].as_object().into_iter().flatten() {
-                let (n, t) = (p["n"].as_str().unwrap_or(""), p["t"].as_str().unwrap_or(""));
-                me.seen(n, t, pu, "euw1", 0);
+        // seule la liste `players` est decodee (le reste de stats.json est saute)
+        #[derive(serde::Deserialize, Default)]
+        struct Pn {
+            #[serde(default)]
+            n: String,
+            #[serde(default)]
+            t: String,
+        }
+        #[derive(serde::Deserialize, Default)]
+        struct Ps {
+            #[serde(default)]
+            players: HashMap<String, Pn>,
+        }
+        if let Some(v) = std::fs::read_to_string(stats).ok().and_then(|s| serde_json::from_str::<Ps>(&s).ok()) {
+            for (pu, p) in &v.players {
+                me.seen(&p.n, &p.t, pu, "euw1", 0);
             }
         }
         // joueurs croises dans les parties deja analysees

@@ -18,6 +18,21 @@ pub struct Videos {
     http: reqwest::Client,
 }
 
+/// etat de la lecture des chaines (ecrit en francais par la tache de fond) dans la langue de la requete
+pub fn state_msg(m: &str) -> String {
+    if !crate::i18n::en() {
+        return m.to_string();
+    }
+    match m {
+        "Lecture des chaînes YouTube…" => "Reading YouTube channels…".into(),
+        "chaîne introuvable" => "channel not found".into(),
+        _ => match m.strip_suffix(" vidéos") {
+            Some(n) => format!("{n} videos"),
+            None => m.to_string(),
+        },
+    }
+}
+
 impl Videos {
     pub fn new(cache: PathBuf, data: PathBuf) -> Self {
         let file = cache.join("videos.json");
@@ -348,5 +363,7 @@ mod t {
         assert_eq!(super::iso_ts("2026-12-10T15:00:00+01:00"), super::iso_ts("2026-12-10T14:00:00+00:00"));
         assert_eq!(super::tag("<entry><title>A &amp; B</title></entry>", "title"), "A & B");
         assert_eq!((m.0, m.1, m.2, m.3), (serde_json::json!("kr"), serde_json::json!("MASTER"), serde_json::json!("UTILITY"), serde_json::json!("25.24")));
+        assert_eq!(super::state_msg("412 vidéos"), "412 vidéos");
+        assert_eq!(crate::i18n::sync_scope(true, || super::state_msg("412 vidéos")), "412 videos");
     }
 }

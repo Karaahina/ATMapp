@@ -1,6 +1,8 @@
 #![recursion_limit = "512"]
 // ATM - site d'analyse de joueurs League of Legends. Serveur local : http://localhost:7777
 // Lancer avec --demo pour des donnees fabriquees (aucune cle Riot necessaire).
+#[macro_use]
+pub mod i18n;
 mod analyse;
 mod coach;
 mod ddragon;
@@ -11,7 +13,7 @@ mod players;
 mod pros;
 mod riot;
 mod seo;
-mod tier;
+pub mod tier;
 mod videos;
 
 use axum::extract::{Path, Query, State};
@@ -40,6 +42,8 @@ pub struct App {
     busy: PathBuf,
     fresh: Mutex<HashMap<String, Instant>>,
     profiles: Mutex<HashMap<String, (Instant, Value)>>,
+    /// profils gardes sur le disque (cache/profils)
+    pcache: PathBuf,
     /// historique complet en cours de telechargement, par puuid
     hist: Mutex<HashMap<String, Hist>>,
     videos: videos::Videos,
@@ -56,12 +60,14 @@ struct Hist {
     total: usize,
     loaded: usize,
     started: Option<Instant>,
-    error: Option<String>,
+    /// erreur gardee telle quelle : la tache de fond n'a pas de langue, le message est ecrit a la lecture
+    error: Option<RErr>,
 }
 type St = State<Arc<App>>;
 
 fn err(e: RErr) -> Response {
-    (StatusCode::from_u16(e.status()).unwrap_or(StatusCode::BAD_GATEWAY), Json(json!({ "error": e.message() }))).into_response()
+    let retry = if let RErr::Limited(s) = e { Some(s) } else { None };
+    (StatusCode::from_u16(e.status()).unwrap_or(StatusCode::BAD_GATEWAY), Json(json!({ "error": e.message(), "retry": retry }))).into_response()
 }
 fn bad(msg: &str) -> Response {
     (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response()
@@ -78,6 +84,20 @@ struct Q {
     head: Option<u8>,
 }
 
+/// charge en arriere-plan le profil d'un joueur (20 parties classees, meme cache que /api/profile) pour que l'accueil
+/// affiche ses champions les plus joues au rendu suivant ; une seule tentative par joueur et par lancement du serveur
+pub(crate) fn warm_profile(app: &Arc<App>, region: &str, id: &str) {
+    static SEEN: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    if !SEEN.get_or_init(Default::default).lock().unwrap().insert(format!("{region}|{}", id.to_lowercase())) {
+        return;
+    }
+    let q = Q { region: Some(region.into()), id: id.into(), count: Some(20), mode: None, fresh: None, head: None };
+    let app = app.clone();
+    tokio::spawn(async move {
+        let _ = profile(State(app), Query(q)).await;
+    });
+}
+
 fn parse_id(id: &str) -> Option<(String, String)> {
     let (n, t) = id.trim().rsplit_once('#')?;
     let (n, t) = (n.trim(), t.trim());
@@ -92,16 +112,16 @@ fn platform(r: &Option<String>) -> String {
 }
 
 async fn account(app: &App, region: &str, id: &str) -> Result<Value, Response> {
-    let (n, t) = parse_id(id).ok_or_else(|| bad("Écris le Riot ID complet avec le #tag, par exemple Faker#KR1."))?;
+    let (n, t) = parse_id(id).ok_or_else(|| bad(i18n::t("Écris le Riot ID complet avec le #tag, par exemple Faker#KR1.", "Enter the full Riot ID with the #tag, for example Faker#KR1.")))?;
     app.riot
         .get(
             &format!("{}.api.riotgames.com", regional(region)),
             &format!("/riot/account/v1/accounts/by-riot-id/{}/{}", urlencoding::encode(&n), urlencoding::encode(&t)),
-            Some(Duration::from_secs(3600)),
+            Some(Duration::from_secs(600)),
         )
         .await
         .map_err(|e| match e {
-            RErr::NotFound => (StatusCode::NOT_FOUND, Json(json!({ "error": format!("Aucun joueur « {n}#{t} » sur ce serveur. Vérifie l'orthographe, le #tag et la région.") }))).into_response(),
+            RErr::NotFound => (StatusCode::NOT_FOUND, Json(json!({ "error": l!("Aucun joueur « {n}#{t} » sur ce serveur. Vérifie l'orthographe, le #tag et la région.", "No player \"{n}#{t}\" on this server. Check the spelling, the #tag and the region.") }))).into_response(),
             e => err(e),
         })
 }
@@ -121,19 +141,21 @@ fn rank_list(v: &Value) -> Value {
 /// Profil complet : identite, rangs, maitrise, parties analysees et bilan.
 async fn profile(State(app): St, Query(q): Query<Q>) -> Response {
     let region = platform(&q.region);
-    mark_busy(&app); // Collector s'arrete tout de suite : la cle Riot est pour toi
     let count = q.count.unwrap_or(20).clamp(5, 100);
     let sr = q.mode.as_deref() == Some("sr");
     let ranked_only = !sr && q.mode.as_deref() != Some("all");
-    let ckey = format!("{region}|{}|{count}|{}", q.id.to_lowercase(), q.mode.as_deref().unwrap_or("ranked"));
+    // le profil garde contient du texte (bilan, noms de champions) : une entree par langue ("" en francais, cle inchangee)
+    let ckey = format!("{region}|{}|{count}|{}{}", q.id.to_lowercase(), q.mode.as_deref().unwrap_or("ranked"), i18n::prefix());
+    let en = i18n::en();
     if q.head == Some(1) {
+        mark_busy(&app); // Collector s'arrete tout de suite : la cle Riot est pour toi
         let acc = match account(&app, &region, &q.id).await {
             Ok(a) => a,
             Err(r) => return r,
         };
         let puuid = acc["puuid"].as_str().unwrap_or("").to_string();
         let plat = format!("{region}.api.riotgames.com");
-        let ttl = Some(Duration::from_secs(300));
+        let ttl = Some(Duration::from_secs(600));
         let (p_summ, p_league, p_mast) = (
             format!("/lol/summoner/v4/summoners/by-puuid/{puuid}"),
             format!("/lol/league/v4/entries/by-puuid/{puuid}"),
@@ -145,56 +167,162 @@ async fn profile(State(app): St, Query(q): Query<Q>) -> Response {
             let c = app.dd.champ_by_key(m["championId"].as_i64().unwrap_or(0));
             json!({ "champ": c.as_ref().map(|c| c.id.clone()), "name": c.as_ref().map(|c| c.name.clone()), "level": m["championLevel"], "points": m["championPoints"] })
         }).collect();
+        let ranks = rank_list(&league.unwrap_or(Value::Null));
+        let lph = lp_hist(&app, &puuid, &ranks);
         return Json(json!({ "head": true, "region": region, "puuid": puuid, "name": acc["gameName"], "tag": acc["tagLine"],
-            "level": summ["summonerLevel"], "icon": summ["profileIconId"], "ranks": rank_list(&league.unwrap_or(Value::Null)), "mastery": mastery })).into_response();
+            "level": summ["summonerLevel"], "icon": summ["profileIconId"], "ranks": ranks, "mastery": mastery, "lph": lph })).into_response();
     }
-    // "Actualiser" : au plus une fois par minute et par profil
-    let fresh = q.fresh == Some(1) && {
-        let mut f = app.fresh.lock().unwrap();
-        let ok = f.get(&ckey).map(|t| t.elapsed() >= Duration::from_secs(55)).unwrap_or(true);
-        if ok {
-            f.insert(ckey.clone(), Instant::now());
+    let want = q.fresh == Some(1);
+    if let Some((at, mut v)) = profile_cached(&app, &ckey) {
+        // profil deja connu : affiche tout de suite. « Actualiser » et le rafraichissement automatique de la
+        // page (toutes les minutes) ne chargent que les nouvelles parties ; si la cle Riot est saturee,
+        // on renvoie le profil garde avec le delai avant la prochaine actualisation.
+        let mut refreshed = false;
+        if want || at.elapsed() >= Duration::from_secs(60) {
+            let wait = app.riot.wait_secs(6);
+            if wait > 0 {
+                v["retry"] = json!(wait);
+            } else if fresh_due(&app, &ckey) {
+                if want {
+                    match build_profile(&app, &region, &q.id, count, sr, ranked_only, Some(&v), None).await {
+                        Ok(nv) => {
+                            v = nv;
+                            refreshed = true;
+                        }
+                        Err(_) => {
+                            let w = app.riot.wait_secs(6);
+                            if w > 0 {
+                                v["retry"] = json!(w);
+                            }
+                        }
+                    }
+                } else {
+                    let (app, region, id, ckey, old) = (app.clone(), region.clone(), q.id.clone(), ckey.clone(), v.clone());
+                    tokio::spawn(i18n::scope(en, async move {
+                        if let Ok(nv) = build_profile(&app, &region, &id, count, sr, ranked_only, Some(&old), None).await {
+                            profile_store(&app, &ckey, &nv);
+                        }
+                    }));
+                }
+            }
         }
-        ok
-    };
-    if !fresh {
-        let cached = app.profiles.lock().unwrap().get(&ckey).filter(|(at, _)| at.elapsed() < Duration::from_secs(900)).map(|(_, v)| v.clone());
-        if let Some(mut v) = cached {
+        if refreshed {
+            profile_store(&app, &ckey, &v);
+        }
+        v["views"] = json!(record_visit(&app, &v, !want));
+        v["refreshed"] = json!(refreshed);
+        return Json(v).into_response();
+    }
+    let wait = app.riot.wait_secs(8);
+    if wait > 0 {
+        return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({ "error": RErr::Limited(wait).message(), "retry": wait }))).into_response();
+    }
+    fresh_due(&app, &ckey);
+    match build_profile(&app, &region, &q.id, count, sr, ranked_only, None, Some(&ckey)).await {
+        Ok(mut v) => {
+            profile_store(&app, &ckey, &v);
             v["views"] = json!(record_visit(&app, &v, true));
             v["refreshed"] = json!(false);
-            return Json(v).into_response();
+            Json(v).into_response()
+        }
+        Err(r) => r,
+    }
+}
+
+/// Au plus une actualisation par minute et par profil (bouton, page ouverte, arriere-plan confondus)
+fn fresh_due(app: &App, ckey: &str) -> bool {
+    let mut f = app.fresh.lock().unwrap();
+    if f.get(ckey).map(|t| t.elapsed() < Duration::from_secs(55)).unwrap_or(false) {
+        return false;
+    }
+    if f.len() > 2000 {
+        f.retain(|_, t| t.elapsed() < Duration::from_secs(55));
+    }
+    f.insert(ckey.to_string(), Instant::now());
+    true
+}
+
+fn profile_file(app: &App, ckey: &str) -> PathBuf {
+    let name: String = players::fold(ckey).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    app.pcache.join(format!("{name}.json"))
+}
+fn unix_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+/// Profil garde : en memoire, sinon sur le disque (cache/profils, survit a un redemarrage)
+fn profile_cached(app: &App, ckey: &str) -> Option<(Instant, Value)> {
+    if let Some(x) = app.profiles.lock().unwrap().get(ckey) {
+        return Some(x.clone());
+    }
+    let d: Value = serde_json::from_str(&std::fs::read_to_string(profile_file(app, ckey)).ok()?).ok()?;
+    let age = Duration::from_secs((unix_now() - d["at"].as_i64()?).max(0) as u64);
+    let at = Instant::now().checked_sub(age).unwrap_or_else(|| Instant::now() - Duration::from_secs(3600));
+    let v = d["v"].clone();
+    app.profiles.lock().unwrap().insert(ckey.to_string(), (at, v.clone()));
+    Some((at, v))
+}
+/// LP releves a chaque lecture du profil (cache/profils/lp_<puuid>.json) : [horodatage, file, tier, division, LP],
+/// une ligne par changement de rang dans une file, et au plus une par jour sans changement ; 400 lignes au plus.
+/// La courbe du profil ne s'affiche qu'avec 3 points sur au moins 2 jours.
+fn lp_hist(app: &App, puuid: &str, ranks: &Value) -> Value {
+    let id: String = puuid.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    let file = app.pcache.join(format!("lp_{id}.json"));
+    let mut h: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let now = unix_now();
+    let mut changed = false;
+    for r in ranks.as_array().into_iter().flatten() {
+        let row = json!([now, r["queue"], r["tier"], r["div"], r["lp"]]);
+        let last = h.iter().rev().find(|x| x[1] == r["queue"]);
+        let new = match last {
+            None => true,
+            Some(x) => x[2] != row[2] || x[3] != row[3] || x[4] != row[4] || now - x[0].as_i64().unwrap_or(0) >= 86_400,
+        };
+        if new {
+            h.push(row);
+            changed = true;
         }
     }
-    let acc = match account(&app, &region, &q.id).await {
-        Ok(a) => a,
-        Err(r) => return r,
-    };
+    if changed {
+        let n = h.len();
+        if n > 400 {
+            h.drain(..n - 400);
+        }
+        let _ = std::fs::create_dir_all(&app.pcache);
+        let _ = std::fs::write(&file, Value::from(h.clone()).to_string());
+    }
+    Value::from(h)
+}
+fn profile_store(app: &App, ckey: &str, v: &Value) {
+    let mut v = v.clone();
+    if let Some(o) = v.as_object_mut() {
+        for k in ["views", "refreshed", "retry"] {
+            o.remove(k);
+        }
+    }
+    {
+        let mut cache = app.profiles.lock().unwrap();
+        if cache.len() > 300 {
+            cache.clear();
+        }
+        cache.insert(ckey.to_string(), (Instant::now(), v.clone()));
+    }
+    let _ = std::fs::create_dir_all(&app.pcache);
+    let _ = std::fs::write(profile_file(app, ckey), json!({ "at": unix_now(), "v": v }).to_string());
+}
+
+/// Charge un profil chez Riot. Avec `old` (profil deja garde) : si la liste des parties n'a pas bouge,
+/// une seule requete et on garde le reste ; sinon seules les nouvelles parties sont telechargees
+/// (les anciennes sont deja sur le disque).
+async fn build_profile(app: &Arc<App>, region: &str, id: &str, count: usize, sr: bool, ranked_only: bool, old: Option<&Value>, progressive: Option<&str>) -> Result<Value, Response> {
+    mark_busy(app);
+    let region = region.to_string();
+    let acc = account(app, &region, id).await?;
     let puuid = acc["puuid"].as_str().unwrap_or("").to_string();
     let plat = format!("{region}.api.riotgames.com");
     let reg = format!("{}.api.riotgames.com", regional(&region));
-    let short = if fresh { None } else { Some(Duration::from_secs(300)) };
-    let ids_path = if sr {
-        // la liste generale ne sert pas en mode Faille (listes par file plus bas) : requete deja en cache, sans cout
-        format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count={count}&type=ranked")
-    } else {
-        format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count={count}{}", if ranked_only { "&type=ranked" } else { "" })
-    };
-    let (p_summ, p_league, p_mast) = (
-        format!("/lol/summoner/v4/summoners/by-puuid/{puuid}"),
-        format!("/lol/league/v4/entries/by-puuid/{puuid}"),
-        format!("/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top?count=8"),
-    );
-    let (summ, league, mastery, ids) = tokio::join!(
-        app.riot.get(&plat, &p_summ, short),
-        app.riot.get(&plat, &p_league, short),
-        app.riot.get(&plat, &p_mast, short),
-        app.riot.get(&reg, &ids_path, short),
-    );
-    let ids = match ids {
-        Ok(v) => v,
-        Err(e) => return err(e),
-    };
-    let summ = summ.unwrap_or(Value::Null);
+    let short = if old.is_some() { None } else { Some(Duration::from_secs(300)) };
+    let ids_path = format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count={count}{}", if ranked_only || sr { "&type=ranked" } else { "" });
+    let ids = app.riot.get(&reg, &ids_path, short).await.map_err(err)?;
     let mut ids: Vec<String> = ids.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
     if sr {
         // Faille seulement : une liste par file, puis les plus recentes toutes files confondues
@@ -212,9 +340,69 @@ async fn profile(State(app): St, Query(q): Query<Q>) -> Response {
         all.truncate(count);
         ids = all;
     }
+    if let Some(o) = old {
+        // profil garde d'une version precedente (sans `role_targets`) : recalcule a partir des parties sur le disque
+        if o["ids"] == json!(ids) && o["pending"].as_u64().unwrap_or(0) == 0 && o["report"]["role_targets"].is_object() {
+            return Ok(o.clone());
+        }
+    }
+    let (p_summ, p_league, p_mast) = (
+        format!("/lol/summoner/v4/summoners/by-puuid/{puuid}"),
+        format!("/lol/league/v4/entries/by-puuid/{puuid}"),
+        format!("/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top?count=8"),
+    );
+    let (summ, league, mastery) = tokio::join!(app.riot.get(&plat, &p_summ, short), app.riot.get(&plat, &p_league, short), app.riot.get(&plat, &p_mast, short));
+    let summ = summ.unwrap_or(Value::Null);
+    let mastery: Vec<Value> = mastery
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let c = app.dd.champ_by_key(m["championId"].as_i64().unwrap_or(0));
+            json!({ "champ": c.as_ref().map(|c| c.id.clone()), "name": c.as_ref().map(|c| c.name.clone()), "level": m["championLevel"], "points": m["championPoints"] })
+        })
+        .collect();
+    let ranks = rank_list(&league.unwrap_or(Value::Null));
+    let lph = lp_hist(app, &puuid, &ranks);
+    let head = json!({
+        "region": region, "puuid": puuid, "name": acc["gameName"], "tag": acc["tagLine"],
+        "level": summ["summonerLevel"], "icon": summ["profileIconId"],
+        "ranks": ranks, "mastery": mastery, "lph": lph,
+        "count": count, "more": ids.len() >= count && count < 60, "ids": ids,
+    });
+    // premier affichage : les parties deja sur le disque tout de suite, les autres arrivent en arriere-plan
+    // (la page les recupere toutes les 2 s) au lieu d'un seul chargement pour 20 parties
+    let missing: Vec<String> = ids.iter().filter(|i| !app.store.is_cached(i)).cloned().collect();
+    if let (Some(ckey), true) = (progressive, missing.len() > 2) {
+        let cached: Vec<String> = ids.iter().filter(|i| app.store.is_cached(i)).cloned().collect();
+        let first = assemble(app, &head, &cached, missing.len()).await;
+        let (app, ckey, head) = (app.clone(), ckey.to_string(), head.clone());
+        // meme langue que la requete : le profil complete est garde sous sa cle (voir `profile`)
+        tokio::spawn(i18n::scope(i18n::en(), async move {
+            let rg = regional(head["region"].as_str().unwrap_or(""));
+            let mut left = missing.len();
+            for chunk in missing.chunks(4) {
+                mark_busy(&app);
+                futures::future::join_all(chunk.iter().map(|id| app.store.game(&app.riot, rg, id))).await;
+                left -= chunk.len();
+                let have: Vec<String> = head["ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|i| app.store.is_cached(i)).map(String::from).collect();
+                profile_store(&app, &ckey, &assemble(&app, &head, &have, left).await);
+            }
+        }));
+        return Ok(first);
+    }
+    let shown: Vec<String> = ids.clone();
+    Ok(assemble(app, &head, &shown, 0).await)
+}
+
+/// Profil a partir des parties `ids` (telechargees si besoin) ; `pending` : parties encore en route
+async fn assemble(app: &Arc<App>, head: &Value, ids: &[String], pending: usize) -> Value {
+    let region = head["region"].as_str().unwrap_or("").to_string();
+    let puuid = head["puuid"].as_str().unwrap_or("").to_string();
     let rg = regional(&region);
     // parties + timelines, 6 a la fois (le limiteur garde le rythme permis par la cle)
-    mark_busy(&app);
+    mark_busy(app);
     let loaded: Vec<(Option<analyse::G>, Vec<(String, String, String, bool)>)> = stream::iter(ids.iter().cloned().enumerate())
         .map(|(n, id)| {
             let app = app.clone();
@@ -229,17 +417,17 @@ async fn profile(State(app): St, Query(q): Query<Q>) -> Response {
                 let mates: Vec<(String, String, String, bool)> = m.p.iter().find(|p| p.puuid == puuid).map(|me| {
                     m.p.iter().filter(|p| p.team == me.team && p.puuid != puuid && !p.puuid.is_empty() && !p.name.is_empty()).map(|p| (p.puuid.clone(), p.name.clone(), p.tag.clone(), me.win)).collect()
                 }).unwrap_or_default();
-                // les timelines coutent une requete chacune : 5 tout de suite, le reste en arriere-plan
+                // les timelines coutent une requete chacune : 2 tout de suite, le reste en arriere-plan
                 // (le profil s'affiche vite, et au rafraichissement suivant tout est deja la)
                 let tl = if m.p.len() != 10 {
                     None
-                } else if n < 2 || app.store.has_timeline(&id) {
-                    app.store.timeline(&app.riot, rg, &id).await
+                } else if app.store.has_timeline(&id) || (n < 2 && pending == 0) {
+                    app.store.timeline(&app.riot, rg, &id, false).await
                 } else {
                     let app2 = app.clone();
                     let id2 = id.clone();
                     tokio::spawn(async move {
-                        let _ = app2.store.timeline(&app2.riot, rg, &id2).await;
+                        let _ = app2.store.timeline(&app2.riot, rg, &id2, true).await;
                     });
                     None
                 };
@@ -263,39 +451,13 @@ async fn profile(State(app): St, Query(q): Query<Q>) -> Response {
     let duo: Vec<Value> = duo.into_iter().take(5).map(|(n, t, g, w)| json!({ "name": n, "tag": t, "g": g, "w": w })).collect();
     let games: Vec<analyse::G> = loaded.into_iter().filter_map(|x| x.0).collect();
     let report = analyse::report(&games, &app.dd);
-    let mastery: Vec<Value> = mastery
-        .ok()
-        .and_then(|v| v.as_array().cloned())
-        .unwrap_or_default()
-        .iter()
-        .map(|m| {
-            let c = app.dd.champ_by_key(m["championId"].as_i64().unwrap_or(0));
-            json!({ "champ": c.as_ref().map(|c| c.id.clone()), "name": c.as_ref().map(|c| c.name.clone()), "level": m["championLevel"], "points": m["championPoints"] })
-        })
-        .collect();
-    let out = json!({
-        "region": region,
-        "puuid": puuid,
-        "name": acc["gameName"], "tag": acc["tagLine"],
-        "level": summ["summonerLevel"], "icon": summ["profileIconId"],
-        "ranks": rank_list(&league.unwrap_or(Value::Null)),
-        "mastery": mastery,
-        "duo": duo,
-        "games": games,
-        "report": report,
-        "count": count,
-        "more": ids.len() >= count && count < 60,
-        "version": *app.dd.version.read().unwrap(),
-    });
-    let mut out = out;
-    out["views"] = json!(record_visit(&app, &out, !fresh));
-    out["refreshed"] = json!(fresh);
-    let mut cache = app.profiles.lock().unwrap();
-    if cache.len() > 200 {
-        cache.clear();
-    }
-    cache.insert(ckey, (Instant::now(), out.clone()));
-    Json(out).into_response()
+    let mut out = head.clone();
+    out["duo"] = json!(duo);
+    out["games"] = json!(games);
+    out["report"] = report;
+    out["pending"] = json!(pending);
+    out["version"] = json!(*app.dd.version.read().unwrap());
+    out
 }
 
 /// Enregistre la consultation d'un profil dans l'annuaire ; renvoie le nombre de vues.
@@ -368,7 +530,7 @@ async fn pcard(State(app): St, Query(q): Query<PcQ>) -> Response {
     let rg = regional(&region);
     let reg = format!("{rg}.api.riotgames.com");
     if q.puuid.len() < 20 {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "joueur cache" }))).into_response();
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": i18n::t("joueur cache", "hidden player") }))).into_response();
     }
     let ids = match app.riot.get(&reg, &format!("/lol/match/v5/matches/by-puuid/{}/ids?start=0&count=15&queue=420", q.puuid), Some(Duration::from_secs(600))).await {
         Ok(v) => v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>()).unwrap_or_default(),
@@ -412,43 +574,43 @@ async fn pcard(State(app): St, Query(q): Query<PcQ>) -> Response {
     let sup = main.as_ref().map(|m| m.0 == "UTILITY").unwrap_or(false);
     let mut tags: Vec<(&str, String)> = vec![]; // (good|bad|warn|info, texte)
     if streak >= 3 {
-        tags.push(if first { ("good", format!("{streak} victoires de suite")) } else { ("bad", "Série de défaites".into()) });
+        tags.push(if first { ("good", l!("{streak} victoires de suite", "{streak} wins in a row")) } else { ("bad", i18n::t("Série de défaites", "Losing streak").into()) });
     }
     if !sup && csm >= 7.5 {
-        tags.push(("good", "Bon CSer".into()));
+        tags.push(("good", i18n::t("Bon CSer", "Good CSer").into()));
     }
     if dsh >= 28.0 {
-        tags.push(("good", "Gros dégâts".into()));
+        tags.push(("good", i18n::t("Gros dégâts", "High damage").into()));
     }
     if vpm >= if sup { 2.6 } else { 1.3 } {
-        tags.push(("good", "Bonne vision".into()));
+        tags.push(("good", i18n::t("Bonne vision", "Good vision").into()));
     }
     if solo >= 1.2 {
-        tags.push(("good", "Laner agressif".into()));
+        tags.push(("good", i18n::t("Laner agressif", "Aggressive laner").into()));
     }
     if gold >= 520.0 {
-        tags.push(("good", "Millionnaire".into()));
+        tags.push(("good", i18n::t("Millionnaire", "Gold machine").into()));
     }
     if d >= 7.0 {
-        tags.push(("bad", "Meurt souvent".into()));
+        tags.push(("bad", i18n::t("Meurt souvent", "Dies a lot").into()));
     }
     if on.len() as f64 >= n * 0.6 && on.len() >= 6 {
         tags.push(("info", format!("OTP {}", gs.iter().find(|g| g.champ.to_lowercase() == champ).map(|g| g.champ_name.clone()).unwrap_or_default())));
     } else if on.is_empty() && q.mastery.map(|m| m < 15000).unwrap_or(false) {
-        tags.push(("warn", "Nouveau sur ce champion".into()));
+        tags.push(("warn", i18n::t("Nouveau sur ce champion", "New to this champion").into()));
     }
     if let Some((_, c)) = &main {
         if (*c as f64) < n * 0.45 {
-            tags.push(("warn", "Fill ?".into()));
+            tags.push(("warn", i18n::t("Fill ?", "Fill?").into()));
         }
     }
     let wr = wins as f64 * 100.0 / n;
     let losing = streak >= 3 && !first;
     let winning = streak >= 3 && first;
     if n >= 8.0 && wr >= 65.0 && !losing {
-        tags.push(("good", "En forme".into()));
+        tags.push(("good", i18n::t("En forme", "On form").into()));
     } else if n >= 8.0 && wr <= 35.0 && !winning {
-        tags.push(("bad", "En difficulté".into()));
+        tags.push(("bad", i18n::t("En difficulté", "Struggling").into()));
     }
     Json(json!({
         "n": gs.len(), "w": wins, "kda": [k, d, a], "role": main.as_ref().map(|m| m.0.clone()), "role_n": main.map(|m| m.1),
@@ -514,7 +676,7 @@ async fn live(State(app): St, Query(q): Query<LQ>) -> Response {
     let (name, tag, puuid, g) = if want_local {
         // "Ma partie (ce PC)"
         let Some(lg) = local_game().await else {
-            return Json(json!({ "live": false, "local": true, "name": "Ce PC", "tag": "" })).into_response();
+            return Json(json!({ "live": false, "local": true, "name": i18n::t("Ce PC", "This PC"), "tag": "" })).into_response();
         };
         let me = lg["activePlayer"]["riotId"].as_str().unwrap_or("").to_string();
         let (n, t) = me.split_once('#').map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((me.clone(), String::new()));
@@ -565,7 +727,7 @@ async fn live(State(app): St, Query(q): Query<LQ>) -> Response {
                     let (a, b) = tokio::join!(app.riot.get(&plat, &pl, short), app.riot.get(&plat, &pm, short));
                     (a.unwrap_or(Value::Null), b.unwrap_or(Value::Null))
                 };
-                let rid = p["riotId"].as_str().unwrap_or("Joueur caché#").to_string();
+                let rid = p["riotId"].as_str().unwrap_or(i18n::t("Joueur caché#", "Hidden player#")).to_string();
                 let (n, t) = rid.rsplit_once('#').map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((rid.clone(), String::new()));
                 json!({
                     "name": n, "tag": t, "team": p["teamId"], "me": pu == me_pu, "puuid": pu, "cid": cid,
@@ -580,20 +742,20 @@ async fn live(State(app): St, Query(q): Query<LQ>) -> Response {
         .collect()
         .await;
     let mode = match g["localMode"].as_str() {
-        Some("CLASSIC") => "Partie sur la Faille",
+        Some("CLASSIC") => i18n::t("Partie sur la Faille", "Summoner's Rift game"),
         Some("ARAM") => "ARAM",
         Some("CHERRY") => "Arena",
         Some("KIWI") => "ARAM Mayhem",
         Some("SWIFTPLAY") => "Swiftplay",
-        Some("PRACTICETOOL") => "Outil d'entraînement",
-        Some(_) => "Partie",
+        Some("PRACTICETOOL") => i18n::t("Outil d'entraînement", "Practice Tool"),
+        Some(_) => i18n::t("Partie", "Game"),
         None => match g["gameQueueConfigId"].as_i64().unwrap_or(0) {
-        420 => "Classée Solo/Duo",
-        440 => "Classée Flex",
-        400 | 430 | 490 => "Normale",
+        420 => i18n::t("Classée Solo/Duo", "Ranked Solo/Duo"),
+        440 => i18n::t("Classée Flex", "Ranked Flex"),
+        400 | 430 | 490 => i18n::t("Normale", "Normal"),
         450 => "ARAM",
         1700 | 1710 => "Arena",
-        _ => "Partie",
+        _ => i18n::t("Partie", "Game"),
         },
     };
     Json(json!({ "live": true, "local": g["localMode"].is_string(), "name": acc["gameName"], "tag": acc["tagLine"], "mode": mode, "length": g["gameLength"], "players": players, "region": region,
@@ -647,7 +809,10 @@ struct TQ {
     mode: Option<String>,
     key: Option<String>,
     role: Option<String>,
+    /// vide = Emeraude et plus, "tous", ou un groupe de rangs (tierlist)
     rank: Option<String>,
+    /// vide = patch par defaut, sinon un patch collecte (16.23...) ou "cumul" (ancien agregat)
+    patch: Option<String>,
 }
 fn mode_of(m: &Option<String>) -> &'static str {
     match m.as_deref() {
@@ -659,15 +824,15 @@ fn mode_of(m: &Option<String>) -> &'static str {
 }
 /// Tierlist du patch actuel (classe, arena ou mayhem)
 async fn tierlist(State(app): St, Query(q): Query<TQ>) -> Response {
-    let v = app.tier.tierlist(mode_of(&q.mode), q.rank.as_deref(), &app.dd);
+    let v = app.tier.tierlist_at(mode_of(&q.mode), q.rank.as_deref(), q.patch.as_deref(), &app.dd);
     Json((*v).clone()).into_response()
 }
 /// Build d'un champion (runes, sorts, competences, objets, matchups / augments)
 async fn champion(State(app): St, Query(q): Query<TQ>) -> Response {
     let key = q.key.clone().unwrap_or_default();
-    match app.tier.champion(&key, mode_of(&q.mode), q.role.as_deref(), &app.dd) {
+    match app.tier.champion_at(&key, mode_of(&q.mode), q.role.as_deref(), q.patch.as_deref(), q.rank.as_deref(), &app.dd) {
         Some(v) => Json(v).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({ "error": "Pas assez de parties sur ce champion pour ce mode et ce patch." }))).into_response(),
+        None => (StatusCode::NOT_FOUND, Json(json!({ "error": i18n::t("Pas assez de parties sur ce champion pour ce mode et ce patch.", "Not enough games on this champion for this mode and patch.") }))).into_response(),
     }
 }
 
@@ -676,24 +841,55 @@ async fn otp(State(app): St, Query(q): Query<TQ>) -> Json<Value> {
     Json(app.tier.otp(&q.key.unwrap_or_default(), &app.dd))
 }
 
-/// Splash art d'un skin au hasard (banniere). Le nom du skin est dans l'en-tete x-skin.
-async fn splash(State(app): St, Path(champ): Path<String>) -> Response {
-    // un splash deja enregistre s'affiche tout de suite ; un autre skin se telecharge pour la prochaine fois
-    let hit = app.dd.splash_cached(&champ).await;
-    let res = match hit {
-        Some(x) => {
-            let (a2, c2) = (app.clone(), champ.clone());
-            tokio::spawn(async move { a2.dd.splash_warm(&c2).await });
-            Some(x)
+#[derive(Deserialize)]
+struct SplashQ {
+    /// present : un skin au hasard (banniere), jamais garde en cache
+    random: Option<String>,
+    /// version Data Dragon de l'adresse : egale a la version courante = image immuable, gardee un an
+    v: Option<String>,
+}
+/// Splash art du skin de base (cartes, tuiles, en-tetes : stable, gardee en cache), ou d'un skin au hasard
+/// avec ?random=1 (banniere). Le nom du skin est dans l'en-tete x-skin.
+async fn splash(State(app): St, Path(champ): Path<String>, Query(q): Query<SplashQ>) -> Response {
+    let res = if q.random.is_some() {
+        // un splash deja enregistre s'affiche tout de suite ; un autre skin se telecharge pour la prochaine fois
+        match app.dd.splash_cached(&champ).await {
+            Some(x) => {
+                let (a2, c2) = (app.clone(), champ.clone());
+                tokio::spawn(async move { a2.dd.splash_warm(&c2).await });
+                Some(x)
+            }
+            None => app.dd.splash(&champ).await,
         }
-        None => app.dd.splash(&champ).await,
+    } else {
+        app.dd.splash_base(&champ).await
+    };
+    let cache = if q.random.is_some() {
+        "no-store"
+    } else if q.v.as_deref() == Some(app.dd.version.read().unwrap().as_str()) {
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=86400"
     };
     match res {
         Some((b, name)) => (
-            [(header::CONTENT_TYPE, "image/jpeg".to_string()), (header::CACHE_CONTROL, "no-store".to_string()), (header::HeaderName::from_static("x-skin"), urlencoding::encode(&name).into_owned())],
+            [(header::CONTENT_TYPE, "image/jpeg".to_string()), (header::CACHE_CONTROL, cache.to_string()), (header::HeaderName::from_static("x-skin"), urlencoding::encode(&name).into_owned())],
             b,
         )
             .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// Nom et description courte de chaque rune (infobulles) : { "8010": { "n": "Conquérant", "d": "…" } }
+async fn runes_info(State(app): St) -> Response {
+    let m: serde_json::Map<String, Value> = app.dd.rune_list().into_iter().map(|(id, n, d)| (id.to_string(), json!({ "n": n, "d": d }))).collect();
+    ([(header::CACHE_CONTROL, "public, max-age=3600")], Json(Value::Object(m))).into_response()
+}
+/// Portrait vertical du champion (art de l'ecran de chargement, champion centre) : cartes de matchups.
+async fn loading_art(State(app): St, Path(champ): Path<String>) -> Response {
+    match app.dd.loading_base(&champ).await {
+        Some((b, _)) => ([(header::CONTENT_TYPE, "image/jpeg".to_string()), (header::CACHE_CONTROL, "public, max-age=31536000, immutable".to_string())], b).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -724,7 +920,7 @@ async fn prefs_set(State(app): St, Json(body): Json<Value>) -> Json<Value> {
 }
 
 async fn status(State(app): St) -> Json<Value> {
-    Json(json!({ "demo": app.riot.demo, "key": app.riot.demo || !app.riot.key().is_empty(), "version": *app.dd.version.read().unwrap(), "regions": PLATFORMS, "modes": app.tier.modes_info() }))
+    Json(json!({ "demo": app.riot.demo, "key": app.riot.demo || !app.riot.key().is_empty(), "version": *app.dd.version.read().unwrap(), "regions": PLATFORMS, "modes": app.tier.modes_info(), "scope": app.tier.scope() }))
 }
 
 /// Dossier des donnees de l'appli (stats collectees) : ATM App/donnees, ou site/donnees
@@ -770,6 +966,7 @@ pub async fn serve(o: Opts) -> bool {
         busy: data_dir(&base).join("site-busy"),
         fresh: Mutex::new(HashMap::new()),
         profiles: Mutex::new(HashMap::new()),
+        pcache: cache.join("profils"),
         hist: Mutex::new(HashMap::new()),
         videos: videos::Videos::new(cache.clone(), data_dir(&base)),
         pf_run: Default::default(),
@@ -777,6 +974,28 @@ pub async fn serve(o: Opts) -> bool {
         pf_total: Default::default(),
     });
     app.dd.load_local();
+    {
+        // stats.json (reecrit par Collector toutes les 30 a 60 s) relu en arriere-plan, tierlists recalculees
+        // tout de suite : aucune page n'attend la lecture du fichier
+        app.tier.inline_reload.store(false, std::sync::atomic::Ordering::Relaxed);
+        let app = app.clone();
+        tokio::spawn(async move {
+            loop {
+                let a = app.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    a.tier.reload();
+                    if let Some(p) = a.tier.first_patch() {
+                        seo::set_first_patch(&p);
+                    }
+                    for m in ["ranked", "aram", "arena", "mayhem"] {
+                        a.tier.tierlist(m, None, &a.dd);
+                    }
+                })
+                .await;
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            }
+        });
+    }
     {
         let app = app.clone();
         tokio::spawn(async move {
@@ -798,6 +1017,13 @@ pub async fn serve(o: Opts) -> bool {
             }
         });
     }
+    // winrate par rang des champions : calcule une fois au demarrage (pages de champion identiques des la 1re visite)
+    {
+        let app = app.clone();
+        std::thread::spawn(move || seo::champion::warm_ranks(&app));
+    }
+    // classement de l'accueil : lu au demarrage
+    seo::warm_home(&app);
     if !demo {
         // videos de Challengers : toutes les videos des chaines choisies, relues toutes les 6 h
         let app2 = app.clone();
@@ -820,6 +1046,30 @@ pub async fn serve(o: Opts) -> bool {
             });
         }
     }
+    if !demo {
+        // classement EUW pret avant la premiere visite
+        let app = app.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            if let Ok(v) = ladder_v(&app, "euw1", "RANKED_SOLO_5x5").await {
+                swr_put("ladder|euw1|RANKED_SOLO_5x5", v);
+            }
+            // KR et NA pour les onglets du top 5 de l'accueil (lecture basse priorite)
+            for r in ["kr", "na1"] {
+                tokio::time::sleep(Duration::from_secs(20)).await;
+                if let Ok(v) = ladder_v(&app, r, "RANKED_SOLO_5x5").await {
+                    swr_put(&format!("ladder|{r}|RANKED_SOLO_5x5"), v);
+                }
+            }
+            // page /ladder (seuils Challenger EUW lus chez Riot) : rendue toutes les 5 min pour que les
+            // robots aient toujours les chiffres sans attendre la cle
+            let c = reqwest::Client::new();
+            loop {
+                let _ = c.get(format!("http://127.0.0.1:{port}/ladder")).send().await;
+                tokio::time::sleep(Duration::from_secs(300)).await;
+            }
+        });
+    }
     let web = base.join("web");
     let router = Router::new()
         .route("/api/status", get(status))
@@ -831,6 +1081,8 @@ pub async fn serve(o: Opts) -> bool {
         .route("/api/otp", get(otp))
         .route("/api/img/:kind/:file", get(image))
         .route("/api/splash/:champ", get(splash))
+        .route("/api/loading/:champ", get(loading_art))
+        .route("/api/runes", get(runes_info))
         .route("/api/match/:id", get(match_detail))
         .route("/api/ranks", get(ranks))
         .route("/api/ladder", get(ladder))
@@ -851,25 +1103,39 @@ pub async fn serve(o: Opts) -> bool {
         .route("/api/ward/:id", get(ward_img))
         .route("/api/prefetch", get(prefetch))
         .route("/api/prefs", get(prefs_get).post(prefs_set))
-        // pages lisibles par les moteurs de recherche (memes pages que #/..., avec titre et texte)
+        // pages lisibles par les moteurs de recherche (titre, description et tout le contenu sans JavaScript)
+        .route("/", get(seo::home))
         .route("/champion/:key", get(seo::champion))
+        .route("/champion/:key/counters", get(seo::counters))
         .route("/champion/:key/:mode", get(seo::champion))
         .route("/champion/:key/:mode/:role", get(seo::champion))
         .route("/tierlist", get(seo::tierlist))
         .route("/tierlist/:mode", get(seo::tierlist))
-        .route("/matchups/:a/:b", get(seo::matchup))
-        .route("/matchups", get(seo::simple))
-        .route("/ladder", get(seo::simple))
-        .route("/studio", get(seo::simple))
-        .route("/pros", get(seo::simple))
-        .route("/conditions", get(seo::simple))
-        .route("/confidentialite", get(seo::simple))
+        .route("/tierlist/:mode/:role", get(seo::tierlist))
+        .route("/matchup/:pair/:role", get(seo::matchup_page))
+        .route("/matchup/:pair", get(seo::matchup_norole))
+        .route("/matchups/:a/:b", get(seo::matchup_old))
+        .route("/matchups", get(seo::matchups_hub))
+        .route("/ladder", get(seo::ladder))
+        .route("/studio", get(seo::studio))
+        .route("/pros", get(seo::pros))
+        .route("/conditions", get(seo::legal))
+        .route("/confidentialite", get(seo::legal))
+        .route("/a-propos", get(seo::about))
+        .route("/contact", get(seo::contact))
+        .route("/mentions-legales", get(seo::mentions))
+        .route("/about", get(|| async { (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, "/a-propos")]) }))
+        .route("/privacy", get(|| async { (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, "/confidentialite")]) }))
         .route("/robots.txt", get(seo::robots))
+        .route("/site.css", get(site_css))
+        .route("/favicon.ico", get(favicon_ico))
         .route("/sitemap.xml", get(seo::sitemap))
         .nest_service("/rec", tower_http::services::ServeDir::new(rec_dir()))
-        .fallback_service(tower_http::services::ServeDir::new(&web).fallback(tower_http::services::ServeFile::new(web.join("index.html"))))
+        .fallback_service(tower_http::services::ServeDir::new(&web).fallback(get(seo::spa).with_state(app.clone())))
+        .layer(axum::middleware::from_fn_with_state(app.clone(), ssr_cache))
         // pages de l'interface : toujours la derniere version (WebView2 garderait l'ancienne en cache)
         .layer(tower_http::set_header::SetResponseHeaderLayer::if_not_present(axum::http::header::CACHE_CONTROL, axum::http::HeaderValue::from_static("no-cache")))
+        .layer(axum::middleware::from_fn_with_state(app.clone(), site_headers))
         .layer(tower_http::compression::CompressionLayer::new())
         .layer(axum::middleware::from_fn(public_guard))
         .with_state(app);
@@ -895,6 +1161,8 @@ pub async fn serve(o: Opts) -> bool {
     if !o.quiet {
         println!("Laisse cette fenêtre ouverte tant que tu utilises le site. Ferme-la pour arrêter.");
     }
+    // langue : un routeur exterieur ramene /fr/... a /... AVANT le routage (un middleware du routeur passe apres)
+    let router = Router::new().fallback_service(router).layer(axum::middleware::from_fn(lang));
     let _ = axum::serve(listener, router).await;
     true
 }
@@ -907,6 +1175,20 @@ struct WQ {
 /// Les 20 premiers du classement sont verifies (une requete chacun, gardee 2 min) ; les parties trouvees sont completees.
 async fn watch(State(app): St, Query(q): Query<WQ>) -> Response {
     let region = platform(&q.region);
+    let key = format!("watch|{region}");
+    let (hit, stale) = swr_get(&key, Duration::from_secs(120));
+    if stale {
+        let (app, region, key) = (app.clone(), region.clone(), key.clone());
+        tokio::spawn(async move { swr_put(&key, watch_v(&app, &region).await) });
+    }
+    if let Some(v) = hit {
+        return Json(v).into_response();
+    }
+    let v = watch_v(&app, &region).await;
+    swr_put(&key, v.clone());
+    Json(v).into_response()
+}
+async fn watch_v(app: &Arc<App>, region: &str) -> Value {
     let plat = format!("{region}.api.riotgames.com");
     let ttl = Some(Duration::from_secs(1800));
     let pc = "/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5".to_string();
@@ -925,7 +1207,7 @@ async fn watch(State(app): St, Query(q): Query<WQ>) -> Response {
         .map(|(pu, _, _)| {
             let app = app.clone();
             let plat = plat.clone();
-            async move { app.riot.get(&plat, &format!("/lol/spectator/v5/active-games/by-summoner/{pu}"), Some(Duration::from_secs(120))).await.ok() }
+            async move { app.riot.get_low(&plat, &format!("/lol/spectator/v5/active-games/by-summoner/{pu}"), Some(Duration::from_secs(120))).await.ok() }
         })
         .buffered(5)
         .filter_map(|x| async move { x })
@@ -958,7 +1240,7 @@ async fn watch(State(app): St, Query(q): Query<WQ>) -> Response {
             "avgLp": if tops.is_empty() { 0 } else { tops.iter().sum::<i64>() / tops.len() as i64 }, "known": tops.len(), "participants": parts }));
     }
     games.sort_by(|a, b| b["known"].as_i64().cmp(&a["known"].as_i64()).then(b["avgLp"].as_i64().cmp(&a["avgLp"].as_i64())));
-    Json(json!({ "region": region, "games": games, "checked": top.len() })).into_response()
+    json!({ "region": region, "games": games, "checked": top.len() })
 }
 
 /// Videos enregistrees par ATM App (Videos\\ATM), avec leurs moments forts.
@@ -1032,7 +1314,7 @@ async fn rec_analyse(State(app): St, Query(q): Query<RecQ>) -> Response {
         }
     }
     let Some((_, id, m)) = best else {
-        return (StatusCode::NOT_FOUND, Json(json!({ "error": "Aucune partie de ton compte ne correspond à cette vidéo (partie personnalisée, entraînement ou autre compte ?)." }))).into_response();
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": i18n::t("Aucune partie de ton compte ne correspond à cette vidéo (partie personnalisée, entraînement ou autre compte ?).", "No game on your account matches this video (custom game, Practice Tool or another account?).") }))).into_response();
     };
     let tf = dir.join(format!("{id}.t.json"));
     let t = match std::fs::read_to_string(&tf).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
@@ -1066,13 +1348,16 @@ async fn rec_analyse(State(app): St, Query(q): Query<RecQ>) -> Response {
 struct MuQ {
     a: String,
     b: String,
+    role: Option<String>,
+    patch: Option<String>,
+    rank: Option<String>,
 }
 async fn matchup(State(app): St, Query(q): Query<MuQ>) -> Json<Value> {
     Json(app.tier.matchup(&q.a, &q.b))
 }
 /// Face-a-face complet + videos de ce matchup (dans les deux sens)
 async fn matchup2(State(app): St, Query(q): Query<MuQ>) -> Json<Value> {
-    let mut v = app.tier.matchup2(&q.a, &q.b, &app.dd);
+    let mut v = app.tier.matchup2_at(&q.a, &q.b, q.role.as_deref().filter(|r| tier::ROLES.contains(r)), q.patch.as_deref(), q.rank.as_deref(), &app.dd);
     if let Some(o) = v.as_object_mut() {
         let (a, b) = (o["a"].as_str().unwrap_or("").to_string(), o["b"].as_str().unwrap_or("").to_string());
         let eq = |x: &Value, y: &str| x.as_str().map(|s| s.eq_ignore_ascii_case(y)).unwrap_or(false);
@@ -1152,7 +1437,7 @@ async fn history(State(app): St, Query(q): Query<Q>) -> Response {
     };
     let puuid = acc["puuid"].as_str().unwrap_or("").to_string();
     if puuid.is_empty() {
-        return (StatusCode::NOT_FOUND, Json(json!({ "error": "Joueur introuvable." }))).into_response();
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": i18n::t("Joueur introuvable.", "Player not found.") }))).into_response();
     }
     // lance (ou relance toutes les 10 min) le telechargement
     let start = {
@@ -1211,7 +1496,7 @@ async fn history(State(app): St, Query(q): Query<Q>) -> Response {
     let st = app.hist.lock().unwrap().get(&puuid).cloned().unwrap_or_default();
     Json(json!({
         "games": n, "wins": w, "listed": st.listed || !ids.is_empty(), "total": ids.len().max(st.total), "loaded": n,
-        "running": st.running, "error": st.error, "since": if first_ts == i64::MAX { Value::Null } else { json!(first_ts) },
+        "running": st.running, "error": st.error.map(|e| e.message()), "since": if first_ts == i64::MAX { Value::Null } else { json!(first_ts) },
         "champs": cl, "roles": roles.into_iter().map(|(r, v)| (r, json!({ "g": v[0], "w": v[1] }))).collect::<serde_json::Map<String, Value>>(),
     }))
     .into_response()
@@ -1228,7 +1513,7 @@ async fn hist_job(app: Arc<App>, puuid: String, rg: &'static str) {
         let mut start = 0usize;
         loop {
             let path = format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?start={start}&count=100&queue={qid}");
-            match app.riot.get(&host, &path, None).await {
+            match app.riot.get_low(&host, &path, None).await {
                 Ok(v) => {
                     let page: Vec<String> = v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                     let mut stop = page.len() < 100;
@@ -1249,7 +1534,7 @@ async fn hist_job(app: Arc<App>, puuid: String, rg: &'static str) {
                 }
                 Err(e) => {
                     if let Some(h) = app.hist.lock().unwrap().get_mut(&puuid) {
-                        h.error = Some(e.message());
+                        h.error = Some(e);
                     }
                     break 'queues;
                 }
@@ -1292,6 +1577,7 @@ struct VQ {
 async fn videos_list(State(app): St, Query(q): Query<VQ>) -> Json<Value> {
     let list = app.videos.query(q.champ.as_deref(), q.vs.as_deref(), q.limit.unwrap_or(12).min(200));
     let (running, at, msg) = app.videos.state.lock().unwrap().clone();
+    let msg = videos::state_msg(&msg);
     let total = app.videos.list.lock().unwrap().len();
     Json(json!({ "videos": list, "total": total, "running": running, "ago": at.map(|t| t.elapsed().as_secs()), "msg": msg, "channels": app.videos.channels() }))
 }
@@ -1356,15 +1642,35 @@ struct LdQ {
 /// Classement : Challenger puis Grand maitre de la region, tries par LP. Les pseudos des 25 premiers sont cherches.
 async fn ladder(State(app): St, Query(q): Query<LdQ>) -> Response {
     let region = platform(&q.region);
-    let plat = format!("{region}.api.riotgames.com");
     let queue = if q.queue.as_deref() == Some("flex") { "RANKED_FLEX_SR" } else { "RANKED_SOLO_5x5" };
+    let key = format!("ladder|{region}|{queue}");
+    let (hit, stale) = swr_get(&key, Duration::from_secs(600));
+    if stale {
+        let (app, region, key) = (app.clone(), region.clone(), key.clone());
+        tokio::spawn(async move {
+            match ladder_v(&app, &region, queue).await {
+                Ok(v) => swr_put(&key, v),
+                Err(_) => swr_fail(&key),
+            }
+        });
+    }
+    if let Some(v) = hit {
+        return Json(v).into_response();
+    }
+    match ladder_v(&app, &region, queue).await {
+        Ok(v) => {
+            swr_put(&key, v.clone());
+            Json(v).into_response()
+        }
+        Err(e) => err(e),
+    }
+}
+async fn ladder_v(app: &Arc<App>, region: &str, queue: &'static str) -> Result<Value, RErr> {
+    let plat = format!("{region}.api.riotgames.com");
     let ttl = Some(Duration::from_secs(1800));
     let (pc, pg) = (format!("/lol/league/v4/challengerleagues/by-queue/{queue}"), format!("/lol/league/v4/grandmasterleagues/by-queue/{queue}"));
     let (c, g) = tokio::join!(app.riot.get(&plat, &pc, ttl), app.riot.get(&plat, &pg, ttl));
-    let c = match c {
-        Ok(v) => v,
-        Err(e) => return err(e),
-    };
+    let c = c?;
     let mut rows: Vec<Value> = vec![];
     for (lg, tier) in [(&c, "CHALLENGER"), (g.as_ref().unwrap_or(&Value::Null), "GRANDMASTER")] {
         for e in lg["entries"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
@@ -1373,10 +1679,11 @@ async fn ladder(State(app): St, Query(q): Query<LdQ>) -> Response {
     }
     rows.sort_by(|a, b| b["lp"].as_i64().cmp(&a["lp"].as_i64()));
     rows.truncate(100);
-    let rg = regional(&region);
+    let rg = regional(region);
     let named: Vec<Value> = stream::iter(rows.into_iter().enumerate())
         .map(|(n, mut r)| {
             let app = app.clone();
+            let region_p = region.to_string();
             async move {
                 let pu = r["puuid"].as_str().unwrap_or("").to_string();
                 if let Some(p) = app.players.by_puuid(&pu) {
@@ -1384,9 +1691,15 @@ async fn ladder(State(app): St, Query(q): Query<LdQ>) -> Response {
                     r["tag"] = json!(p.tag);
                     r["icon"] = json!(p.icon);
                 } else if n < 25 && !pu.is_empty() {
-                    if let Ok(a) = app.riot.get(&format!("{rg}.api.riotgames.com"), &format!("/riot/account/v1/accounts/by-puuid/{pu}"), Some(Duration::from_secs(86400))).await {
+                    if let Ok(a) = app.riot.get_low(&format!("{rg}.api.riotgames.com"), &format!("/riot/account/v1/accounts/by-puuid/{pu}"), Some(Duration::from_secs(86400))).await {
                         r["name"] = a["gameName"].clone();
                         r["tag"] = a["tagLine"].clone();
+                    }
+                }
+                // photo de profil des 25 premiers (gardee 24 h : elle change rarement)
+                if r["icon"].is_null() && n < 25 && !pu.is_empty() {
+                    if let Ok(sm) = app.riot.get_low(&format!("{region_p}.api.riotgames.com"), &format!("/lol/summoner/v4/summoners/by-puuid/{pu}"), Some(Duration::from_secs(86400))).await {
+                        r["icon"] = sm["profileIconId"].clone();
                     }
                 }
                 r
@@ -1395,11 +1708,130 @@ async fn ladder(State(app): St, Query(q): Query<LdQ>) -> Response {
         .buffered(5)
         .collect()
         .await;
-    Json(json!({ "region": region, "queue": queue, "rows": named })).into_response()
+    Ok(json!({ "region": region, "queue": queue, "rows": named }))
+}
+
+/// Reponses gardees en memoire (classement 10 min, « Regarder » 2 min) : servies tout de suite,
+/// recalculees en arriere-plan une fois perimees. (instant, valeur, recalcul en cours)
+static SWR: std::sync::OnceLock<Mutex<HashMap<String, (Instant, Value, bool)>>> = std::sync::OnceLock::new();
+fn swr_map() -> &'static Mutex<HashMap<String, (Instant, Value, bool)>> {
+    SWR.get_or_init(Default::default)
+}
+/// (valeur gardee, a recalculer maintenant) ; « a recalculer » n'est vrai qu'une fois par peremption
+fn swr_get(key: &str, ttl: Duration) -> (Option<Value>, bool) {
+    let mut m = swr_map().lock().unwrap();
+    match m.get_mut(key) {
+        Some(e) => {
+            let stale = e.0.elapsed() >= ttl && !e.2;
+            if stale {
+                e.2 = true;
+            }
+            (Some(e.1.clone()), stale)
+        }
+        None => (None, false),
+    }
+}
+/// classement Solo/Duo d'un serveur s'il est deja en cache (accueil : onglets KR / NA), sans le relire chez Riot
+pub(crate) fn ladder_cached(region: &str) -> Option<Value> {
+    swr_map().lock().unwrap().get(&format!("ladder|{region}|RANKED_SOLO_5x5")).map(|e| e.1.clone())
+}
+fn swr_put(key: &str, v: Value) {
+    swr_map().lock().unwrap().insert(key.to_string(), (Instant::now(), v, false));
+}
+fn swr_fail(key: &str) {
+    if let Some(e) = swr_map().lock().unwrap().get_mut(key) {
+        e.2 = false;
+    }
+}
+
+/// Pages HTML rendues par le serveur (et sitemap) gardees en memoire 5 min, videes quand la version des donnees
+/// du jeu ou index.html change. Collector reecrit stats.json toutes les 30 a 60 s : vider a chaque sauvegarde
+/// reviendrait a ne rien garder, et des statistiques vieilles de 5 min au plus restent justes.
+async fn ssr_cache(State(app): St, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    type Entry = (Instant, StatusCode, axum::http::HeaderMap, axum::body::Bytes);
+    static C: std::sync::OnceLock<Mutex<(String, HashMap<String, Entry>)>> = std::sync::OnceLock::new();
+    let p = req.uri().path();
+    if req.method() != axum::http::Method::GET || p.starts_with("/api") || p.starts_with("/rec") {
+        return next.run(req).await;
+    }
+    let mtime = |f: PathBuf| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+    let ver = format!("{}|{:?}|{}", *app.dd.version.read().unwrap(), mtime(app.web.join("index.html")), seo::asset_ver(&app.web));
+    // les adresses des pages ne dependent que de l'origine (fixe en ligne), pas du header Host
+    let key = format!("{}|{}|{}", seo::origin(req.headers()), i18n::prefix(), req.uri());
+    let c = C.get_or_init(Default::default);
+    {
+        let mut g = c.lock().unwrap();
+        if g.0 != ver {
+            *g = (ver.clone(), HashMap::new());
+        }
+        if let Some((at, code, hd, b)) = g.1.get(&key) {
+            if at.elapsed() < Duration::from_secs(300) {
+                return (*code, hd.clone(), b.clone()).into_response();
+            }
+        }
+    }
+    let res = next.run(req).await;
+    let ct = res.headers().get(header::CONTENT_TYPE).cloned();
+    // page rendue avant que ses donnees de fond soient pretes (x-atm-partial) : jamais gardee
+    let cacheable = matches!(res.status(), StatusCode::OK | StatusCode::NOT_FOUND)
+        && !res.headers().contains_key("x-atm-partial")
+        && ct.as_ref().and_then(|v| v.to_str().ok()).map(|t| t.starts_with("text/html") || t.starts_with("application/xml")).unwrap_or(false);
+    if !cacheable {
+        return res;
+    }
+    let (parts, body) = res.into_parts();
+    let Ok(b) = axum::body::to_bytes(body, 8 << 20).await else { return StatusCode::INTERNAL_SERVER_ERROR.into_response() };
+    {
+        let mut g = c.lock().unwrap();
+        if g.0 == ver {
+            if g.1.len() > 3000 {
+                g.1.clear();
+            }
+            g.1.insert(key, (Instant::now(), parts.status, parts.headers.clone(), b.clone()));
+        }
+    }
+    Response::from_parts(parts, axum::body::Body::from(b))
+}
+
+/// Langue : anglais a la racine (/tierlist), francais sous /fr (/fr/tierlist), servis par les memes routes
+/// (i18n.rs). Les anciennes adresses anglaises /en/... renvoient en 301 vers la racine. Les appels de l'interface
+/// envoient `x-lang` (fr ou en) ; un appel /api sans en-tete (overlay en jeu) reste en francais. Les redirections
+/// d'une page francaise restent sous /fr.
+async fn lang(mut req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let p = req.uri().path().to_string();
+    let q = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+    if p == "/en" || p.starts_with("/en/") {
+        let rest = if p == "/en" { "/" } else { &p[3..] };
+        return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, format!("{rest}{q}"))]).into_response();
+    }
+    let fr_path = p == "/fr" || p.starts_with("/fr/");
+    let api = p.starts_with("/api");
+    let en = match req.headers().get("x-lang").and_then(|v| v.to_str().ok()) {
+        Some("en") => true,
+        Some("fr") => false,
+        _ => !fr_path && !api,
+    };
+    if fr_path {
+        let rest = if p == "/fr" { "/" } else { &p[3..] };
+        if let Ok(u) = format!("{rest}{q}").parse() {
+            *req.uri_mut() = u;
+        }
+    }
+    let mut res = i18n::scope(en, next.run(req)).await;
+    if fr_path {
+        let to = res.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).filter(|l| l.starts_with('/') && !l.starts_with("//")).map(i18n::fr_path);
+        if let Some(v) = to.and_then(|t| axum::http::HeaderValue::from_str(&t).ok()) {
+            res.headers_mut().insert(header::LOCATION, v);
+        }
+    }
+    if api {
+        res.headers_mut().append(header::VARY, axum::http::HeaderValue::from_static("x-lang"));
+    }
+    res
 }
 
 /// Visiteur venu d'Internet (via Cloudflare ou un autre domaine que localhost) ?
-fn is_public(h: &axum::http::HeaderMap) -> bool {
+pub(crate) fn is_public(h: &axum::http::HeaderMap) -> bool {
     if h.contains_key("cf-connecting-ip") || h.contains_key("x-forwarded-for") {
         return true;
     }
@@ -1417,8 +1849,78 @@ async fn public_guard(req: axum::extract::Request, next: axum::middleware::Next)
             || (p == "/api/live" && req.uri().query().unwrap_or("").split('&').any(|kv| kv == "local=1"))
             || (p.starts_with("/api/prefs") && req.method() != axum::http::Method::GET);
         if private {
-            return (StatusCode::NOT_FOUND, "Introuvable").into_response();
+            return (StatusCode::NOT_FOUND, i18n::t("Introuvable", "Not found")).into_response();
         }
     }
     next.run(req).await
+}
+
+/// Les feuilles de style en une seule requete : les jetons (tokens.css) puis les composants (ui.css)
+async fn site_css(State(app): St) -> Response {
+    let css: String = seo::CSS_FILES.iter().map(|f| std::fs::read_to_string(app.web.join(f)).unwrap_or_default()).collect::<Vec<_>>().join("
+");
+    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], css).into_response()
+}
+/// /favicon.ico demande d'office par les navigateurs et les robots : la meme image que /favicon.png
+async fn favicon_ico(State(app): St) -> Response {
+    match std::fs::read(app.web.join("favicon.png")) {
+        Ok(b) => ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], b).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// Adresses canoniques (une seule redirection 301), cache des fichiers statiques et en-tetes de securite
+async fn site_headers(State(app): St, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    use axum::http::HeaderValue;
+    let path = req.uri().path().to_string();
+    let get = req.method() == axum::http::Method::GET || req.method() == axum::http::Method::HEAD;
+    if get && !path.starts_with("/api/") && !path.starts_with("/rec") {
+        let champ = |k: &str| {
+            let t = app.tier.tierlist("ranked", None, &app.dd);
+            t["champs"].as_array().and_then(|a| a.iter().filter_map(|c| c["key"].as_str()).find(|x| x.eq_ignore_ascii_case(k)).map(String::from))
+        };
+        let lookup: &dyn Fn(&str) -> Option<String> = if path.starts_with("/champion/") { &champ } else { &|_| None };
+        let mut to = seo::canon_path(&path, lookup);
+        // /champion/X/ranked/ROLE au poste principal du champion = /champion/X (meme page) : 301, dans le meme saut
+        {
+            let t = to.clone().unwrap_or_else(|| path.clone());
+            let seg: Vec<&str> = t.trim_matches('/').split('/').collect();
+            if let ["champion", k, "ranked", r] = seg.as_slice() {
+                let main = app.tier.champion(k, "ranked", None, &app.dd).map(|d| d["entry"]["role"].as_str() == Some(*r)).unwrap_or(false);
+                if main {
+                    to = Some(format!("/champion/{k}"));
+                }
+            }
+        }
+        if let Some(to) = to {
+            let to = match req.uri().query() {
+                Some(q) => format!("{to}?{q}"),
+                None => to,
+            };
+            return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, to)]).into_response();
+        }
+        if seo::unknown_sub(&path) {
+            return seo::not_found(&app, req.headers());
+        }
+    }
+    let versioned = req.uri().query().map(|q| q.split('&').any(|kv| kv.starts_with("v="))).unwrap_or(false);
+    let https = seo::origin(req.headers()).starts_with("https://");
+    let mut res = next.run(req).await;
+    let ok = res.status() == StatusCode::OK;
+    let h = res.headers_mut();
+    let ct = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let file = !path.starts_with("/api/") && !path.starts_with("/rec") && !ct.starts_with("text/html") && !ct.starts_with("application/xml") && !ct.starts_with("text/plain");
+    if ok && file {
+        // fichiers versionnes (?v=, mis par le serveur dans index.html) et polices : jamais modifies a la meme adresse
+        let cc = if versioned || path.starts_with("/fonts/") { "public, max-age=31536000, immutable" } else { "public, max-age=86400" };
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cc));
+    }
+    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert("referrer-policy", HeaderValue::from_static("strict-origin-when-cross-origin"));
+    h.insert("x-frame-options", HeaderValue::from_static("SAMEORIGIN"));
+    h.insert("content-security-policy", HeaderValue::from_static("frame-ancestors 'self'"));
+    if https {
+        h.insert("strict-transport-security", HeaderValue::from_static("max-age=31536000"));
+    }
+    res
 }

@@ -15,9 +15,16 @@ fn f(v: &Value) -> f64 {
 /// Note /100 de chaque joueur, facon DPM : la performance (percentile dans la partie sur KDA, participation,
 /// part des degats, or/min, vision/min, CS/min, ecart d'or a 15 min, degats aux objectifs) compte pour 55 points,
 /// la victoire pour 40. Une donnee absente (pas de timeline) compte comme moyenne.
+/// Partie annulee (remake) : moins de 3 min 30 de jeu, ou aucune statistique de fin de partie (tout a zero).
+/// Une telle partie n'a ni note, ni MVP / ACE, ni place. Seule regle, utilisee par la page de partie et le profil.
+pub const REMAKE_SECS: f64 = 210.0;
+pub fn is_remake(ps: &[Value], secs: f64) -> bool {
+    secs < REMAKE_SECS || ps.iter().all(|p| i(&p["k"]) + i(&p["d"]) + i(&p["a"]) + i(&p["cs"]) + i(&p["dmg"]) == 0)
+}
+/// Notes de la partie ; vide pour une partie annulee (voir is_remake).
 pub fn scores(ps: &[Value], mins: f64) -> Vec<(i64, bool, bool, usize)> {
     let n = ps.len();
-    if n == 0 {
+    if n == 0 || is_remake(ps, mins * 60.0) {
         return vec![];
     }
     let team_k = |t: i64| ps.iter().filter(|p| i(&p["team"]) == t).map(|p| i(&p["k"])).sum::<i64>().max(1) as f64;
@@ -81,6 +88,32 @@ const PINGS: [(&str, &str); 10] = [
     ("pushPings", "push"),
     ("holdPings", "attendre"),
 ];
+/// libelles anglais des pings (le detail garde sur le disque reste en francais, traduit a la lecture)
+const PINGS_EN: [(&str, &str); 10] = [
+    ("all-in", "all-in"),
+    ("aide", "assist me"),
+    ("disparu", "enemy missing"),
+    ("en route", "on my way"),
+    ("repli", "retreat"),
+    ("danger", "danger"),
+    ("vision ennemie", "enemy vision"),
+    ("besoin de vision", "need vision"),
+    ("push", "push"),
+    ("attendre", "hold"),
+];
+/// pings du detail dans la langue de la requete
+fn localize(mut v: Value) -> Value {
+    if !crate::i18n::en() {
+        return v;
+    }
+    for p in v["players"].as_array_mut().into_iter().flatten() {
+        if let Some(o) = p["pings"].as_object() {
+            let en: Map<String, Value> = o.iter().map(|(k, n)| (PINGS_EN.iter().find(|x| x.0 == k).map(|x| x.1).unwrap_or(k).to_string(), n.clone())).collect();
+            p["pings"] = Value::Object(en);
+        }
+    }
+    v
+}
 
 pub fn build(id: &str, m: &Value, tl: Option<&Value>) -> Value {
     let info = &m["info"];
@@ -192,7 +225,9 @@ pub fn build(id: &str, m: &Value, tl: Option<&Value>) -> Value {
                 "lvl2First": match (p["lvl2"].as_i64(), o["lvl2"].as_i64()) { (Some(a), Some(b)) => json!(a < b), _ => Value::Null } });
         }
     }
-    let sc = scores(&ps, mins);
+    // partie annulee : pas de note (la duree reelle compte, `mins` est plafonnee a 1 minute au minimum)
+    let remake = is_remake(&ps, dur);
+    let sc = if remake { vec![] } else { scores(&ps, mins) };
     let tot = |ps: &Vec<Value>, t: i64, k: &str| ps.iter().filter(|p| i(&p["team"]) == t).map(|p| i(&p[k])).sum::<i64>().max(1) as f64;
     let snapshot = ps.clone();
     for (n, p) in ps.iter_mut().enumerate() {
@@ -202,10 +237,12 @@ pub fn build(id: &str, m: &Value, tl: Option<&Value>) -> Value {
         p["dshare"] = json!((i(&p["dmg"]) as f64 * 100.0 / tot(&snapshot, t, "dmg")).round());
         p["gshare"] = json!((i(&p["gold"]) as f64 * 100.0 / tot(&snapshot, t, "gold")).round());
         p["tshare"] = json!((i(&p["taken"]) as f64 * 100.0 / tot(&snapshot, t, "taken")).round());
-        p["score"] = json!(sc[n].0);
-        p["mvp"] = json!(sc[n].1);
-        p["ace"] = json!(sc[n].2);
-        p["place"] = json!(sc[n].3);
+        if let Some(x) = sc.get(n) {
+            p["score"] = json!(x.0);
+            p["mvp"] = json!(x.1);
+            p["ace"] = json!(x.2);
+            p["place"] = json!(x.3);
+        }
     }
     let teams: Vec<Value> = info["teams"]
         .as_array()
@@ -227,7 +264,7 @@ pub fn build(id: &str, m: &Value, tl: Option<&Value>) -> Value {
             })
         })
         .collect();
-    json!({ "id": id, "queue": i(&info["queueId"]), "dur": dur, "ts": i(&info["gameStartTimestamp"]), "mins": mins, "timeline": tl.is_some(), "teams": teams, "players": ps })
+    json!({ "id": id, "queue": i(&info["queueId"]), "dur": dur, "ts": i(&info["gameStartTimestamp"]), "mins": mins, "timeline": tl.is_some(), "remake": remake, "teams": teams, "players": ps })
 }
 
 pub struct Details {
@@ -244,7 +281,7 @@ impl Details {
         }
         let file = self.dir.join("d").join(format!("{id}.v2.json")); // v2 : note facon DPM
         if let Some(v) = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
-            return Ok(v);
+            return Ok(localize(v));
         }
         let host = format!("{regional}.api.riotgames.com");
         let (pm, pt) = (format!("/lol/match/v5/matches/{id}"), format!("/lol/match/v5/matches/{id}/timeline"));
@@ -255,7 +292,7 @@ impl Details {
         if !riot.demo && t.is_some() {
             let _ = std::fs::write(&file, v.to_string());
         }
-        Ok(v)
+        Ok(localize(v))
     }
 }
 
@@ -275,5 +312,23 @@ mod tests {
         assert!(ps[0]["lane"]["gd15"].is_i64());
         assert_eq!(d["teams"].as_array().unwrap().len(), 2);
         println!("{}", serde_json::to_string(&ps[0]).unwrap());
+        assert_eq!(d["remake"], false);
+    }
+    #[test]
+    fn pings_anglais() {
+        let v = json!({ "players": [{ "pings": { "aide": 2, "besoin de vision": 1 } }] });
+        assert_eq!(localize(v.clone())["players"][0]["pings"]["aide"], 2);
+        let e = crate::i18n::sync_scope(true, || localize(v));
+        assert_eq!(e["players"][0]["pings"]["assist me"], 2);
+        assert_eq!(e["players"][0]["pings"]["need vision"], 1);
+    }
+    #[test]
+    fn remake_sans_note() {
+        let p = |k: i64, cs: i64, win: bool| json!({ "team": if win { 200 } else { 100 }, "k": k, "d": 0, "a": 0, "cs": cs, "dmg": 0, "gold": 500, "vision": 0, "win": win });
+        let zero: Vec<Value> = (0..10).map(|n| p(0, 0, n >= 5)).collect();
+        assert!(is_remake(&zero, 1500.0) && scores(&zero, 25.0).is_empty());
+        let short: Vec<Value> = (0..10).map(|n| p(1, 10, n >= 5)).collect();
+        assert!(is_remake(&short, 20.0) && !is_remake(&short, 1500.0));
+        assert_eq!(scores(&short, 25.0).len(), 10);
     }
 }

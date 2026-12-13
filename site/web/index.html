@@ -6,59 +6,81 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ATMapp : stats, builds et overlay League of Legends</title>
 <meta name="description" content="ATMapp : profils de joueurs, tierlist, builds, runes, matchups et overlay en jeu pour League of Legends. Données des parties classées, mises à jour chaque jour.">
-<link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css">
-<link rel="stylesheet" href="/client.css">
-<link rel="stylesheet" href="/theme.css">
-<link rel="stylesheet" href="/design.css">
-  <link rel="icon" type="image/png" href="/favicon.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ATMapp","inLanguage":"fr","description":"Stats, builds, tierlist, matchups et overlay en jeu pour League of Legends."}</script>
+<script>/* appli Windows (Tauri) ou site ouvert sur ce PC : barre laterale ; site en ligne : barre du haut. Avant le premier affichage. */
+if (window.__TAURI__ || window.__TAURI_INTERNALS__ || /^(127\.|localhost$|\[::1\])/.test(location.hostname)) document.documentElement.classList.add('app');</script>
+<link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
-<aside class="side" aria-label="Navigation">
-  <a class="brand" href="#/" aria-label="ATMapp, accueil"><img class="brand-full" src="/logo-full.png" alt="ATMapp" width="168" height="32"></a>
-  <nav>
-    <span class="grp">Toi</span>
-    <a href="#/" data-nav="dash"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
-    <a href="#/" id="nav-me" class="sub" hidden></a>
-    <a href="#/live/local" data-nav="live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2l1.4-1.4a8 8 0 0 1 0-11.4zm14.2 0-1.4 1.4a8 8 0 0 1 0 11.4l1.4 1.4a10 10 0 0 0 0-14.2z"/></svg>Partie en direct</a>
-    <a href="#/champselect" data-nav="champselect"><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm-8 19a8 8 0 0 1 16 0z"/></svg>Sélection</a>
-    <a href="#/recordings" data-nav="recordings"><svg viewBox="0 0 24 24"><path d="M3 6h13v12H3zm14 4 4-3v10l-4-3z"/></svg>Enregistrements</a>
-    <span class="grp">Méta</span>
-    <a href="#/tierlist" data-nav="tierlist"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Tierlist &amp; Builds</a>
-    <a href="#/matchups" data-nav="matchups"><svg viewBox="0 0 24 24"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Matchups</a>
-    <a href="#/ladder" data-nav="ladder"><svg viewBox="0 0 24 24"><path d="M7 4h10v3a5 5 0 0 1-4 4.9V15h3v2H8v-2h3v-3.1A5 5 0 0 1 7 7zM4 5h2v2a3 3 0 0 1-2-2zm14 0h2a3 3 0 0 1-2 2zM8 19h8v2H8z"/></svg>Classements</a>
-    <a href="#/studio" data-nav="studio"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zm9 1.5V8h3.5zM8 17h2v-5H8zm3 0h2V9h-2zm3 0h2v-3h-2z"/></svg>Statistiques</a>
-    <a href="#/pros" data-nav="pros"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg>Équipes pros</a>
-    <span class="grp">Explorer</span>
-    <a href="#/search" data-nav="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Chercher un joueur</a>
-    <a href="#/multi" data-nav="multi"><svg viewBox="0 0 24 24"><path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20a7 7 0 0 1 14 0zm14.5 0a8.9 8.9 0 0 0-2.3-5.6A5.5 5.5 0 0 1 22 20z"/></svg>Recherche multiple</a>
-    <a href="#/duel" data-nav="duel"><svg viewBox="0 0 24 24"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Duel</a>
-    <a href="#/watch" data-nav="watch"><svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/></svg>Regarder</a>
-    <a href="#/collections" data-nav="collections"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>Collections</a>
-    <span class="grp">Réglages</span>
-    <a href="#/overlays" data-nav="overlays"><svg viewBox="0 0 24 24"><path d="M3 5h8v6H3zm10 0h8v4h-8zM3 13h8v6H3zm10-2h8v8h-8z"/></svg>Overlays</a>
-    <a href="#/settings" data-nav="settings"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8.9 5-.1-2-2.2-.5a7 7 0 0 0-.8-1.8l1.2-1.9-1.4-1.4-1.9 1.2a7 7 0 0 0-1.8-.8L13.5 3h-2l-.5 2.2a7 7 0 0 0-1.8.8L7.3 4.8 5.9 6.2l1.2 1.9a7 7 0 0 0-.8 1.8L4 10.5v2l2.2.5c.2.6.4 1.2.8 1.8l-1.2 1.9 1.4 1.4 1.9-1.2c.6.4 1.2.6 1.8.8l.5 2.2h2l.5-2.2c.6-.2 1.2-.4 1.8-.8l1.9 1.2 1.4-1.4-1.2-1.9c.4-.6.6-1.2.8-1.8z"/></svg>Application</a>
-  </nav>
-  <div id="acct"></div>
-</aside>
-<div class="shell">
-  <header class="top">
-    <button id="nav-menu" class="nav-menu" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor"/></svg></button>
-    <div class="navb"><button id="nav-back" type="button" aria-label="Page précédente">‹</button><button id="nav-fwd" type="button" aria-label="Page suivante">›</button><button id="nav-reload" type="button" aria-label="Recharger la page">↻</button></div>
-    <form class="mini-search" id="topSearch" autocomplete="off">
-      <select name="region" aria-label="Serveur"></select>
-      <input name="id" placeholder="Rechercher un joueur : Pseudo#TAG" aria-label="Riot ID"><kbd>Ctrl K</kbd>
-      <button type="submit">Analyser</button>
-    </form>
-  </header>
-  <div id="banner" hidden></div>
-  <div id="navbar" aria-hidden="true"></div>
-  <main id="view" class="pg-in" tabindex="-1"></main>
-  <footer class="foot">ATMapp n'est ni approuvé ni soutenu par Riot Games et ne reflète pas l'avis de Riot Games ni de quiconque participe officiellement à la production ou à la gestion de ses propriétés. Riot Games et toutes les propriétés associées sont des marques commerciales ou déposées de Riot Games, Inc. Les statistiques sont calculées à partir des parties publiques.<br><a href="#/conditions">Conditions d'utilisation</a> · <a href="#/confidentialite">Confidentialité</a></footer>
-</div>
-<script src="/app.js"></script>
-<script src="/client.js"></script>
+<a class="a-skip" href="#view">Aller au contenu</a>
+<header class="a-top">
+  <button id="nav-menu" class="a-burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="a-nav"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor"/></svg></button>
+  <a class="a-brand" href="/" aria-label="ATMapp, accueil"><img src="/logo-full.png" alt="ATMapp" width="168" height="32"></a>
+  <div class="a-hist"><button id="nav-back" type="button" aria-label="Page précédente">‹</button><button id="nav-fwd" type="button" aria-label="Page suivante">›</button><button id="nav-reload" type="button" aria-label="Recharger la page">↻</button></div>
+  <form class="a-search" id="topSearch" autocomplete="off" role="search">
+    <button class="a-search-go" type="submit" aria-label="Rechercher"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" fill="currentColor"/></svg></button>
+    <input name="id" placeholder="Joueur#TAG, champion, équipe pro" aria-label="Rechercher un joueur, un champion ou une équipe">
+    <select name="region" aria-label="Serveur"></select>
+    <kbd>Ctrl K</kbd>
+  </form>
+  <div id="acct" class="a-acct"></div>
+</header>
+<nav class="a-nav" id="a-nav" aria-label="Navigation">
+  <div class="a-nav-g a-nav-app">
+    <span class="a-grp">Toi</span>
+    <a href="/" data-nav="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+    <a href="/" id="nav-me" class="sub" hidden></a>
+    <a href="/champselect" data-nav="champselect" class="a-apponly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm-8 19a8 8 0 0 1 16 0z"/></svg>Sélection</a>
+    <a href="/recordings" data-nav="recordings" class="a-apponly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v12H3zm14 4 4-3v10l-4-3z"/></svg>Enregistrements</a>
+  </div>
+  <div class="a-nav-g a-nav-meta">
+    <span class="a-grp">Méta</span>
+    <a href="/tierlist" data-nav="tierlist" class="a-railonly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Tier list</a>
+    <details class="a-dd a-pubonly"><summary>Tier list</summary><div class="a-dd-l">
+      <a href="/tierlist" data-nav="tierlist"><span class="a-dd-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg></span><span><b>Tier list</b><small>Les champions de chaque poste, notés sur les parties classées</small></span></a>
+      <a href="/tierlist/aram"><span class="a-dd-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16v2H4zM6 6l3 9h6l3-9-4 3-2-5-2 5z"/></svg></span><span><b>ARAM</b><small>La file Abîme hurlant, au taux de victoire</small></span></a>
+      <a href="/tierlist/arena"><span class="a-dd-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg></span><span><b>Arena</b><small>Les duos, à la place moyenne</small></span></a>
+    </div></details>
+    <a href="/matchups" data-nav="matchups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Matchups</a>
+    <a href="/ladder" data-nav="ladder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-4 4.9V15h3v2H8v-2h3v-3.1A5 5 0 0 1 7 7zM4 5h2v2a3 3 0 0 1-2-2zm14 0h2a3 3 0 0 1-2 2zM8 19h8v2H8z"/></svg>Classement</a>
+    <a href="/studio" data-nav="studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zm9 1.5V8h3.5zM8 17h2v-5H8zm3 0h2V9h-2zm3 0h2v-3h-2z"/></svg>Stats du patch</a>
+    <a href="/pros" data-nav="pros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg>Équipes pros</a>
+  </div>
+  <details class="a-nav-g a-tools">
+    <summary>Outils</summary>
+    <div class="a-tools-l">
+      <span class="a-grp">Outils</span>
+      <a href="/live/local" data-nav="live"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2l1.4-1.4a8 8 0 0 1 0-11.4zm14.2 0-1.4 1.4a8 8 0 0 1 0 11.4l1.4 1.4a10 10 0 0 0 0-14.2z"/></svg>Partie en direct</a>
+      <a href="/multi" data-nav="multi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20a7 7 0 0 1 14 0zm14.5 0a8.9 8.9 0 0 0-2.3-5.6A5.5 5.5 0 0 1 22 20z"/></svg>Recherche multiple</a>
+      <a href="/duel" data-nav="duel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Duel</a>
+      <a href="/watch" data-nav="watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/></svg>Regarder</a>
+      <a href="/search" data-nav="search" class="a-nav-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Chercher un joueur</a>
+      <a href="/collections" data-nav="collections" class="a-apponly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>Collections</a>
+    </div>
+  </details>
+  <div class="a-nav-g a-nav-app">
+    <span class="a-grp">Réglages</span>
+    <a href="/overlays" data-nav="overlays" class="a-apponly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v6H3zm10 0h8v4h-8zM3 13h8v6H3zm10-2h8v8h-8z"/></svg>Overlays</a>
+    <a href="/settings" data-nav="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8.9 5-.1-2-2.2-.5a7 7 0 0 0-.8-1.8l1.2-1.9-1.4-1.4-1.9 1.2a7 7 0 0 0-1.8-.8L13.5 3h-2l-.5 2.2a7 7 0 0 0-1.8.8L7.3 4.8 5.9 6.2l1.2 1.9a7 7 0 0 0-.8 1.8L4 10.5v2l2.2.5c.2.6.4 1.2.8 1.8l-1.2 1.9 1.4 1.4 1.9-1.2c.6.4 1.2.6 1.8.8l.5 2.2h2l.5-2.2c.6-.2 1.2-.4 1.8-.8l1.9 1.2 1.4-1.4-1.2-1.9c.4-.6.6-1.2.8-1.8z"/></svg>Application</a>
+  </div>
+  <div class="a-nav-g a-nav-app">
+    <span class="a-grp">ATMapp</span>
+    <a href="/a-propos" data-nav="a-propos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 8v7h2v-7zm0-3v2h2V7z"/></svg>À propos</a>
+    <a href="/contact" data-nav="contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zm2 2v.5l7 4.5 7-4.5V7zm0 2.9V17h14V9.9l-7 4.5z"/></svg>Contact</a>
+  </div>
+</nav>
+<div id="banner" hidden></div>
+<div id="navbar" aria-hidden="true"></div>
+<main id="view" class="pg-in" tabindex="-1"></main>
+<footer class="a-foot"><p>ATMapp n'est ni approuvé ni soutenu par Riot Games et ne reflète pas l'avis de Riot Games ni de quiconque participe officiellement à la production ou à la gestion de ses propriétés. Riot Games et toutes les propriétés associées sont des marques commerciales ou déposées de Riot Games, Inc. Les statistiques sont calculées à partir des parties publiques.</p>
+<p><a href="/a-propos">À propos</a> · <a href="/contact">Contact</a> · <a href="/conditions">Conditions d'utilisation</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/mentions-legales">Mentions légales</a></p></footer>
+<script>/* site en ligne, ecran large : le menu prend la ligne du logo, la recherche passe dessous (maquette 2026-12-13) ; ecran etroit et appli : ordre d'origine */
+(function(){var d=document;if(d.documentElement.classList.contains('app'))return;var t=d.querySelector('.a-top'),n=d.getElementById('a-nav'),f=d.getElementById('topSearch'),a=d.getElementById('acct');if(!t||!n||!f||!a)return;
+var r=d.createElement('div');r.className='a-srow';n.after(r);var m=matchMedia('(min-width: 900px)');
+function place(){if(m.matches){t.insertBefore(n,a);r.appendChild(f);}else{t.after(n);t.insertBefore(f,a);}}
+place();m.addEventListener('change',place);})();</script>
+<script defer src="/app.js"></script>
+<script defer src="/client.js"></script>
 </body>
 </html>
