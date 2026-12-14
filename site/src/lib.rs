@@ -410,6 +410,10 @@ async fn assemble(app: &Arc<App>, head: &Value, ids: &[String], pending: usize) 
             let region_s = region.clone();
             async move {
                 let Ok(m) = app.store.game(&app.riot, rg, &id).await else { return (None, vec![]) };
+                // regle Riot : pas d'historique public des parties personnalisees (file 0) sans accord du joueur
+                if m.queue == 0 {
+                    return (None, vec![]);
+                }
                 for p in &m.p {
                     app.players.seen(&p.name, &p.tag, &p.puuid, &region_s, m.ts / 1000);
                 }
@@ -1597,10 +1601,12 @@ struct MQ {
     region: Option<String>,
 }
 /// Detail complet d'une partie (tableau des scores, loadout, toutes les stats).
-async fn match_detail(State(app): St, Path(id): Path<String>, Query(q): Query<MQ>) -> Response {
+async fn match_detail(State(app): St, h: axum::http::HeaderMap, Path(id): Path<String>, Query(q): Query<MQ>) -> Response {
     let region = platform(&q.region);
     mark_busy(&app);
     match app.details.get(&app.riot, regional(&region), &id).await {
+        // regle Riot : une partie personnalisee (file 0) n'est pas affichee publiquement ; l'appli du PC la garde
+        Ok(v) if v["queue"] == 0 && is_public(&h) => (StatusCode::NOT_FOUND, Json(json!({ "error": i18n::t("Partie personnalisée non affichée.", "Custom games are not shown.") }))).into_response(),
         Ok(v) => Json(v).into_response(),
         Err(e) => err(e),
     }
