@@ -47,13 +47,38 @@ pub fn prefix() -> &'static str {
     t("", "/en")
 }
 
-/// adresse interne dans la langue de la requete : "/tierlist" -> "/fr/tierlist" en francais
+/// pages fixes : (route interne et adresse francaise, adresse anglaise). Les autres pages ont la meme adresse
+/// dans les deux langues. Le middleware `lang` sert l'adresse anglaise et renvoie l'autre en 301.
+pub const SLUGS: [(&str, &str); 4] = [("/a-propos", "/about"), ("/conditions", "/terms"), ("/confidentialite", "/privacy"), ("/mentions-legales", "/legal")];
+
+/// adresse anglaise d'une page : "/a-propos" -> "/about", "/tierlist" -> "/tierlist"
+pub fn en_path(path: &str) -> String {
+    SLUGS.iter().find(|(f, _)| *f == path).map_or(path, |(_, e)| e).to_string()
+}
+
+/// route interne d'une adresse anglaise de page fixe : "/about" -> Some("/a-propos")
+pub fn from_en_slug(path: &str) -> Option<&'static str> {
+    SLUGS.iter().find(|(_, e)| *e == path).map(|(f, _)| *f)
+}
+
+/// adresse interne dans la langue de la requete : "/tierlist" -> "/fr/tierlist" en francais, "/a-propos" -> "/about" en anglais
 pub fn href(path: &str) -> String {
     if en() {
-        path.to_string()
+        en_path(path)
     } else {
         fr_path(path)
     }
+}
+
+/// liens d'une page anglaise vers les pages fixes : href="/a-propos" -> href="/about" (ancre comprise)
+pub fn en_links(html: &str) -> String {
+    let mut out = html.to_string();
+    for (f, e) in SLUGS {
+        for end in ['"', '#'] {
+            out = out.replace(&format!("href=\"{f}{end}"), &format!("href=\"{e}{end}"));
+        }
+    }
+    out
 }
 
 /// adresse francaise d'une page : "/" -> "/fr", "/tierlist" -> "/fr/tierlist"
@@ -67,7 +92,7 @@ pub fn fr_path(path: &str) -> String {
 
 /// chemins qui ne sont pas des pages (fichiers, API) : jamais prefixes par /fr
 fn is_asset(rest: &str) -> bool {
-    const A: [&str; 12] = ["api/", "site.css", "app.js", "client.js", "favicon", "logo", "fonts/", "ranks/", "fr/", "fr\"", "rec/", "sitemap.xml"];
+    const A: [&str; 12] = ["api/", "site.css", "app.js", "client.js", "favicon", "logo", "fonts/", "ranks/", "fr/", "fr\"", "rec/", "sitemap"];
     A.iter().any(|p| rest.starts_with(p))
 }
 
@@ -168,6 +193,11 @@ mod tests {
         );
         assert_eq!(sync_scope(false, || href("/")), "/fr");
         assert_eq!(sync_scope(true, || href("/tierlist")), "/tierlist");
+        // pages fixes : slug anglais a la racine, francais sous /fr
+        assert_eq!(sync_scope(true, || href("/a-propos")), "/about");
+        assert_eq!(sync_scope(false, || href("/mentions-legales")), "/fr/mentions-legales");
+        assert_eq!(from_en_slug("/privacy"), Some("/confidentialite"));
+        assert_eq!(en_links(r#"<a href="/conditions">x</a><a href="/confidentialite#cookies">y</a><a href="/contact">z</a>"#), r#"<a href="/terms">x</a><a href="/privacy#cookies">y</a><a href="/contact">z</a>"#);
         assert_eq!(sync_scope(true, || l!("{} parties", "{} games", 3)), "3 games");
         let tpl = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/web/index.html")).unwrap();
         for (fr, _) in TPL_EN {

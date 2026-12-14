@@ -1124,12 +1124,11 @@ pub async fn serve(o: Opts) -> bool {
         .route("/a-propos", get(seo::about))
         .route("/contact", get(seo::contact))
         .route("/mentions-legales", get(seo::mentions))
-        .route("/about", get(|| async { (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, "/a-propos")]) }))
-        .route("/privacy", get(|| async { (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, "/confidentialite")]) }))
         .route("/robots.txt", get(seo::robots))
         .route("/site.css", get(site_css))
         .route("/favicon.ico", get(favicon_ico))
         .route("/sitemap.xml", get(seo::sitemap))
+        .route("/sitemap-images.xml", get(seo::sitemap_images))
         .nest_service("/rec", tower_http::services::ServeDir::new(rec_dir()))
         .fallback_service(tower_http::services::ServeDir::new(&web).fallback(get(seo::spa).with_state(app.clone())))
         .layer(axum::middleware::from_fn_with_state(app.clone(), ssr_cache))
@@ -1804,8 +1803,26 @@ async fn lang(mut req: axum::extract::Request, next: axum::middleware::Next) -> 
         let rest = if p == "/en" { "/" } else { &p[3..] };
         return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, format!("{rest}{q}"))]).into_response();
     }
+    // www.atmapp.lol -> atmapp.lol (une seule adresse par page, comme la canonical)
+    if let Some(host) = req.headers().get(header::HOST).and_then(|v| v.to_str().ok()).and_then(|h| h.strip_prefix("www.")) {
+        return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, format!("https://{host}{p}{q}"))]).into_response();
+    }
     let fr_path = p == "/fr" || p.starts_with("/fr/");
     let api = p.starts_with("/api");
+    // pages fixes : adresse anglaise a la racine (/about), francaise sous /fr (/fr/a-propos) ; l'autre forme
+    // renvoie en 301 vers la bonne, la route interne reste la francaise
+    let rest = if fr_path { if p == "/fr" { "/" } else { &p[3..] } } else { p.as_str() };
+    if fr_path {
+        if let Some(f) = i18n::from_en_slug(rest) {
+            return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, format!("/fr{f}{q}"))]).into_response();
+        }
+    } else if !api && i18n::SLUGS.iter().any(|(f, _)| *f == rest) {
+        return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, format!("{}{q}", i18n::en_path(rest)))]).into_response();
+    } else if let Some(f) = i18n::from_en_slug(rest) {
+        if let Ok(u) = format!("{f}{q}").parse() {
+            *req.uri_mut() = u;
+        }
+    }
     let en = match req.headers().get("x-lang").and_then(|v| v.to_str().ok()) {
         Some("en") => true,
         Some("fr") => false,

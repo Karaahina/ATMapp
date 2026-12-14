@@ -5,9 +5,12 @@ const EN = !/^\/fr(\/|$)/.test(location.pathname);
 const TX = (fr, en) => (EN ? en : fr);
 const LOC = EN ? 'en-US' : 'fr-FR';
 // chemin sans le prefixe de langue : /fr/tierlist -> /tierlist
-const LP = () => location.pathname.replace(/^\/fr(?=\/|$)/, '') || '/';
+// pages fixes : adresse anglaise -> route interne (francaise), comme SLUGS dans i18n.rs
+const SLUG_EN = { '/about': '/a-propos', '/terms': '/conditions', '/privacy': '/confidentialite', '/legal': '/mentions-legales' };
+const SLUG_FR = Object.fromEntries(Object.entries(SLUG_EN).map(([e, f]) => [f, e]));
+const LP = () => { const p = location.pathname.replace(/^\/fr(?=\/|$)/, '') || '/'; return SLUG_EN[p] || p; };
 // adresse d'une page dans la langue courante
-const LH = (h) => (!EN && h.startsWith('/') && !/^\/fr(\/|$)/.test(h) && !/^\/(api|rec)\//.test(h) ? (h === '/' ? '/fr' : '/fr' + h) : h);
+const LH = (h) => (EN ? SLUG_FR[h] || h : h.startsWith('/') && !/^\/fr(\/|$)/.test(h) && !/^\/(api|rec)\//.test(h) ? (h === '/' ? '/fr' : '/fr' + h) : h);
 {
   // appels de l'interface : reponses dans la langue de la page (noms des champions, objets, textes du serveur)
   const f0 = window.fetch.bind(window);
@@ -25,7 +28,7 @@ if (!EN) {
 // selecteur de langue de l'en-tete : la page courante dans chaque langue
 function langSwitch() {
   const p = LP();
-  document.querySelectorAll('.a-lang a[hreflang]').forEach((a) => { a.href = (a.hreflang === 'fr' ? (p === '/' ? '/fr' : '/fr' + p) : p) + location.search; });
+  document.querySelectorAll('.a-lang a[hreflang]').forEach((a) => { a.href = (a.hreflang === 'fr' ? (p === '/' ? '/fr' : '/fr' + p) : SLUG_FR[p] || p) + location.search; });
 }
 const view = $('#view');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

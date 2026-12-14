@@ -754,7 +754,7 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
     let o = origin(h);
     let url = format!("{o}{}", href(&m.path));
     // meme page dans l'autre langue : /x (anglais, x-default) et /fr/x
-    let (fr_u, en_u) = (format!("{o}{}", crate::i18n::fr_path(&m.path)), format!("{o}{}", m.path));
+    let (fr_u, en_u) = (format!("{o}{}", crate::i18n::fr_path(&m.path)), format!("{o}{}", crate::i18n::en_path(&m.path)));
     let alt = format!(
         "<link rel=\"alternate\" hreflang=\"fr\" href=\"{}\">\n<link rel=\"alternate\" hreflang=\"en\" href=\"{}\">\n<link rel=\"alternate\" hreflang=\"x-default\" href=\"{}\">\n<meta property=\"og:locale\" content=\"{}\">\n<meta property=\"og:locale:alternate\" content=\"{}\">\n",
         esc(&fr_u),
@@ -801,16 +801,14 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
     // contenu de la page dans <main> : lu par les moteurs, remplace par l'interface des que le script tourne
     out = out.replacen("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\"></main>", &format!("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\">{}</main>", main_html(&m)), 1);
     // page francaise : tous les liens internes passent sous /fr (avant d'ajouter le selecteur de langue)
-    if !en {
-        out = crate::i18n::fr_links(&out);
-    }
+    out = if en { crate::i18n::en_links(&out) } else { crate::i18n::fr_links(&out) };
     // selecteur de langue dans l'en-tete : la meme page dans l'autre langue (app.js le tient a jour en navigation)
     let sw = format!(
         "<nav class=\"a-lang\" aria-label=\"{}\"><a href=\"{}\" hreflang=\"fr\" lang=\"fr\"{}>FR</a><a href=\"{}\" hreflang=\"en\" lang=\"en\"{}>EN</a></nav>",
         t("Langue", "Language"),
         esc(&fr_u[o.len()..]),
         if en { "" } else { " aria-current=\"true\"" },
-        esc(&m.path),
+        esc(&en_u[o.len()..]),
         if en { " aria-current=\"true\"" } else { "" }
     );
     out = out.replacen("<div id=\"acct\" class=\"a-acct\"></div>", &format!("{sw}<div id=\"acct\" class=\"a-acct\"></div>"), 1);
@@ -865,7 +863,7 @@ pub async fn robots(h: HeaderMap) -> Response {
     // recherches de joueurs qui consomment la cle Riot (profils non indexes)
     let body = format!(
         "User-agent: *\nAllow: /\nDisallow: /rec/\nDisallow: /api/recordings\nDisallow: /api/rec-analyse\nDisallow: /api/videos/refresh\nDisallow: /api/prefetch\nDisallow: /api/prefs\n\
-         Disallow: /api/profile\nDisallow: /api/live\nDisallow: /api/search\nDisallow: /api/history\nDisallow: /api/match/\nDisallow: /api/pcard\nDisallow: /api/watch\n\nSitemap: {}/sitemap.xml\n",
+         Disallow: /api/profile\nDisallow: /api/live\nDisallow: /api/search\nDisallow: /api/history\nDisallow: /api/match/\nDisallow: /api/pcard\nDisallow: /api/watch\n\nSitemap: {0}/sitemap.xml\nSitemap: {0}/sitemap-images.xml\n",
         origin(&h)
     );
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], body).into_response()
@@ -875,6 +873,57 @@ pub async fn robots(h: HeaderMap) -> Response {
 /// avec <lastmod> = date des donnees de la page (pas la date du jour).
 pub async fn sitemap(State(app): St, h: HeaderMap) -> Response {
     let o = origin(&h);
+    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">
+");
+    // chaque page en anglais (/x) et en francais (/fr/x), chacune avec ses deux versions en alternate
+    for (u, ts) in sitemap_urls(&app) {
+        let lm = ts.map(|ts| format!("<lastmod>{}</lastmod>", date_iso(ts))).unwrap_or_default();
+        let (fr, en) = (esc(&format!("{o}{}", crate::i18n::fr_path(&u))), esc(&format!("{o}{}", crate::i18n::en_path(&u))));
+        let alts = format!("<xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{en}\"/><xhtml:link rel=\"alternate\" hreflang=\"fr\" href=\"{fr}\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{en}\"/>");
+        for loc in [&en, &fr] {
+            x.push_str(&format!("<url><loc>{loc}</loc>{lm}{alts}</url>
+"));
+        }
+    }
+    x.push_str("</urlset>
+");
+    ([(header::CONTENT_TYPE, "application/xml; charset=utf-8")], x).into_response()
+}
+
+/// Plan des images : portrait et splash du champion sur sa page, les deux splash sur la page du duel
+/// (images officielles de Riot Games, servies par le site). Memes pages que /sitemap.xml, dans les deux langues.
+pub async fn sitemap_images(State(app): St, h: HeaderMap) -> Response {
+    let o = origin(&h);
+    let v = urlencoding::encode(&app.dd.version.read().unwrap()).into_owned();
+    let splash = |k: &str| format!("{o}/api/splash/{}?v={v}", esc(k));
+    let mut pages: Vec<(String, Vec<String>)> = vec![];
+    for (u, _) in sitemap_urls(&app) {
+        let parts: Vec<&str> = u.trim_start_matches('/').split('/').collect();
+        if parts[0] == "champion" && parts.len() == 2 {
+            pages.push((u.clone(), vec![format!("{o}/api/img/champion/{}.png", esc(parts[1])), splash(parts[1])]));
+        }
+    }
+    for m in matchup::indexed_matchups(&app).iter() {
+        pages.push((m.path.clone(), vec![splash(&m.a), splash(&m.b)]));
+    }
+    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">
+");
+    for (u, imgs) in pages {
+        let im: String = imgs.iter().map(|i| format!("<image:image><image:loc>{i}</image:loc></image:image>")).collect();
+        for loc in [format!("{o}{}", crate::i18n::en_path(&u)), format!("{o}{}", crate::i18n::fr_path(&u))] {
+            x.push_str(&format!("<url><loc>{}</loc>{im}</url>
+", esc(&loc)));
+        }
+    }
+    x.push_str("</urlset>
+");
+    ([(header::CONTENT_TYPE, "application/xml; charset=utf-8")], x).into_response()
+}
+
+/// pages indexables (memes regles que le meta robots de chaque page) et date de leurs donnees
+fn sitemap_urls(app: &App) -> Vec<(String, Option<i64>)> {
     let ranked = app.tier.tierlist("ranked", None, &app.dd);
     let up = |_: &Value| stamp(&app);
     let ru = up(&ranked);
@@ -917,22 +966,7 @@ pub async fn sitemap(State(app): St, h: HeaderMap) -> Response {
     }
     let mut dedup = std::collections::HashSet::new();
     urls.retain(|u| dedup.insert(u.0.clone()));
-    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>
-<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">
-");
-    // chaque page en anglais (/x) et en francais (/fr/x), chacune avec ses deux versions en alternate
-    for (u, ts) in urls {
-        let lm = ts.map(|ts| format!("<lastmod>{}</lastmod>", date_iso(ts))).unwrap_or_default();
-        let (fr, en) = (esc(&format!("{o}{}", crate::i18n::fr_path(&u))), esc(&format!("{o}{u}")));
-        let alts = format!("<xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{en}\"/><xhtml:link rel=\"alternate\" hreflang=\"fr\" href=\"{fr}\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{en}\"/>");
-        for loc in [&en, &fr] {
-            x.push_str(&format!("<url><loc>{loc}</loc>{lm}{alts}</url>
-"));
-        }
-    }
-    x.push_str("</urlset>
-");
-    ([(header::CONTENT_TYPE, "application/xml; charset=utf-8")], x).into_response()
+    urls
 }
 
 #[cfg(test)]
