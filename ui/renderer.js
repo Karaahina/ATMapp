@@ -167,13 +167,10 @@ function tagsFor(prof, champ) {
   let streak = 0;
   for (const x of prof.seq || []) { if (x === (prof.seq[0])) streak++; else break; }
   const won = (prof.seq || [])[0] === 1;
-  if (prof.n >= 5 && streak >= 3) add(won ? `${streak} victoires d'affilée` : `${streak} défaites d'affilée`, won ? 'good' : 'bad', 'Série en cours');
+  if (prof.n >= 5 && streak >= 3 && won) add(`${streak} victoires d'affilée`, 'good');
   if (prof.n >= 8 && prof.wr >= 70) add('En feu', 'good', `${prof.wr} % de victoires`);
-  else if (prof.n >= 8 && prof.wr <= 30) add('En difficulté', 'bad', `${prof.wr} % de victoires`);
   if (prof.n >= 6 && prof.d <= 3.2 && prof.kda >= 3.5) add('Laner intuable', 'good', `Seulement ${prof.d.toFixed(1)} morts par partie`);
-  if (prof.n >= 6 && prof.d >= 8) add('Meurt souvent', 'bad', `${prof.d.toFixed(1)} morts par partie`);
   if (prof.n >= 6 && prof.csPm >= 8) add('Gros farmeur', 'good', `${prof.csPm.toFixed(1)} CS/min`);
-  else if (prof.n >= 6 && prof.csPm > 0 && prof.csPm < 5) add('Farm faible', 'bad', `${prof.csPm.toFixed(1)} CS/min`);
   if (prof.n >= 6 && prof.dmShare >= 0.27) add('Gros dégâts', 'good', `${Math.round(prof.dmShare * 100)} % des dégâts de l'équipe`);
   if (prof.n >= 6 && prof.visPm >= 1.6) add('Bonne vision', 'info', `${prof.visPm.toFixed(1)} de vision/min`);
   if (prof.mvp >= 3) add(`MVP ×${prof.mvp}`, 'good', 'Meilleur de sa partie, victoire');
@@ -185,7 +182,6 @@ function tagsFor(prof, champ) {
     else if (prof.n >= 6 && g === 0) add('Peu d\'expérience', 'warn', 'Aucune partie récente avec ce champion');
   }
   const ti = TIER_ORDER.indexOf(prof.tier);
-  if (prof.n >= 8 && ti >= 0 && ti <= 4 && prof.wr >= 65 && prof.kda >= 4) add('Smurf ?', 'warn', 'Très bons résultats pour son rang');
   if (prof.wins != null && prof.wins + prof.losses < 60 && prof.n >= 5) add('Peu de parties', 'info', `${prof.wins + prof.losses} parties classées cette saison`);
   return t;
 }

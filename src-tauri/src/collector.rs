@@ -1152,73 +1152,6 @@ impl Collector {
         }
     }
 
-    /// Liste des OTP : page d'accueil des classements puis une page par champion (lecture polie : une page toutes les 2 s, une fois par jour)
-    async fn otp_list(&self, now: i64) {
-        let Ok(http) = reqwest::Client::builder()
-            .user_agent("ATMapp/1.0 (outil perso, github.com/Karaahina/ATMapp)")
-            .timeout(Duration::from_secs(25))
-            .build()
-        else {
-            return;
-        };
-        let base = "https://legendstracker.fr/lol/champions";
-        let Ok(r) = http.get(format!("{base}/best-players")).send().await else {
-            log("OTP : LegendsTracker injoignable, nouvel essai plus tard.");
-            return;
-        };
-        let html = r.text().await.unwrap_or_default();
-        let mut slugs: Vec<String> = vec![];
-        for part in html.split("/lol/champions/").skip(1) {
-            if let Some(e) = part.find("/best-players") {
-                let sl = &part[..e];
-                if !sl.is_empty() && sl.len() < 30 && sl.chars().all(|c| c.is_ascii_alphanumeric()) && !slugs.iter().any(|x| x == sl) {
-                    slugs.push(sl.to_string());
-                }
-            }
-        }
-        if slugs.len() < 50 {
-            log(&format!("OTP : liste des champions illisible ({} trouves).", slugs.len()));
-            return;
-        }
-        let mut all: Vec<Otp> = vec![];
-        for sl in &slugs {
-            if self.stopped.load(Ordering::SeqCst) {
-                return;
-            }
-            sleep(2000).await;
-            let Ok(r) = http.get(format!("{base}/{sl}/best-players")).send().await else { continue };
-            let page = r.text().await.unwrap_or_default();
-            // vrais one-tricks : au moins 40 % de leurs parties sur le champion (ou badge OTP), 10 par champion au plus
-            let mut v: Vec<Otp> = parse_lt(&page, sl).into_iter().filter(|o| o.share >= 40 || o.badge == "OTP").collect();
-            v.truncate(10);
-            all.extend(v);
-        }
-        if all.is_empty() {
-            log("OTP : aucune ligne lue (la page a peut-etre change).");
-            return;
-        }
-        let n = all.len();
-        let mut st = self.st.lock().unwrap();
-        // on garde le PUUID et la date de lecture des OTP deja connus
-        for o in all.iter_mut() {
-            if let Some(old) = st.db.otps.iter().find(|x| x.n.eq_ignore_ascii_case(&o.n) && x.t.eq_ignore_ascii_case(&o.t)) {
-                o.puuid = old.puuid.clone();
-                o.at = old.at;
-            }
-        }
-        for o in all.iter_mut() {
-            o.reg = "euw1".into();
-            o.src = "lt".into();
-        }
-        // les joueurs venus des videos restent
-        let videos: Vec<Otp> = st.db.otps.iter().filter(|o| o.src == "video").cloned().collect();
-        all.extend(videos);
-        st.db.otps = all;
-        st.db.otp_at = now;
-        st.dirty = true;
-        drop(st);
-        log(&format!("OTP : {n} one-tricks EUW sur {} champions.", slugs.len()));
-    }
 
     /// Compte une partie dans les statistiques. Renvoie true si elle a ete retenue.
     fn process(st: &mut CS, info: &Value, tier: &str, zone: &str) -> bool {
@@ -1980,60 +1913,6 @@ fn purchases(tl: &Value, pid: i64) -> (Vec<i64>, Vec<i64>) {
     (start, order)
 }
 
-/// Lignes d'une page « meilleurs joueurs » de LegendsTracker : (nom, tag, rang, LP, parties, winrate, part, badge)
-pub fn parse_lt(html: &str, champ: &str) -> Vec<Otp> {
-    let mut out = vec![];
-    let mut rest = html;
-    while let Some(i) = rest.find("href=\"/lol/player/") {
-        rest = &rest[i + "href=\"/lol/player/".len()..];
-        let Some(q) = rest.find('"') else { break };
-        let href = &rest[..q];
-        let end = rest.find("</a>").unwrap_or(rest.len());
-        let row = &rest[q..end];
-        rest = &rest[end.min(rest.len())..];
-        let path = href.split('?').next().unwrap_or("");
-        let mut it = path.splitn(2, '/');
-        let (Some(n), Some(t)) = (it.next(), it.next()) else { continue };
-        let dec = |x: &str| urlencoding::decode(x).map(|c| c.into_owned()).unwrap_or_else(|_| x.to_string());
-        // textes visibles de la ligne
-        let mut texts: Vec<String> = vec![];
-        for part in row.split('<') {
-            if let Some(k) = part.find('>') {
-                let tx = part[k + 1..].trim();
-                if !tx.is_empty() {
-                    texts.push(tx.replace("&amp;", "&"));
-                }
-            }
-        }
-        let ti = texts.iter().position(|x| x.ends_with(" LP"));
-        let (mut tier, mut lp) = (String::new(), 0);
-        if let Some(ti) = ti {
-            let mut sp = texts[ti].split('·');
-            tier = sp.next().unwrap_or("").trim().to_uppercase();
-            lp = sp.next().unwrap_or("").trim().trim_end_matches("LP").trim().parse().unwrap_or(0);
-        }
-        let digits = |x: &str| x.trim().trim_end_matches('%').trim().parse::<i64>().ok();
-        let after: Vec<&String> = texts.iter().skip(ti.map(|x| x + 1).unwrap_or(0)).collect();
-        let g = after.iter().find_map(|x| digits(x).filter(|_| !x.contains('%'))).unwrap_or(0);
-        let wr = after.iter().filter_map(|x| if x.contains('%') { None } else { digits(x) }).nth(1).unwrap_or(0);
-        let share = texts.iter().rev().find(|x| x.ends_with('%') && x.len() > 1).and_then(|x| digits(x)).unwrap_or(0);
-        let badge = texts.iter().find(|x| ["OTP", "SPÉCIALISTE", "STREAMER"].contains(&x.as_str())).cloned().unwrap_or_default();
-        out.push(Otp {
-            n: dec(n),
-            t: dec(t),
-            champ: champ.to_string(),
-            tier,
-            lp,
-            g,
-            wr,
-            share,
-            badge,
-            ..Default::default()
-        });
-    }
-    out
-}
-
 /// Resume pour les champions de la partie en cours
 pub fn digest(db: &Db, names: &[String], foes: &[String]) -> Value {
     let top = |map: &IndexMap<String, Wg>, n: usize, min: i64| -> Vec<Value> {
@@ -2324,14 +2203,6 @@ mod draft_test {
 
 #[cfg(test)]
 mod otp_tests {
-    #[test]
-    fn lit_une_ligne_legendstracker() {
-        let h = r##"<a class="grid" href="/lol/player/Awful%20Things/Koala?region=EUW1"><span class="text-sm">4</span><span class="min-w-0"><span class="truncate">Awful Things<span class="text-gray-600 font-normal">#<!-- -->Koala</span></span><span class="shrink-0">OTP</span></span><span class="hidden sm:block text-xs font-semibold" style="color:#F4C874">CHALLENGER · 2549 LP</span><span class="hidden sm:block text-right">20</span><span class="hidden sm:block text-right text-emerald-400">55<!-- --> %</span><span class="text-right text-sm">47 %</span></a>"##;
-        let v = super::parse_lt(h, "Irelia");
-        assert_eq!(v.len(), 1);
-        let o = &v[0];
-        assert_eq!((o.n.as_str(), o.t.as_str(), o.tier.as_str(), o.lp, o.g, o.wr, o.share, o.badge.as_str()), ("Awful Things", "Koala", "CHALLENGER", 2549, 20, 55, 47, "OTP"));
-    }
 }
 
 #[cfg(test)]

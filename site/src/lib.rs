@@ -574,7 +574,10 @@ async fn pcard(State(app): St, Query(q): Query<PcQ>) -> Response {
     let sup = main.as_ref().map(|m| m.0 == "UTILITY").unwrap_or(false);
     let mut tags: Vec<(&str, String)> = vec![]; // (good|bad|warn|info, texte)
     if streak >= 3 {
-        tags.push(if first { ("good", l!("{streak} victoires de suite", "{streak} wins in a row")) } else { ("bad", i18n::t("Série de défaites", "Losing streak").into()) });
+        // regles Riot : on met en avant les bonnes series, jamais les mauvaises
+        if first {
+            tags.push(("good", l!("{streak} victoires de suite", "{streak} wins in a row")));
+        }
     }
     if !sup && csm >= 7.5 {
         tags.push(("good", i18n::t("Bon CSer", "Good CSer").into()));
@@ -591,9 +594,6 @@ async fn pcard(State(app): St, Query(q): Query<PcQ>) -> Response {
     if gold >= 520.0 {
         tags.push(("good", i18n::t("Millionnaire", "Gold machine").into()));
     }
-    if d >= 7.0 {
-        tags.push(("bad", i18n::t("Meurt souvent", "Dies a lot").into()));
-    }
     if on.len() as f64 >= n * 0.6 && on.len() >= 6 {
         tags.push(("info", format!("OTP {}", gs.iter().find(|g| g.champ.to_lowercase() == champ).map(|g| g.champ_name.clone()).unwrap_or_default())));
     } else if on.is_empty() && q.mastery.map(|m| m < 15000).unwrap_or(false) {
@@ -601,16 +601,15 @@ async fn pcard(State(app): St, Query(q): Query<PcQ>) -> Response {
     }
     if let Some((_, c)) = &main {
         if (*c as f64) < n * 0.45 {
-            tags.push(("warn", i18n::t("Fill ?", "Fill?").into()));
+            tags.push(("info", i18n::t("Rôle secondaire", "Off-role").into()));
         }
     }
     let wr = wins as f64 * 100.0 / n;
     let losing = streak >= 3 && !first;
     let winning = streak >= 3 && first;
+    let _ = winning;
     if n >= 8.0 && wr >= 65.0 && !losing {
         tags.push(("good", i18n::t("En forme", "On form").into()));
-    } else if n >= 8.0 && wr <= 35.0 && !winning {
-        tags.push(("bad", i18n::t("En difficulté", "Struggling").into()));
     }
     Json(json!({
         "n": gs.len(), "w": wins, "kda": [k, d, a], "role": main.as_ref().map(|m| m.0.clone()), "role_n": main.map(|m| m.1),
