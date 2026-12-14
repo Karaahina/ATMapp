@@ -818,6 +818,9 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
     out = out.replacen("<div id=\"acct\" class=\"a-acct\"></div>", &format!("{sw}<div id=\"acct\" class=\"a-acct\"></div>"), 1);
     out = out.replacen("<meta charset=\"utf-8\">", &format!("<meta charset=\"utf-8\">\n{head}"), 1);
     out = out.replace(DDV, &urlencoding::encode(&app.dd.version.read().unwrap()));
+    // Cloudflare (« Email Address Obfuscation ») remplace les adresses par un lien /cdn-cgi/l/email-protection
+    // que seul son script remet en clair ; le script du site remplace <main> et l'adresse restait masquee
+    out = out.replacen("<body>", "<body>\n<!--email_off-->", 1).replacen("</body>", "<!--/email_off-->\n</body>", 1);
     let mut r = (code, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], out).into_response();
     if !m.index {
         r.headers_mut().insert("x-robots-tag", axum::http::HeaderValue::from_static("noindex, follow"));
