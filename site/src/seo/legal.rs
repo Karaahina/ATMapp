@@ -12,7 +12,7 @@ const EDITEUR_EN: &str = "ATMapp Team (private individual)";
 fn editeur() -> &'static str {
     t(EDITEUR, EDITEUR_EN)
 }
-const MAIL: &str = "<a href=\"mailto:contact@atmapp.lol\">contact@atmapp.lol</a>";
+const MAIL: &str = "<a href=\"mailto:atmapplol@gmail.com\">atmapplol@gmail.com</a>";
 fn host() -> &'static str {
     t(
         "Site auto-hébergé, servi via Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA",
@@ -328,8 +328,8 @@ fn contact_title() -> &'static str {
 }
 fn contact_desc() -> &'static str {
     t(
-        "Joindre l'Équipe ATMapp à contact@atmapp.lol : bug, chiffre faux, retrait d'un profil, presse ou partenariat, et ce qu'il faut indiquer pour chaque demande.",
-        "Reach the ATMapp Team at contact@atmapp.lol: bugs, wrong numbers, profile removal, press or partnerships, and what to include for each request.",
+        "Joindre l'Équipe ATMapp à atmapplol@gmail.com : bug, chiffre faux, retrait d'un profil, presse ou partenariat, et ce qu'il faut indiquer pour chaque demande.",
+        "Reach the ATMapp Team at atmapplol@gmail.com: bugs, wrong numbers, profile removal, press or partnerships, and what to include for each request.",
     )
 }
 fn contact_h1() -> &'static str {

@@ -39,7 +39,7 @@ fn site_desc() -> &'static str {
 fn org_desc() -> &'static str {
     t("ATMapp, site de statistiques League of Legends en français.", "ATMapp, a League of Legends stats site in French and English.")
 }
-pub(crate) const CONTACT_MAIL: &str = "contact@atmapp.lol";
+pub(crate) const CONTACT_MAIL: &str = "atmapplol@gmail.com";
 /// premier patch de la collecte (mis a jour par le serveur a chaque relecture de stats.json)
 static FIRST_PATCH: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 pub fn set_first_patch(p: &str) {
@@ -1019,7 +1019,7 @@ mod tests {
         let ld = json_ld("https://atmapp.lol", &m);
         // hors requete : francais, donc sous /fr
         assert!(ld.contains("BreadcrumbList") && ld.contains("https://atmapp.lol/fr/tierlist") && !ld.contains("FAQPage"));
-        assert!(ld.contains("\"isPartOf\":{\"@id\":\"https://atmapp.lol/#site\"}") && ld.contains("contact@atmapp.lol"));
+        assert!(ld.contains("\"isPartOf\":{\"@id\":\"https://atmapp.lol/#site\"}") && ld.contains("atmapplol@gmail.com"));
         // accueil : pas de fil d'Ariane d'un seul element
         let home = json_ld("https://atmapp.lol", &Meta::new("/", "T", "D"));
         assert!(!home.contains("BreadcrumbList") && home.contains("\"@type\":\"WebSite\""));

@@ -28,4 +28,4 @@ Securite deja en place
 Ensuite : demande de cle de production Riot
    - developer.riotgames.com : creer un groupe, y ajouter les deux comptes Riot, enregistrer ATMapp au nom du groupe.
    - Lien du site + pages /conditions et /confidentialite (deja en ligne avec le site).
-   - Contact affiche sur le site : gamedatalabs@gmail.com
+   - Contact affiche sur le site : atmapplol@gmail.com
