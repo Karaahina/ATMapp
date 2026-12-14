@@ -997,6 +997,8 @@ fn c_desc(name: &str, role: &str, e: &Value, named: &[&Opp], window: Option<&(St
     };
     let head = l!("{0} de victoires pour {1} contre {name} {er} sur {2} parties de voie", "{1} wins {0} against {name} {er} over {2} lane games", pct(100.0 - c1.wr), c1.name, int(c1.g));
     let rest = if named.len() >= 3 { l!(". {} et {} suivent", ". {} and {} come next", named[1].name, named[2].name) } else { String::new() };
+    // sans fenetre d'echange ni 2e et 3e counters, la description tomberait sous 70 caracteres : ce que la page montre en plus
+    let tail = if tail.is_empty() { l!(" Or à 10 min de chaque adversaire et comment jouer contre {name}.", " Gold at 10 min for each opponent and how to play against {name}.") } else { tail };
     fit(vec![format!("{head}{rest}.{tail}"), format!("{head}{rest}."), format!("{head}.")], 155)
 }
 fn c_h1(name: &str, role: &str) -> String {
@@ -1992,6 +1994,7 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let first = path1.and_then(|p| arr(&p["items"]).first()).or(core.first()).map(|x| s(&x["name"]).to_string()).unwrap_or_default();
     let mut m = Meta::new(path, t_title(name, rft), t_desc(name, en_role(role), ewr, f(&e["g"]), s(&e["tier"]), &ksn, &first));
     m.h1 = t_h1(name, rf);
+    m.image = format!("/api/splash/{}", s(&d["champ"]));
     m.pic = head_pic(s(&d["champ"]));
     // l'ecusson est dans la bande des chiffres cles, pas dans l'en-tete (reference)
     m.badge = String::new();
@@ -2201,6 +2204,7 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
     b.push_str(&links(&if crate::i18n::en() { format!("After the {n} counters") } else { format!("Après les counters {}", de(name)) }, &next));
 
     let mut m = Meta::new(format!("/champion/{key}/counters"), c_title(name, rft, role), c_desc(name, role, e, &nc, window.as_ref()));
+    m.image = format!("/api/splash/{key}");
     m.h1 = c_h1(name, role);
     m.pic = head_pic(s(&d["champ"]));
     m.answer = jg(c_answer(name, role, &scope_in(&d["scope"]), e, &nc, &counters, np.first().copied(), window.as_ref()), role);
@@ -2310,6 +2314,7 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
 
     let names: Vec<String> = core.iter().filter(|x| x["boots"] != true).take(1).map(|x| s(&x["name"]).to_string()).collect();
     let mut m = Meta::new(path, m_title(name, mode, mf), m_desc(name, mode, mf, e, &names));
+    m.image = format!("/api/splash/{key}");
     m.h1 = m_h1(name, mf);
     m.pic = head_pic(s(&d["champ"]));
     m.aside = head_splash(s(&d["champ"]));

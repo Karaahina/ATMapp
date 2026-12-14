@@ -1909,7 +1909,7 @@ body { font-size: var(--fs-14); line-height: 1.55; }
 .a-otp-v { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
 :is(.seo, .a-page) .a-panel .a-otp-v .a-sub { padding: 0; font: 500 var(--fs-14)/1.3 var(--font); color: var(--ink-2); }
 .a-otp-v ul { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
-:is(.seo, .a-page) .a-otp-v li { display: inline-flex; align-items: center; gap: 10px; max-width: none; padding: 6px 12px 6px 6px; background: var(--surface-2); border-radius: var(--r-panel); }
+:is(.seo, .a-page) .a-otp-v li { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 100%; padding: 6px 12px 6px 6px; background: var(--surface-2); border-radius: var(--r-panel); }
 .a-otp-v img { width: 32px; height: 32px; border-radius: var(--r-control); }
 .a-otp-v small { color: var(--muted); font-size: var(--fs-14); }
 .a-otp-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0 32px; }
@@ -1917,7 +1917,6 @@ body { font-size: var(--fs-14); line-height: 1.55; }
 :is(.seo, .a-page) .a-otp-p li { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: none; }
 .a-otp-p img { width: 40px; height: 40px; border-radius: var(--r-pill); }
 .a-otp-p .num { font: 600 var(--fs-13)/1 var(--font-num); }
-@media (max-width: 639px) { .a-otp-v { grid-template-columns: 1fr; } }
 
 /* ---- classement : podium d'origine (trois cartes egales, rang or / argent / bronze, LP en bleu) ---- */
 .a-podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
@@ -2882,7 +2881,9 @@ html.app .a-nav a.sub { color: rgb(255 255 255 / 0.5); font-weight: 500; }
 .a-otp-k { max-width: 22rem; margin-inline: auto; }
 .a-otp-l { justify-content: center; gap: 24px; }
 :is(.a-otp-ics, .a-otp-p, .a-otp-v ul) { justify-content: center; }
-.a-otp-v { grid-template-columns: 9rem auto; justify-content: center; column-gap: 20px; }
+/* minmax(0, max-content) : la liste se resserre au lieu de deborder quand le panneau est etroit */
+.a-otp-v { grid-template-columns: 9rem minmax(0, max-content); justify-content: center; column-gap: 20px; }
+@container (max-width: 30rem) { .a-otp-v { grid-template-columns: minmax(0, 1fr); } .a-otp-v > .a-sub:first-child { text-align: center; } }
 .a-otp-v > :first-child { text-align: right; }
 :is(.seo, .a-page) .a-otp-k li { justify-content: center; }
 .a-otp-k b { flex: none; }
@@ -3372,6 +3373,9 @@ html:not(.app) .a-srow { gap: 12px; align-items: center; }
 .a-mb-bg { position: absolute; top: 0; right: 0; z-index: -1; width: 45%; height: 100%; object-fit: cover; object-position: 50% 20%; opacity: .4; mask-image: linear-gradient(to left, #000 30%, transparent); }
 .a-mb-pt .a-ic { width: 48px; height: 48px; border: 2px solid var(--c); border-radius: var(--r-pill); }
 :is(.seo, .a-page) .a-mb-hd h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-8); margin: 0; font: 700 var(--fs-16)/1.3 var(--font); }
+/* pastille de winrate hors du titre (le H3 ne porte que le nom et le poste), sur la meme ligne */
+:is(.seo, .a-page) .a-mb-hd > div > h3 { display: inline-flex; vertical-align: middle; margin-right: var(--s-8); }
+.a-mb-hd > div > .a-mb-pill { display: inline-block; vertical-align: middle; }
 .a-mb-hd h3 > span { text-transform: uppercase; letter-spacing: .02em; }
 .a-mb-pill { padding: 2px 8px; border-radius: var(--r-control); background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font: 600 var(--fs-12)/1.4 var(--font); }
 :is(.seo, .a-page) .a-mb-hd p { max-width: none; margin: var(--s-4) 0 0; color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; }

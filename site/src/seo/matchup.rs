@@ -824,7 +824,7 @@ fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, a
         p.push_str(&t_items(v, &esc(s(&i0["name"])), f(&i0["pick"]), &esc(s(&ib["name"])), f(&ib["wr"]), f(&ib["g"])));
     }
     let head = format!(
-        "<header class=\"a-mb-hd\"><img class=\"a-mb-bg\" src=\"/api/splash/{img}?v={DDV}\" alt=\"\" loading=\"lazy\" decoding=\"async\"><span class=\"a-mb-pt\">{}</span><div><h3><span>{who}</span> · {}<small class=\"a-mb-pill num\">{}</small></h3><p>{p}</p></div></header>",
+        "<header class=\"a-mb-hd\"><img class=\"a-mb-bg\" src=\"/api/splash/{img}?v={DDV}\" alt=\"\" loading=\"lazy\" decoding=\"async\"><span class=\"a-mb-pt\">{}</span><div><h3><span>{who}</span> · {}</h3><small class=\"a-mb-pill num\">{}</small><p>{p}</p></div></header>",
         icon("champion", img, 48, ""),
         role_fr(role),
         l!("{} winrate global", "{} overall win rate", pct(wr_glob)),
@@ -1321,6 +1321,7 @@ async fn render_pair(app: &App, h: &HeaderMap, x: &str, y: &str, role: Option<&s
     let g = f(&m["g"]);
     let pg = compose(&m, r, &usual(app, ka, r), &usual(app, kb, r), &related(app, ka, kb, r), &extra(app, &m, r).await);
     let mut p = Meta::new(path, pg.title, pg.desc);
+    p.image = format!("/api/splash/{ka}");
     p.h1 = pg.h1;
     p.answer = pg.answer;
     p.fresh = fresh_ranked(&m["scope"], g);

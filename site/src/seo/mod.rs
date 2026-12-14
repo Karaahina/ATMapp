@@ -588,6 +588,8 @@ pub(crate) struct Meta {
     pub bn_pills: String,
     /// contenu place avant le H1 (accueil : logo, recherche et panneaux en tete ; le H1 et la reponse suivent)
     pub top: String,
+    /// image de partage et de Discover (og:image) : splash du champion (1215 x 717) ; vide = logo du site
+    pub image: String,
 }
 impl Meta {
     pub fn new(path: impl Into<String>, title: impl Into<String>, desc: impl Into<String>) -> Self {
@@ -612,6 +614,7 @@ impl Meta {
             bn_sub: String::new(),
             bn_pills: String::new(),
             top: String::new(),
+            image: String::new(),
         }
     }
 }
@@ -763,13 +766,14 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
         t("fr_FR", "en_US"),
         t("en_US", "fr_FR")
     );
-    let robots = if m.index { "" } else { "<meta name=\"robots\" content=\"noindex, follow\">\n" };
+    let robots = if m.index { "<meta name=\"robots\" content=\"max-image-preview:large\">\n" } else { "<meta name=\"robots\" content=\"noindex, follow\">\n" };
+    let (img, card) = if m.image.is_empty() { (format!("{o}/logo-full.png"), "summary") } else { (format!("{o}{}", m.image), "summary_large_image") };
     let ld = if m.index && code == StatusCode::OK { json_ld(&o, &m) } else { String::new() };
     let head = format!(
         "<title>{t}</title>\n<meta name=\"description\" content=\"{d}\">\n{robots}<link rel=\"canonical\" href=\"{u}\">\n\
          <meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"{BRAND}\">\n\
          <meta property=\"og:title\" content=\"{t}\">\n<meta property=\"og:description\" content=\"{d}\">\n<meta property=\"og:url\" content=\"{u}\">\n\
-         <meta property=\"og:image\" content=\"{o}/logo-full.png\">\n<meta name=\"twitter:card\" content=\"summary\">\n{alt}{ld}",
+         <meta property=\"og:image\" content=\"{img}\">\n<meta name=\"twitter:card\" content=\"{card}\">\n{alt}{ld}",
         t = esc(&m.title),
         d = esc(&m.desc),
         u = esc(&url),
