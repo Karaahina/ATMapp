@@ -288,3 +288,14 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
   .rf-rk li .rf-bar { display: none; }
   .rf-rk .rf-nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* mobile : cibles tactiles de 44 px au moins (norme §18), en-tete, onglets, filtres et depliants */
+@media (max-width: 767px) {
+  .a-top :is(.a-burger, .a-search-go) { min-width: 44px; min-height: 44px; }
+  .a-top :is(.a-brand, .a-lang a, .a-search input, .a-dd2-b) { min-height: 44px; }
+  .a-top .a-lang a { min-width: 40px; justify-content: center; }
+  :is(.a-rkc, .a-fchip, .a-ficon, .rf-ctl a, .a-hb-roles a, .a-hb-pick, .a-select, .a-input, .pt-f select, .pt-f input) { min-height: 44px; }
+  :is(.rf-ctl a, .a-hb-roles a, .a-hb-pick) { display: inline-flex; align-items: center; }
+  :is(.seo, .a-page) summary { min-height: 44px; align-content: center; }
+  :is(.seo, .a-page) .a-champ { min-height: 44px; }
+}
