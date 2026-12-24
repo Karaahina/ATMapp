@@ -60,6 +60,11 @@ const pname = (p) => p.riotIdGameName || p.summonerName || '?';
 const pkey = (p) => pname(p) + '|' + p.championName;
 const fmtK = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)));
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const pct = (v) => v + t(' %', '%'); // 52 % / 52%
+const wl = (w, l) => t(`${w}V ${l}D`, `${w}W ${l}L`);
+const unreachable = () => t('Serveur ATMapp injoignable', 'ATMapp server unreachable');
+const retryBtn = () => `<button type="button" data-a="retry">${t('Réessayer', 'Retry')}</button>`;
+const errText = (e) => (e === 'notfound' ? t('Joueur introuvable', 'Player not found') : e === 'down' ? unreachable() : String(e));
 const itemValue = (p) => (p.items || []).reduce((n, i) => n + (i.price || 0) * (i.count || 1), 0);
 
 function spellKey(s) {
@@ -136,7 +141,7 @@ function trackPurchases(players, time, myTeam) {
         const before = old.has(id) ? old.get(id).count : 0;
         if (v.count > before && v.price > 0 && p.team !== myTeam && completeSet.has(id)) {
           const n = [...cur.keys()].filter((x) => completeSet.has(x)).length;
-          pushAlert(`${p.championName} : ${ORD[n] || n + 'e'} item complet (${v.name})`, 'warn');
+          pushAlert(t(`${p.championName} : ${ORD[n] || n + 'e'} item complet (${v.name})`, `${p.championName}: ${n}${['th', 'st', 'nd', 'rd'][n] || 'th'} completed item (${v.name})`), 'warn');
         }
         if (v.count > before && v.price > 0) {
           feed.unshift({ t: time, who: p.championName, team: p.team, item: v.name, price: v.price });
@@ -146,68 +151,69 @@ function trackPurchases(players, time, myTeam) {
     }
     prevItems.set(key, cur);
     const pl = lvlPrev.get(key);
-    if (pl != null && p.team !== myTeam) [6, 11, 16].forEach((l) => { if (pl < l && (p.level || 0) >= l) pushAlert(`${p.championName} niveau ${l}${l === 6 ? ' · ultime disponible' : ''}`, 'bad'); });
+    // pas d'alerte de niveau des ennemis : regles Riot, pas de suivi des ultimes adverses
     lvlPrev.set(key, p.level || 0);
   });
   feed = feed.slice(0, 4);
 }
 
 const profKey = (p) => `${p.riotIdGameName || p.summonerName || ''}#${p.riotIdTagLine || ''}`.toLowerCase();
-let profiles = {}, hasKey = true;
-window.api.onProfiles((d) => { profiles = d.profiles || {}; hasKey = d.hasKey; refreshTip(); });
-const TIER_FR = { IRON: 'Fer', BRONZE: 'Bronze', SILVER: 'Argent', GOLD: 'Or', PLATINUM: 'Platine', EMERALD: 'Émeraude', DIAMOND: 'Diamant', MASTER: 'Maître', GRANDMASTER: 'Grand maître', CHALLENGER: 'Challenger', UNRANKED: 'Sans classement' };
+let profiles = {}, serverDown = false;
+window.api.onProfiles((d) => { profiles = d.profiles || {}; serverDown = !!d.down; refreshTip(); });
+const TIER_NAMES = { IRON: ['Fer', 'Iron'], BRONZE: ['Bronze', 'Bronze'], SILVER: ['Argent', 'Silver'], GOLD: ['Or', 'Gold'], PLATINUM: ['Platine', 'Platinum'], EMERALD: ['Émeraude', 'Emerald'], DIAMOND: ['Diamant', 'Diamond'], MASTER: ['Maître', 'Master'], GRANDMASTER: ['Grand maître', 'Grandmaster'], CHALLENGER: ['Challenger', 'Challenger'], UNRANKED: ['Sans classement', 'Unranked'] };
+const tierName = (k) => (TIER_NAMES[k] ? t(TIER_NAMES[k][0], TIER_NAMES[k][1]) : k);
 const tipEl = document.getElementById('tip');
 let tipKey = '', tipChamp = '';
 // Etiquettes facon Porofessor, calculees sur les dernieres parties classees du joueur
 const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 function tagsFor(prof, champ) {
   if (!prof || !prof.n) return [];
-  const t = [];
-  const add = (txt, cls, tip) => t.push({ txt, cls, tip });
+  const out = [];
+  const add = (txt, cls, tip) => out.push({ txt, cls, tip });
   let streak = 0;
   for (const x of prof.seq || []) { if (x === (prof.seq[0])) streak++; else break; }
   const won = (prof.seq || [])[0] === 1;
-  if (prof.n >= 5 && streak >= 3 && won) add(`${streak} victoires d'affilée`, 'good');
-  if (prof.n >= 8 && prof.wr >= 70) add('En feu', 'good', `${prof.wr} % de victoires`);
-  if (prof.n >= 6 && prof.d <= 3.2 && prof.kda >= 3.5) add('Laner intuable', 'good', `Seulement ${prof.d.toFixed(1)} morts par partie`);
-  if (prof.n >= 6 && prof.csPm >= 8) add('Gros farmeur', 'good', `${prof.csPm.toFixed(1)} CS/min`);
-  if (prof.n >= 6 && prof.dmShare >= 0.27) add('Gros dégâts', 'good', `${Math.round(prof.dmShare * 100)} % des dégâts de l'équipe`);
-  if (prof.n >= 6 && prof.visPm >= 1.6) add('Bonne vision', 'info', `${prof.visPm.toFixed(1)} de vision/min`);
-  if (prof.mvp >= 3) add(`MVP ×${prof.mvp}`, 'good', 'Meilleur de sa partie, victoire');
-  if (prof.ace >= 3) add(`ACE ×${prof.ace}`, 'info', 'Meilleur de sa partie, défaite');
+  if (prof.n >= 5 && streak >= 3 && won) add(t(`${streak} victoires d'affilée`, `${streak}-game win streak`), 'good');
+  if (prof.n >= 8 && prof.wr >= 70) add(t('En feu', 'On fire'), 'good', t(`${prof.wr} % de victoires`, `${prof.wr}% win rate`));
+  if (prof.n >= 6 && prof.d <= 3.2 && prof.kda >= 3.5) add(t('Laner intuable', 'Hard to kill'), 'good', t(`Seulement ${prof.d.toFixed(1)} morts par partie`, `Only ${prof.d.toFixed(1)} deaths per game`));
+  if (prof.n >= 6 && prof.csPm >= 8) add(t('Gros farmeur', 'Big farmer'), 'good', `${prof.csPm.toFixed(1)} CS/min`);
+  if (prof.n >= 6 && prof.dmShare >= 0.27) add(t('Gros dégâts', 'High damage'), 'good', t(`${Math.round(prof.dmShare * 100)} % des dégâts de l'équipe`, `${Math.round(prof.dmShare * 100)}% of team damage`));
+  if (prof.n >= 6 && prof.visPm >= 1.6) add(t('Bonne vision', 'Good vision'), 'info', t(`${prof.visPm.toFixed(1)} de vision/min`, `${prof.visPm.toFixed(1)} vision/min`));
+  if (prof.mvp >= 3) add(`MVP ×${prof.mvp}`, 'good', t('Meilleur de sa partie, victoire', 'Best in the game, win'));
+  if (prof.ace >= 3) add(`ACE ×${prof.ace}`, 'info', t('Meilleur de sa partie, défaite', 'Best in the game, loss'));
   if (champ && prof.champCount) {
     const g = prof.champCount[champ] || 0;
-    if (prof.n >= 6 && g >= 7) add('OTP', 'good', `${g} parties sur ${prof.n} avec ce champion`);
-    else if (prof.n >= 6 && g >= 4) add('Main du champion', 'good', `${g} parties sur ${prof.n} avec ce champion`);
-    else if (prof.n >= 6 && g === 0) add('Peu d\'expérience', 'warn', 'Aucune partie récente avec ce champion');
+    if (prof.n >= 6 && g >= 7) add('OTP', 'good', t(`${g} parties sur ${prof.n} avec ce champion`, `${g} of ${prof.n} games on this champion`));
+    else if (prof.n >= 6 && g >= 4) add(t('Main du champion', 'Champion main'), 'good', t(`${g} parties sur ${prof.n} avec ce champion`, `${g} of ${prof.n} games on this champion`));
+    else if (prof.n >= 6 && g === 0) add(t('Peu d\'expérience', 'Little experience'), 'warn', t('Aucune partie récente avec ce champion', 'No recent games on this champion'));
   }
   const ti = TIER_ORDER.indexOf(prof.tier);
-  if (prof.wins != null && prof.wins + prof.losses < 60 && prof.n >= 5) add('Peu de parties', 'info', `${prof.wins + prof.losses} parties classées cette saison`);
-  return t;
+  if (prof.wins != null && prof.wins + prof.losses < 60 && prof.n >= 5) add(t('Peu de parties', 'Few games'), 'info', t(`${prof.wins + prof.losses} parties classées cette saison`, `${prof.wins + prof.losses} ranked games this season`));
+  return out;
 }
 const tagHtml = (t) => `<span class="tag ${t.cls}" title="${esc(t.tip || '')}">${esc(t.txt)}</span>`;
 
 function tipHtml(k) {
-  if (!hasKey) return '<div class="t-note">Ajoute ta clé Riot dans <b>riotkey.txt</b> pour voir les stats.</div>';
+  if (serverDown) return `<div class="t-note">${unreachable()} ${retryBtn()}</div>`;
   const p = profiles[k];
-  if (!p) return '<div class="t-note">Chargement…</div>';
-  if (p.error) return `<div class="t-note">${esc(p.error)}</div>`;
-  const tier = p.tier ? `${TIER_FR[p.tier] || p.tier}${p.div && !/MASTER|CHALLENGER/.test(p.tier) ? ' ' + p.div : ''}${p.lp != null ? ' · ' + p.lp + ' LP' : ''}` : '…';
+  if (!p) return `<div class="t-note">${t('Chargement…', 'Loading…')}</div>`;
+  if (p.error) return `<div class="t-note">${esc(errText(p.error))}</div>`;
+  const tier = p.tier ? `${tierName(p.tier)}${p.div && !/MASTER|CHALLENGER/.test(p.tier) ? ' ' + p.div : ''}${p.lp != null ? ' · ' + p.lp + ' LP' : ''}` : '…';
   const tot = (p.wins || 0) + (p.losses || 0);
   let h = `<div class="t-head"><b>${esc(p.name || '')}</b><span class="t-rank">${esc(tier)}</span></div>`;
-  if (tot) h += `<div class="t-sub">${p.wins}V – ${p.losses}D (${Math.round((p.wins / tot) * 100)} %) en classée solo</div>`;
+  if (tot) h += `<div class="t-sub">${t(`${p.wins}V – ${p.losses}D`, `${p.wins}W – ${p.losses}L`)} (${pct(Math.round((p.wins / tot) * 100))}) ${t('en classée solo', 'in solo queue')}</div>`;
   const tg = tagsFor(p, tipChamp);
   if (tg.length) h += `<div class="t-tags">${tg.map(tagHtml).join('')}</div>`;
-  if (!p.n) return h + `<div class="t-note">${p.loading ? 'Chargement des parties…' : 'Aucune partie classée récente'}</div>`;
-  h += `<div class="t-title">${p.n} dernières parties</div>
+  if (!p.n) return h + `<div class="t-note">${p.loading ? t('Chargement des parties…', 'Loading games…') : t('Aucune partie classée récente', 'No recent ranked games')}</div>`;
+  h += `<div class="t-title">${t(`${p.n} dernières parties`, `Last ${p.n} games`)}</div>
   <div class="t-grid">
-    <div><b class="${p.wr >= 50 ? 'pos' : 'neg'}">${p.wr} %</b><small>winrate</small></div>
+    <div><b class="${p.wr >= 50 ? 'pos' : 'neg'}">${pct(p.wr)}</b><small>${t('winrate', 'win rate')}</small></div>
     <div><b>${p.kda.toFixed(2)}</b><small>KDA</small><em>${p.k.toFixed(1)} / ${p.d.toFixed(1)} / ${p.a.toFixed(1)}</em></div>
-    <div><b>${p.place.toFixed(1)}<i>/10</i></b><small>place moy.</small></div>
+    <div><b>${p.place.toFixed(1)}<i>/10</i></b><small>${t('place moy.', 'avg. place')}</small></div>
     <div><span class="badge mvp">MVP ×${p.mvp}</span><span class="badge ace">ACE ×${p.ace}</span></div>
   </div>`;
-  h += (p.champs || []).map((c) => `<div class="t-champ"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><span class="${c.wr >= 50 ? 'pos' : 'neg'}">${c.wr} %</span><span>${c.g} partie${c.g > 1 ? 's' : ''}</span><span class="dim">${c.kda.toFixed(1)} KDA</span></div>`).join('');
-  return h + '<div class="t-foot">MVP/ACE et place : estimations ATM App</div>';
+  h += (p.champs || []).map((c) => `<div class="t-champ"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><span class="${c.wr >= 50 ? 'pos' : 'neg'}">${pct(c.wr)}</span><span>${c.g} ${t('partie', 'game')}${c.g > 1 ? 's' : ''}</span><span class="dim">${c.kda.toFixed(1)} KDA</span></div>`).join('');
+  return h + `<div class="t-foot">${t('MVP/ACE et place : estimations ATM App', 'MVP/ACE and placement: ATM App estimates')}</div>`;
 }
 function refreshTip() { if (tipKey && !tipEl.hidden) tipEl.innerHTML = tipHtml(tipKey); }
 const boardEl = document.getElementById('board');
@@ -236,8 +242,8 @@ function row(p, me, teamKills) {
     <div class="stack runes">${runeImg(p.runes && p.runes.keystone)}${runeImg(p.runes && p.runes.secondaryRuneTree)}</div>
     <div class="items">${itemsHtml(p)}</div>
     <div class="kda">${s.kills ?? 0}<s> / </s><r>${s.deaths ?? 0}</r><s> / </s>${s.assists ?? 0}</div>
-    <div class="stat gold">${fmtK(itemValue(p))}<small>objets</small></div>
-    <div class="stat">${kp} %<small>KP</small></div>
+    <div class="stat gold">${fmtK(itemValue(p))}<small>${t('objets', 'items')}</small></div>
+    <div class="stat">${pct(kp)}<small>KP</small></div>
     <div class="stat"><span class="cspm" data-k="${esc(pkey(p))}">–</span></div>
   </div>`;
 }
@@ -258,15 +264,16 @@ function draftHtml(ps) {
   if (!sum) return '';
   const adP = Math.round((ad / sum) * 100);
   const FR = { Tank: 'tank', Fighter: 'combattant', Assassin: 'assassin', Mage: 'mage', Marksman: 'tireur', Support: 'support' };
-  const chips = Object.entries(roles).filter(([k]) => FR[k]).map(([k, n]) => `<span class="dc">${n} ${FR[k]}${n > 1 && k !== 'Support' ? 's' : n > 1 ? 's' : ''}</span>`).join('');
+  const EN = { Tank: 'tank', Fighter: 'fighter', Assassin: 'assassin', Mage: 'mage', Marksman: 'marksman', Support: 'support' };
+  const chips = Object.entries(roles).filter(([k]) => FR[k]).map(([k, n]) => `<span class="dc">${n} ${n > 1 && LANG === 'en' && k === 'Marksman' ? 'marksmen' : t(FR[k], EN[k]) + (n > 1 ? 's' : '')}</span>`).join('');
   const warns = [];
   const front = (roles.Tank || 0) + (roles.Fighter || 0);
-  if (!roles.Tank && front < 2) warns.push('Peu de frontline');
-  if (adP >= 75) warns.push('Surtout dégâts physiques');
-  else if (adP <= 25) warns.push('Surtout dégâts magiques');
-  if ((roles.Assassin || 0) >= 3) warns.push('Beaucoup d\'assassins');
-  if (!roles.Marksman && !roles.Mage) warns.push('Peu de dégâts à distance');
-  return `<div class="draft"><span class="dmg" title="${adP} % physique / ${100 - adP} % magique"><i class="ad" style="width:${adP}%"></i><i class="ap" style="width:${100 - adP}%"></i></span><span class="dp">${adP} % AD · ${100 - adP} % AP</span>${chips}${warns.map((w) => `<span class="dw">${w}</span>`).join('')}</div>`;
+  if (!roles.Tank && front < 2) warns.push(t('Peu de frontline', 'Little frontline'));
+  if (adP >= 75) warns.push(t('Surtout dégâts physiques', 'Mostly physical damage'));
+  else if (adP <= 25) warns.push(t('Surtout dégâts magiques', 'Mostly magic damage'));
+  if ((roles.Assassin || 0) >= 3) warns.push(t('Beaucoup d\'assassins', 'Many assassins'));
+  if (!roles.Marksman && !roles.Mage) warns.push(t('Peu de dégâts à distance', 'Little ranged damage'));
+  return `<div class="draft"><span class="dmg" title="${t(`${adP} % physique / ${100 - adP} % magique`, `${adP}% physical / ${100 - adP}% magic`)}"><i class="ad" style="width:${adP}%"></i><i class="ap" style="width:${100 - adP}%"></i></span><span class="dp">${pct(adP)} AD · ${pct(100 - adP)} AP</span>${chips}${warns.map((w) => `<span class="dw">${w}</span>`).join('')}</div>`;
 }
 // ---- Vue "cartes" (facon Porofessor) aux couleurs de DPM ----
 const TIER_STYLE = {
@@ -297,7 +304,7 @@ function rankBadgeSvg(tier, num) {
   const crown = i >= 7 ? `<g><path d="M29.5 14.5 L28 6.5 L33.5 10.5 L37 4.5 L40 9 L43 4.5 L46.5 10.5 L52 6.5 L50.5 14.5 Q40 17 29.5 14.5Z" fill="url(#${id}m)" stroke="${c}" stroke-width=".7" stroke-linejoin="round"/><path d="M31 13 Q40 15.2 49 13" stroke="#fff" stroke-opacity=".5" stroke-width=".5" fill="none"/><circle cx="37" cy="4.3" r="1.1" fill="#fff"/><circle cx="43" cy="4.3" r="1.1" fill="#fff"/><circle cx="28" cy="6.3" r="1" fill="#fff" fill-opacity=".85"/><circle cx="52" cy="6.3" r="1" fill="#fff" fill-opacity=".85"/></g>` : '';
   const halo = i >= 9 ? `<circle cx="40" cy="30" r="24" fill="url(#${id}h)"/><path d="M40 -3 L41.6 3 L40 8 L38.4 3Z" fill="#fff" fill-opacity=".95"/>` : '';
   const roman = ['', 'I', 'II', 'III', 'IV'][num] || '';
-  const ribbon = i <= 6 && roman ? `<path d="M25 50.5 L55 50.5 L58.5 54.5 L55 58.5 L25 58.5 L21.5 54.5Z" fill="#0a0c12" stroke="url(#${id}m)" stroke-width="1.1" stroke-linejoin="round"/><text x="40" y="57.1" text-anchor="middle" font-size="7.8" font-weight="800" fill="${c}" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" letter-spacing=".6">${roman}</text>` : '';
+  const ribbon = i <= 6 && roman ? `<path d="M25 50.5 L55 50.5 L58.5 54.5 L55 58.5 L25 58.5 L21.5 54.5Z" fill="#0a0c12" stroke="url(#${id}m)" stroke-width="1.1" stroke-linejoin="round"/><text x="40" y="57.1" text-anchor="middle" font-size="7.8" font-weight="800" fill="${c}" font-family="Jakarta, Segoe UI, sans-serif" letter-spacing=".6">${roman}</text>` : '';
   return `<svg viewBox="0 0 80 62" width="80" height="62" overflow="visible"><defs>
     <linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".35" stop-color="${c}"/><stop offset=".7" stop-color="${c}" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></linearGradient>
     <linearGradient id="${id}f0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".35" stop-color="${c}" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".75"/></linearGradient>
@@ -329,30 +336,30 @@ function rankBadge(tier, num) {
 }
 document.addEventListener('error', (e) => { const el = e.target; if (el && el.tagName === 'IMG' && el.dataset && el.dataset.t) el.outerHTML = rankBadgeSvg(el.dataset.t, el.dataset.n); }, true);
 function rankBlock(prof) {
-  if (!hasKey) return '<div class="c-rank"><span class="rb off">?</span><div class="rt"><b>Clé Riot manquante</b><small>Ajoute riotkey.txt</small></div></div>';
-  if (!prof) return '<div class="c-rank"><span class="rb off">…</span><div class="rt"><b>Chargement…</b><small>&nbsp;</small></div></div>';
-  if (prof.error) return `<div class="c-rank"><span class="rb off">!</span><div class="rt"><b>${esc(prof.error)}</b><small>&nbsp;</small></div></div>`;
+  if (serverDown) return `<div class="c-rank"><span class="rb off">!</span><div class="rt"><b>${unreachable()}</b><small>${retryBtn()}</small></div></div>`;
+  if (!prof) return `<div class="c-rank"><span class="rb off">…</span><div class="rt"><b>${t('Chargement…', 'Loading…')}</b><small>&nbsp;</small></div></div>`;
+  if (prof.error) return `<div class="c-rank"><span class="rb off">!</span><div class="rt"><b>${esc(errText(prof.error))}</b><small>&nbsp;</small></div></div>`;
   const st = TIER_STYLE[prof.tier];
-  if (!st) return `<div class="c-rank"><span class="rb off">${prof.tier === 'UNRANKED' ? '–' : '…'}</span><div class="rt"><b>${prof.tier === 'UNRANKED' ? 'Sans classement' : 'Chargement…'}</b><small>&nbsp;</small></div></div>`;
+  if (!st) return `<div class="c-rank"><span class="rb off">${prof.tier === 'UNRANKED' ? '–' : '…'}</span><div class="rt"><b>${prof.tier === 'UNRANKED' ? tierName('UNRANKED') : t('Chargement…', 'Loading…')}</b><small>&nbsp;</small></div></div>`;
   const tot = (prof.wins || 0) + (prof.losses || 0);
   const wr = tot ? Math.round((prof.wins / tot) * 100) : 0;
   const div = /MASTER|CHALLENGER/.test(prof.tier) ? '' : ` ${prof.div || ''}`;
   return `<div class="c-rank"><span class="rb" style="--c:${st[0]}">${rankBadge(prof.tier, DIV_NUM[prof.div] || '')}</span>
-    <div class="rt"><b style="color:${st[0]}">${TIER_FR[prof.tier] || prof.tier}${div} <i>${prof.lp} LP</i></b>
+    <div class="rt"><b style="color:${st[0]}">${tierName(prof.tier)}${div} <i>${prof.lp} LP</i></b>
     <div class="wrbar"><i class="${wr >= 50 ? 'pos' : 'neg'}" style="width:${wr}%"></i></div>
-    <small><span class="${wr >= 50 ? 'pos' : 'neg'}">${wr} %</span> · ${prof.wins}V ${prof.losses}D</small></div></div>`;
+    <small><span class="${wr >= 50 ? 'pos' : 'neg'}">${pct(wr)}</span> · ${wl(prof.wins, prof.losses)}</small></div></div>`;
 }
 function statBlock(prof, p) {
   if (!prof || prof.error) return '<div class="c-stats"><div class="muted">–</div></div>';
-  if (!prof.n) return `<div class="c-stats"><div class="muted">${prof.loading !== false && !prof.tier ? 'Chargement des parties…' : 'Pas de partie classée récente'}</div></div>`;
+  if (!prof.n) return `<div class="c-stats"><div class="muted">${prof.loading !== false && !prof.tier ? t('Chargement des parties…', 'Loading games…') : t('Pas de partie classée récente', 'No recent ranked games')}</div></div>`;
   const ca = (prof.champAll || {})[champKey(p)];
   const onChamp = ca
-    ? `<b class="${ca.w / ca.g >= 0.5 ? 'pos' : 'neg'}">${Math.round((ca.w / ca.g) * 100)} %</b> <small>(${ca.w}/${ca.g}) · ${((ca.k + ca.a) / Math.max(1, ca.d)).toFixed(1)} KDA</small>`
-    : '<small class="muted">0 partie récente</small>';
+    ? `<b class="${ca.w / ca.g >= 0.5 ? 'pos' : 'neg'}">${pct(Math.round((ca.w / ca.g) * 100))}</b> <small>(${ca.w}/${ca.g}) · ${((ca.k + ca.a) / Math.max(1, ca.d)).toFixed(1)} KDA</small>`
+    : `<small class="muted">${t('0 partie récente', '0 recent games')}</small>`;
   return `<div class="c-stats">
     <div class="c-k"><b>${prof.k.toFixed(1)}</b> / <b class="neg">${prof.d.toFixed(1)}</b> / <b>${prof.a.toFixed(1)}</b><small>KDA ${prof.kda.toFixed(2)}</small></div>
-    <div class="c-line"><small>Sur ${esc(p.championName)}</small>${onChamp}</div>
-    <div class="c-line"><small>${prof.n} parties</small><b class="${prof.wr >= 50 ? 'pos' : 'neg'}">${prof.wr} %</b><small>· place ${prof.place.toFixed(1)}/10</small></div>
+    <div class="c-line"><small>${t('Sur', 'On')} ${esc(p.championName)}</small>${onChamp}</div>
+    <div class="c-line"><small>${prof.n} ${t('parties', 'games')}</small><b class="${prof.wr >= 50 ? 'pos' : 'neg'}">${pct(prof.wr)}</b><small>· ${t('place', 'placement')} ${prof.place.toFixed(1)}/10</small></div>
     <div class="c-line"><small>MVP</small><b class="gold">×${prof.mvp}</b><small>ACE</small><b class="blue">×${prof.ace}</b></div>
   </div>`;
 }
@@ -369,17 +376,17 @@ function arenaCardHtml(p, me, teamKills) {
   let stat;
   if (!prof || prof.error) stat = '<span class="muted">–</span>';
   else if (a && a.n) stat = may
-    ? `<b class="${a.wr >= 50 ? 'pos' : 'neg'}">${a.wr} %</b><small>victoires</small><small>· ${a.n} parties</small>`
-    : `<b class="${a.pl <= 4 ? 'pos' : 'neg'}">${a.pl}</b><small>place moy.</small><b class="gold">${a.f} %</b><small>1er</small><small>· ${a.n} parties</small>`;
-  else stat = `<small class="muted">${prof.loading !== false ? 'Chargement des parties…' : 'Aucune partie récente dans ce mode'}</small>`;
-  const champs = ((a && a.champs) || []).map((c) => `<div class="cc"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><b class="${good(c) ? 'pos' : 'neg'}">${may ? c.wr + ' %' : c.pl}</b><small>${c.g}p</small></div>`).join('');
+    ? `<b class="${a.wr >= 50 ? 'pos' : 'neg'}">${pct(a.wr)}</b><small>${t('victoires', 'wins')}</small><small>· ${a.n} ${t('parties', 'games')}</small>`
+    : `<b class="${a.pl <= 4 ? 'pos' : 'neg'}">${a.pl}</b><small>${t('place moy.', 'avg. place')}</small><b class="gold">${pct(a.f)}</b><small>${t('1er', '1st')}</small><small>· ${a.n} ${t('parties', 'games')}</small>`;
+  else stat = `<small class="muted">${prof.loading !== false ? t('Chargement des parties…', 'Loading games…') : t('Aucune partie récente dans ce mode', 'No recent games in this mode')}</small>`;
+  const champs = ((a && a.champs) || []).map((c) => `<div class="cc"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><b class="${good(c) ? 'pos' : 'neg'}">${may ? pct(c.wr) : c.pl}</b><small>${c.g}${t('p', 'g')}</small></div>`).join('');
   return `<div class="card arena ${p.team}${isMe ? ' me' : ''}${p.isDead ? ' dead' : ''}" data-rk="${esc(pkey(p))}">
     <div class="c-head">
       <div class="champ"><img src="${CDN}${ver}/img/champion/${champKey(p)}.png" alt=""><span class="lvl">${p.level ?? 1}</span></div>
       <div class="c-id"><div class="c-name">${esc(pname(p))}</div><div class="c-champ">${esc(p.championName)}</div></div>
       <div class="c-sp"><div class="stack">${spellImg(sp.summonerSpellOne, p, 1)}${spellImg(sp.summonerSpellTwo, p, 2)}</div></div>
     </div>
-    <div class="c-live"><span class="kda">${s.kills ?? 0}<s> / </s><r>${s.deaths ?? 0}</r><s> / </s>${s.assists ?? 0}</span><span>KP ${kp} %</span></div>
+    <div class="c-live"><span class="kda">${s.kills ?? 0}<s> / </s><r>${s.deaths ?? 0}</r><s> / </s>${s.assists ?? 0}</span><span>KP ${pct(kp)}</span></div>
     <div class="c-arena">${stat}</div>
     <div class="c-champs">${champs}</div>
     <div class="c-items"><div class="items">${itemsHtml(p)}</div></div>
@@ -393,18 +400,18 @@ function cardHtml(p, me, teamKills) {
   const sp = p.summonerSpells || {};
   const prof = profiles[profKey(p)];
   const tg = tagsFor(prof, champKey(p));
-  const champs = ((prof && prof.champs) || []).map((c) => `<div class="cc"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><b class="${c.wr >= 50 ? 'pos' : 'neg'}">${c.wr} %</b><small>${c.g}p</small></div>`).join('');
+  const champs = ((prof && prof.champs) || []).map((c) => `<div class="cc"><img src="${CDN}${ver}/img/champion/${esc(c.name)}.png" alt=""><b class="${c.wr >= 50 ? 'pos' : 'neg'}">${pct(c.wr)}</b><small>${c.g}${t('p', 'g')}</small></div>`).join('');
   return `<div class="card ${p.team}${isMe ? ' me' : ''}${p.isDead ? ' dead' : ''}" data-rk="${esc(pkey(p))}">
     <div class="c-head">
       <div class="champ"><img src="${CDN}${ver}/img/champion/${champKey(p)}.png" alt=""><span class="lvl">${p.level ?? 1}</span></div>
       <div class="c-id"><div class="c-name">${esc(pname(p))}</div><div class="c-champ">${esc(p.championName)}</div></div>
       <div class="c-sp"><div class="stack">${spellImg(sp.summonerSpellOne, p, 1)}${spellImg(sp.summonerSpellTwo, p, 2)}</div><div class="stack runes">${runeImg(p.runes && p.runes.keystone)}${runeImg(p.runes && p.runes.secondaryRuneTree)}</div></div>
     </div>
-    <div class="c-live"><span class="kda">${s.kills ?? 0}<s> / </s><r>${s.deaths ?? 0}</r><s> / </s>${s.assists ?? 0}</span><span>KP ${kp} %</span><span class="cspm" data-k="${esc(pkey(p))}">–</span></div>
+    <div class="c-live"><span class="kda">${s.kills ?? 0}<s> / </s><r>${s.deaths ?? 0}</r><s> / </s>${s.assists ?? 0}</span><span>KP ${pct(kp)}</span><span class="cspm" data-k="${esc(pkey(p))}">–</span></div>
     ${rankBlock(prof)}
     ${statBlock(prof, p)}
     <div class="c-champs">${champs}</div>
-    <div class="c-items"><div class="items">${itemsHtml(p)}</div><div class="stat gold">${fmtK(itemValue(p))}<small>objets</small></div></div>
+    <div class="c-items"><div class="items">${itemsHtml(p)}</div><div class="stat gold">${fmtK(itemValue(p))}<small>${t('objets', 'items')}</small></div></div>
     <div class="c-tags">${tg.map(tagHtml).join('')}</div>
   </div>`;
 }
@@ -450,14 +457,14 @@ function adviceFor(game, me) {
   const picks = [];
   const add = (name, why) => { if (!picks.some((x) => x.name === name)) picks.push({ name, why }); };
   const pool = adP >= 55 ? ADV_AD[role] : adP <= 45 ? ADV_AP[role] : [...(ADV_AD[role] || []).slice(0, 2), ...(ADV_AP[role] || []).slice(0, 2)];
-  (pool || []).forEach((n, i) => add(n, adP >= 55 ? `${adP} % physique` : adP <= 45 ? `${100 - adP} % magique` : 'Dégâts mixtes'));
-  if (healers.length) (phys ? ['Executioner\'s Calling', 'Mortal Reminder', 'Chempunk Chainsword'] : ['Morellonomicon', 'Oblivion Orb']).concat(role === 'Tank' ? ['Thornmail'] : []).slice(0, 2).forEach((n) => add(n, 'Anti-soins : ' + healers.slice(0, 2).join(', ')));
-  if (tanks >= 2) (phys ? ['Lord Dominik\'s Regards', 'Black Cleaver', 'Serylda\'s Grudge'] : ['Void Staff', 'Liandry\'s Torment']).slice(0, 2).forEach((n) => add(n, `${tanks} tanks en face`));
-  if (assassins >= 2 && (role === 'Mage' || role === 'Marksman' || role === 'Support')) add(role === 'Mage' ? 'Zhonya\'s Hourglass' : 'Guardian Angel', `${assassins} assassins en face`);
+  (pool || []).forEach((n, i) => add(n, adP >= 55 ? t(`${adP} % physique`, `${adP}% physical`) : adP <= 45 ? t(`${100 - adP} % magique`, `${100 - adP}% magic`) : t('Dégâts mixtes', 'Mixed damage')));
+  if (healers.length) (phys ? ['Executioner\'s Calling', 'Mortal Reminder', 'Chempunk Chainsword'] : ['Morellonomicon', 'Oblivion Orb']).concat(role === 'Tank' ? ['Thornmail'] : []).slice(0, 2).forEach((n) => add(n, t('Anti-soins : ', 'Anti-heal: ') + healers.slice(0, 2).join(', ')));
+  if (tanks >= 2) (phys ? ['Lord Dominik\'s Regards', 'Black Cleaver', 'Serylda\'s Grudge'] : ['Void Staff', 'Liandry\'s Torment']).slice(0, 2).forEach((n) => add(n, t(`${tanks} tanks en face`, `${tanks} enemy tanks`)));
+  if (assassins >= 2 && (role === 'Mage' || role === 'Marksman' || role === 'Support')) add(role === 'Mage' ? 'Zhonya\'s Hourglass' : 'Guardian Angel', t(`${assassins} assassins en face`, `${assassins} enemy assassins`));
   const owned = new Set((mine.items || []).map((i) => i.itemID));
   const out = picks.map((x) => ({ ...x, id: itemNames[x.name.toLowerCase()] })).filter((x) => x.id && !owned.has(x.id)).slice(0, 6);
-  const chips = [`${adP} % dégâts physiques`];
-  if (healers.length) chips.push(`Soins : ${healers.slice(0, 2).join(', ')}`);
+  const chips = [t(`${adP} % dégâts physiques`, `${adP}% physical damage`)];
+  if (healers.length) chips.push(t('Soins : ', 'Healing: ') + healers.slice(0, 2).join(', '));
   if (tanks) chips.push(`${tanks} tank${tanks > 1 ? 's' : ''}`);
   if (assassins) chips.push(`${assassins} assassin${assassins > 1 ? 's' : ''}`);
   return { champ: mine.championName, chips, items: out };
@@ -467,20 +474,22 @@ window.api.augments().then((m) => { augMap = m || {}; lastAdviceHtml = ''; if (l
 function augChip(x, mode) {
   const a = augMap[x.k] || {};
   // regles Riot : pas de resultats (winrate, place, tier) pour les augments, seulement le nombre de parties
-  const stat = `${x.g} parties`, good = true, tier = '';
-  return `<div class="aug r${a.r || 0}" title="${esc(a.n || 'Augment ' + x.k)} · ${x.g} parties">${a.i ? `<img src="${esc(a.i)}" alt="">` : '<span class="ai"></span>'}<span class="an">${esc(a.n || 'Augment #' + x.k)}</span><small class="${good ? 'pos' : 'neg'}">${stat} · ${x.g}</small></div>`;
+  const stat = `${x.g} ${t('parties', 'games')}`, good = true, tier = '';
+  return `<div class="aug r${a.r || 0}" title="${esc(a.n || 'Augment ' + x.k)} · ${stat}">${a.i ? `<img src="${esc(a.i)}" alt="">` : '<span class="ai"></span>'}<span class="an">${esc(a.n || 'Augment #' + x.k)}</span><small class="${good ? 'pos' : 'neg'}">${stat} · ${x.g}</small></div>`;
 }
 function arenaHtml(mine) {
   const d = builds && builds.arena;
   const label = d && d.mode === 'mayhem' ? 'ARAM Mayhem' : 'Arena';
   if (!d || d.g < 5) {
-    return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">Collecte ${label} en cours : ${d ? d.matches : 0} parties analysées${d && d.patch ? ' (patch ' + d.patch + ')' : ''}. Pas encore assez de données sur ${esc(mine.championName)} (le collecteur cherche les parties ${label} des joueurs déjà vus).</small></div></div>`;
+    const champ = esc(mine.championName), n = d ? d.matches : 0;
+    return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">${t(`Pas encore assez de parties ${label} sur ${champ} ce patch (${n} parties analysées).`, `Not enough ${label} games on ${champ} this patch yet (${n} games analysed).`)}</small></div></div>`;
   }
-  const head = d.mode === 'arena' ? `place moyenne ${d.pl} · ${d.f} % de 1res places` : `${d.f} % de victoires`;
-  const items = (d.items || []).map((x) => `<div class="bi" title="${x.g} parties"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small class="${d.mode === 'arena' ? '' : (x.f >= 50 ? 'pos' : 'neg')}">${d.mode === 'arena' ? x.g + ' p.' : x.f + ' %'}</small></div>`).join('');
-  return `<div class="adv-row adv-b arena"><div class="adv-l"><b>${label} · ${esc(mine.championName)}</b><div class="adv-c"><span class="dc">${d.g} parties · ${head} · patch ${esc(d.patch)}</span></div></div></div>
-    <div class="adv-row arena"><div class="adv-l"><b>Augments les plus pris</b><div class="augs">${(d.aug.pop || []).map((x) => augChip(x, d.mode)).join('')}</div></div></div>
-    <div class="adv-i bset">${items}</div></div>`;
+  const head = d.mode === 'arena' ? t(`place moyenne ${d.pl} · ${d.f} % de 1res places`, `avg. place ${d.pl} · ${d.f}% 1st places`) : t(`${d.f} % de victoires`, `${d.f}% wins`);
+  // regles Riot : pas de winrate d'objet en Arena / ARAM Mayhem, seulement le nombre de parties
+  const items = (d.items || []).map((x) => `<div class="bi" title="${x.g} ${t('parties', 'games')}"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small>${x.g} ${t('p.', 'g.')}</small></div>`).join('');
+  return `<div class="adv-row adv-b arena"><div class="adv-l"><b>${label} · ${esc(mine.championName)}</b><div class="adv-c"><span class="dc">${d.g} ${t('parties', 'games')} · ${head} · patch ${esc(d.patch)}</span></div></div></div>
+    <div class="adv-row arena"><div class="adv-l"><b>${t('Augments les plus pris', 'Most picked augments')}</b><div class="augs">${(d.aug.pop || []).map((x) => augChip(x, d.mode)).join('')}</div></div></div>
+    <div class="adv-i bset">${items}</div>`;
 }
 let lastAdviceHtml = '';
 let builds = null, collectSt = null, lastMe = '';
@@ -489,22 +498,24 @@ const runeUrl = (id) => (runeIcon[id] ? `${CDN.replace('cdn/', 'cdn/img/')}${run
 function buildHtml(game, me) {
   const mine = game.allPlayers.find((p) => pname(p) === me);
   if (!mine) return '';
+  if (builds && builds.down) return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">${t('Stats ATMapp indisponibles : serveur injoignable.', 'ATMapp stats unavailable: server unreachable.')} ${retryBtn()}</small></div></div>`;
   const gm = (game.gameData && game.gameData.gameMode) || '';
   if (/CHERRY|KIWI/.test(gm)) return arenaHtml(mine);
   const key = champKey(mine);
   const d = builds && builds.champs && builds.champs[key];
   if (!d || d.g < 10) {
     const n = collectSt ? collectSt.matches : 0;
-    return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">Collecte en cours : ${n} parties de haut rang analysées${builds && builds.patch ? ' (patch ' + builds.patch + ')' : ''}. Pas encore assez de données sur ${esc(mine.championName)}.</small></div></div>`;
+    return `<div class="adv-row adv-b"><div class="adv-l"><small class="muted">${t(`${n} parties de haut rang analysées`, `${n} high-rank games analysed`)}${builds && builds.patch ? ' (patch ' + esc(builds.patch) + ')' : ''}. ${t('Pas encore assez de données sur', 'Not enough data yet on')} ${esc(mine.championName)}.</small></div></div>`;
   }
-  const items = d.items.slice(0, 6).map((x) => `<div class="bi" title="${x.g} parties"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small class="${x.wr >= 50 ? 'pos' : 'neg'}">${x.wr} %</small></div>`).join('');
-  const keystone = d.keys[0] ? `<div class="bi" title="${d.keys[0].g} parties"><img class="rn" src="${runeUrl(d.keys[0].k)}" alt=""><small class="${d.keys[0].wr >= 50 ? 'pos' : 'neg'}">${d.keys[0].wr} %</small></div>` : '';
-  const sp = d.spells[0] ? (() => { const [x, y] = d.spells[0].k.split('-').map(Number); return `<div class="bi" title="${d.spells[0].g} parties"><span class="bs"><img src="${CDN}${ver}/img/spell/${SPELL_ID[x] || 'SummonerFlash'}.png" alt=""><img src="${CDN}${ver}/img/spell/${SPELL_ID[y] || 'SummonerFlash'}.png" alt=""></span><small class="${d.spells[0].wr >= 50 ? 'pos' : 'neg'}">${d.spells[0].wr} %</small></div>`; })() : '';
-  const sk = d.skills[0] ? `<div class="bi" title="${d.skills[0].g} parties"><b class="sk">${d.skills[0].k.split('').join(' › ')}</b><small class="${d.skills[0].wr >= 50 ? 'pos' : 'neg'}">${d.skills[0].wr} %</small></div>` : '';
+  const G = t('parties', 'games');
+  const items = d.items.slice(0, 6).map((x) => `<div class="bi" title="${x.g} ${G}"><img src="${CDN}${ver}/img/item/${x.k}.png" alt=""><small class="${x.wr >= 50 ? 'pos' : 'neg'}">${pct(x.wr)}</small></div>`).join('');
+  const keystone = d.keys[0] ? `<div class="bi" title="${d.keys[0].g} ${G}"><img class="rn" src="${runeUrl(d.keys[0].k)}" alt=""><small class="${d.keys[0].wr >= 50 ? 'pos' : 'neg'}">${pct(d.keys[0].wr)}</small></div>` : '';
+  const sp = d.spells[0] ? (() => { const [x, y] = d.spells[0].k.split('-').map(Number); return `<div class="bi" title="${d.spells[0].g} ${G}"><span class="bs"><img src="${CDN}${ver}/img/spell/${SPELL_ID[x] || 'SummonerFlash'}.png" alt=""><img src="${CDN}${ver}/img/spell/${SPELL_ID[y] || 'SummonerFlash'}.png" alt=""></span><small class="${d.spells[0].wr >= 50 ? 'pos' : 'neg'}">${pct(d.spells[0].wr)}</small></div>`; })() : '';
+  const sk = d.skills[0] ? `<div class="bi" title="${d.skills[0].g} ${G}"><b class="sk">${d.skills[0].k.split('').join(' › ')}</b><small class="${d.skills[0].wr >= 50 ? 'pos' : 'neg'}">${pct(d.skills[0].wr)}</small></div>` : '';
   const foe = game.allPlayers.find((p) => p.team !== mine.team && mine.position && p.position === mine.position);
   const vs = foe && d.vs && d.vs[champKey(foe)];
-  const vsTxt = vs && vs.g >= 20 ? `<span class="dc">Face à ${esc(foe.championName)} : <b class="${vs.wr >= 50 ? 'pos' : 'neg'}">${vs.wr} %</b> (${vs.g})</span>` : '';
-  return `<div class="adv-row adv-b"><div class="adv-l"><b>Build populaire · ${esc(mine.championName)}</b><div class="adv-c"><span class="dc">${d.g} parties · ${d.wr} % win · patch ${esc(builds.patch)}</span>${vsTxt}</div></div>
+  const vsTxt = vs && vs.g >= 20 ? `<span class="dc">${t(`Face à ${esc(foe.championName)} :`, `Vs ${esc(foe.championName)}:`)} <b class="${vs.wr >= 50 ? 'pos' : 'neg'}">${pct(vs.wr)}</b> (${vs.g})</span>` : '';
+  return `<div class="adv-row adv-b"><div class="adv-l"><b>${t('Build populaire', 'Popular build')} · ${esc(mine.championName)}</b><div class="adv-c"><span class="dc">${d.g} ${G} · ${pct(d.wr)} win · patch ${esc(builds.patch)}</span>${vsTxt}</div></div>
     <div class="adv-i bset">${keystone}${sp}${sk}<span class="sep"></span>${items}</div></div>`;
 }
 function renderAdvice(game, me) {
@@ -512,7 +523,7 @@ function renderAdvice(game, me) {
   lastMe = me || lastMe;
   const a = game ? adviceFor(game, me) : null;
   let h = a && a.items.length
-    ? `<div class="adv-row"><div class="adv-l"><b>Contre cette équipe · ${esc(a.champ)}</b><div class="adv-c">${a.chips.map((c) => `<span class="dc">${esc(c)}</span>`).join('')}</div></div>
+    ? `<div class="adv-row"><div class="adv-l"><b>${t('Contre cette équipe', 'Against this team')} · ${esc(a.champ)}</b><div class="adv-c">${a.chips.map((c) => `<span class="dc">${esc(c)}</span>`).join('')}</div></div>
        <div class="adv-i">${a.items.map((x) => `<div class="adv-it" title="${esc(x.name)} · ${esc(x.why)}"><img src="${CDN}${ver}/img/item/${x.id}.png" alt=""><span>${esc(x.name)}</span><small>${esc(x.why)}</small></div>`).join('')}</div></div>`
     : '';
   if (game) h += buildHtml(game, me);
@@ -569,12 +580,12 @@ function render(game) {
   const keys = ['ORDER', 'CHAOS'].concat([...new Set(game.allPlayers.map((p) => p.team))].filter((t) => t !== 'ORDER' && t !== 'CHAOS'));
   const isArena = /CHERRY|ARENA/i.test((game.gameData && game.gameData.gameMode) || '') || keys.length > 2;
   const present = keys.filter((t) => game.allPlayers.some((p) => p.team === t));
-  const teams = present.map((t, qi) => {
-    const ps = game.allPlayers.filter((p) => p.team === t);
+  const teams = present.map((tk, qi) => {
+    const ps = game.allPlayers.filter((p) => p.team === tk);
     return {
-      t, ps,
-      cls: isArena ? 'X' + (qi % 4) : t,
-      label: isArena ? `Duo ${qi + 1}` : t === 'ORDER' ? 'Équipe bleue' : 'Équipe rouge',
+      t: tk, ps,
+      cls: isArena ? 'X' + (qi % 4) : tk,
+      label: isArena ? `Duo ${qi + 1}` : tk === 'ORDER' ? t('Équipe bleue', 'Blue team') : t('Équipe rouge', 'Red team'),
       kills: ps.reduce((n, p) => n + ((p.scores && p.scores.kills) || 0), 0),
       gold: ps.reduce((n, p) => n + itemValue(p), 0)
     };
@@ -589,7 +600,7 @@ function render(game) {
     const body = prefs.view === 'cards'
       ? `<div class="cardrow">${tm.ps.map((p) => cardHtml(p, me, tm.kills)).join('')}</div>`
       : tm.ps.map((p) => row(p, me, tm.kills)).join('');
-    return `<section class="team ${tm.cls}"><h2>${tm.label} <small>${tm.kills} kills · ${fmtK(tm.gold)} en objets${leadTxt}</small></h2>${many ? '' : draftHtml(tm.ps)}${body}</section>`;
+    return `<section class="team ${tm.cls}"><h2>${tm.label} <small>${tm.kills} kills · ${fmtK(tm.gold)} ${t('en objets', 'in items')}${leadTxt}</small></h2>${many ? '' : draftHtml(tm.ps)}${body}</section>`;
   }).join('');
   // on ne reconstruit l'affichage que si quelque chose a change (evite le scintillement)
   if (boardHtml !== lastBoardHtml) {
@@ -608,21 +619,21 @@ function render(game) {
   if (typeof layoutOnGame === 'function') { try { layoutOnGame(game, me); } catch (e) { /* ignore */ } }
 
   const feedHtml = feed.length
-    ? feed.map((f) => `<div class="ev ${f.team}"><b>${esc(f.who)}</b> achète ${esc(f.item)}<span>${f.price} or</span><em class="ago" data-t="${f.t}"></em></div>`).join('')
-    : '<div class="ev">Les achats de tous les joueurs s\'affichent ici en direct.</div>';
+    ? feed.map((f) => `<div class="ev ${f.team}"><b>${esc(f.who)}</b> ${t('achète', 'buys')} ${esc(f.item)}<span>${f.price} ${t('or', 'gold')}</span><em class="ago" data-t="${f.t}"></em></div>`).join('')
+    : `<div class="ev">${t('Les achats de tous les joueurs s\'affichent ici en direct.', 'Every player\'s purchases show up here live.')}</div>`;
   if (feedHtml !== lastFeedHtml) { document.getElementById('feed').innerHTML = feedHtml; lastFeedHtml = feedHtml; }
 
   const gold = game.activePlayer && game.activePlayer.currentGold;
-  document.getElementById('mygold').textContent = typeof gold === 'number' ? `Ton or : ${Math.floor(gold)}` : '';
+  document.getElementById('mygold').textContent = typeof gold === 'number' ? t(`Ton or : ${Math.floor(gold)}`, `Your gold: ${Math.floor(gold)}`) : '';
   renderAdvice(game, me);
   panel.classList.add('live');
   tick();
 }
 
-function updateHeader(t) {
+function updateHeader(s) {
   const el = document.getElementById('mode');
-  if (moveMode) setText(el, 'Mode déplacement');
-  else setText(el, live ? `Partie en cours · ${fmtT(t)}${canScroll ? ' · molette (Ctrl enfoncé ou bord droit) ou PgUp/PgDn pour défiler' : ''}` : "En attente d'une partie");
+  if (moveMode) setText(el, t('Mode déplacement', 'Move mode'));
+  else setText(el, live ? `${t('Partie en cours', 'Game in progress')} · ${fmtT(s)}${canScroll ? t(' · molette (Ctrl enfoncé ou bord droit) ou PgUp/PgDn pour défiler', ' · mouse wheel (hold Ctrl or right edge) or PgUp/PgDn to scroll') : ''}` : t("En attente d'une partie", 'Waiting for a game'));
 }
 
 // Tout ce qui depend du temps est recalcule 4 fois par seconde, sans reconstruire l'affichage
@@ -650,25 +661,26 @@ function tick() {
   if (window.__atmHidden) return; // overlay masque : rien a afficher
   renderAlerts();
   if (!live && !moveMode) { updateHeader(0); return; } // hors partie : seuls l'en-tete et les alertes comptent
-  const t = liveTime();
+  const gt = liveTime();
   document.querySelectorAll('.cspm').forEach((el) => {
     const tr = csTrack.get(el.dataset.k);
     const est = tr ? tr.v : 0;
-    setText(el, t >= 30 ? `${(est / (t / 60)).toFixed(1)}/min` : '–');
+    setText(el, gt >= 30 ? `${(est / (gt / 60)).toFixed(1)}/min` : '–');
   });
   document.querySelectorAll('.csn').forEach((el) => {
-    setText(el, `${Math.floor(estimateCs(el.dataset.k, t))} CS`);
+    setText(el, `${Math.floor(estimateCs(el.dataset.k, gt))} CS`);
   });
   document.querySelectorAll('.sp').forEach((el) => {
-    const txt = cdText(el.dataset.k, t);
+    const txt = cdText(el.dataset.k, gt);
     if (!txt && spellEnd.has(el.dataset.k)) spellEnd.delete(el.dataset.k);
     if (el.classList.contains('on') !== !!txt) el.classList.toggle('on', !!txt);
     setText(el.lastElementChild, txt);
   });
   document.querySelectorAll('.ago').forEach((el) => {
-    setText(el, `il y a ${Math.max(0, Math.round(t - Number(el.dataset.t)))} s`);
+    const ago = Math.max(0, Math.round(gt - Number(el.dataset.t)));
+    setText(el, t(`il y a ${ago} s`, `${ago}s ago`));
   });
-  updateHeader(t);
+  updateHeader(gt);
 }
 setInterval(tick, 500);
 
@@ -684,11 +696,15 @@ window.api.onGame((g) => {
   }
   render(g);
 });
-window.api.onShortcuts((s) => {
-  const nice = (a) => (a ? a.replace('Control', 'Ctrl').replace('Shift', 'Maj') : 'non disponible');
-  document.getElementById('hint').textContent =
-    `${nice(s.toggle)} masquer · ${nice(s.move)} déplacer · ${nice(s.quit)} quitter · ou clic droit sur l'icône ATM App près de l'horloge`;
-});
+let lastShortcuts = null;
+function showShortcuts(s) {
+  lastShortcuts = s;
+  const nice = (a) => (a ? a.replace('Control', 'Ctrl').replace('Shift', t('Maj', 'Shift')) : t('non disponible', 'unavailable'));
+  document.getElementById('hint').textContent = t(
+    `${nice(s.toggle)} masquer · ${nice(s.move)} déplacer · ${nice(s.quit)} quitter · ou clic droit sur l'icône ATM App près de l'horloge`,
+    `${nice(s.toggle)} hide · ${nice(s.move)} move · ${nice(s.quit)} quit · or right-click the ATM App icon near the clock`);
+}
+window.api.onShortcuts(showShortcuts);
 
 // Deplacement a la souris + boutons du mode deplacement
 const panelEl = document.getElementById('panel');
@@ -748,6 +764,7 @@ window.api.isDemo().then(async (demo) => {
     summonerSpells: { summonerSpellOne: SP('SummonerFlash'), summonerSpellTwo: SP('SummonerDot') },
     runes: { keystone: { id: key }, secondaryRuneTree: { id: tree } }, items: mkItems(ids)
   });
+  const ME = t('Moi', 'Me'); // nom fige au lancement de la demo
   if (demoKind === 'arena') {
     // Apercu Arena : 8 duos de 2 joueurs, avec stats Arena et donnees de collecte factices
     const champs = [['Ahri', 'Ahri', 8112, 8200], ["Kai'Sa", 'Kaisa', 8008, 8300], ['Leona', 'Leona', 8439, 8300], ['Wukong', 'MonkeyKing', 8010, 8400], ['Ornn', 'Ornn', 8437, 8300], ['Zed', 'Zed', 8112, 8300], ['Jinx', 'Jinx', 8008, 8200], ['Thresh', 'Thresh', 8439, 8300]];
@@ -755,10 +772,10 @@ window.api.isDemo().then(async (demo) => {
     const ps = [];
     for (let i = 0; i < 16; i++) {
       const c = champs[i % 8];
-      ps.push(mk('T' + Math.floor(i / 2), i ? 'Joueur ' + (i + 1) : 'Moi', c[0], c[1], (i * 3) % 9, (i * 2) % 6, (i * 5) % 11, 0, itemSets[i % 8], c[2], c[3]));
+      ps.push(mk('T' + Math.floor(i / 2), i ? t('Joueur ', 'Player ') + (i + 1) : ME, c[0], c[1], (i * 3) % 9, (i * 2) % 6, (i * 5) % 11, 0, itemSets[i % 8], c[2], c[3]));
       ps[i].team = 'T' + Math.floor(i / 2);
     }
-    hasKey = true;
+    serverDown = false;
     ps.forEach((p, i) => {
       const may = false;
       profiles[profKey(p)] = i % 6 === 5
@@ -771,22 +788,22 @@ window.api.isDemo().then(async (demo) => {
       aug: { pop: [{ k: 20, g: 30, pl: 3.2, f: 25 }, { k: 10, g: 22, pl: 3.9, f: 15 }, { k: 30, g: 18, pl: 4.4, f: 10 }, { k: 11, g: 12, pl: 3.1, f: 30 }], best: [{ k: 11, g: 12, pl: 3.1, f: 30 }, { k: 20, g: 30, pl: 3.2, f: 25 }, { k: 10, g: 22, pl: 3.9, f: 15 }] },
       items: [{ k: 3089, g: 20, pl: 3.3, f: 20 }, { k: 3157, g: 18, pl: 3.9, f: 12 }, { k: 3031, g: 15, pl: 3.5, f: 18 }] } };
     let tt = 420;
-    const g = () => ({ activePlayer: { riotIdGameName: 'Moi', currentGold: 900 }, gameData: { gameTime: tt, gameMode: 'CHERRY' }, allPlayers: ps });
+    const g = () => ({ activePlayer: { riotIdGameName: ME, currentGold: 900 }, gameData: { gameTime: tt, gameMode: 'CHERRY' }, allPlayers: ps });
     render(g());
     setInterval(() => { tt += 1; render(g()); }, 1000);
     return;
   }
   const players = [
-    mk('ORDER', 'Moi', 'Ahri', 'Ahri', 5, 2, 7, 132, [3020, 3089, 3340], 8112, 8200),
-    mk('ORDER', 'Allié 2', "Kai'Sa", 'Kaisa', 3, 4, 5, 150, [3006, 3031, 3340], 8008, 8300),
-    mk('ORDER', 'Allié 3', 'Leona', 'Leona', 1, 3, 11, 28, [3047, 3340], 8439, 8300),
-    mk('ORDER', 'Allié 4', 'Wukong', 'MonkeyKing', 6, 1, 4, 98, [3153, 3006, 3340], 8010, 8400),
-    mk('ORDER', 'Allié 5', 'Ornn', 'Ornn', 2, 2, 6, 140, [3047, 3340], 8437, 8300),
-    mk('CHAOS', 'Ennemi 1', 'Zed', 'Zed', 8, 3, 2, 160, [3153, 3340], 8112, 8300),
-    mk('CHAOS', 'Ennemi 2', 'Jinx', 'Jinx', 4, 5, 3, 171, [3006, 3031, 3340], 8008, 8200),
-    mk('CHAOS', 'Ennemi 3', 'Thresh', 'Thresh', 0, 4, 9, 22, [3047, 3340], 8439, 8300),
-    mk('CHAOS', 'Ennemi 4', 'Lee Sin', 'LeeSin', 3, 5, 5, 88, [3153, 3340], 8010, 8400),
-    mk('CHAOS', 'Ennemi 5', 'Garen', 'Garen', 2, 3, 1, 135, [3153, 3006, 3340], 8010, 8400)
+    mk('ORDER', ME, 'Ahri', 'Ahri', 5, 2, 7, 132, [3020, 3089, 3340], 8112, 8200),
+    mk('ORDER', t('Allié 2', 'Ally 2'), "Kai'Sa", 'Kaisa', 3, 4, 5, 150, [3006, 3031, 3340], 8008, 8300),
+    mk('ORDER', t('Allié 3', 'Ally 3'), 'Leona', 'Leona', 1, 3, 11, 28, [3047, 3340], 8439, 8300),
+    mk('ORDER', t('Allié 4', 'Ally 4'), 'Wukong', 'MonkeyKing', 6, 1, 4, 98, [3153, 3006, 3340], 8010, 8400),
+    mk('ORDER', t('Allié 5', 'Ally 5'), 'Ornn', 'Ornn', 2, 2, 6, 140, [3047, 3340], 8437, 8300),
+    mk('CHAOS', t('Ennemi 1', 'Enemy 1'), 'Zed', 'Zed', 8, 3, 2, 160, [3153, 3340], 8112, 8300),
+    mk('CHAOS', t('Ennemi 2', 'Enemy 2'), 'Jinx', 'Jinx', 4, 5, 3, 171, [3006, 3031, 3340], 8008, 8200),
+    mk('CHAOS', t('Ennemi 3', 'Enemy 3'), 'Thresh', 'Thresh', 0, 4, 9, 22, [3047, 3340], 8439, 8300),
+    mk('CHAOS', t('Ennemi 4', 'Enemy 4'), 'Lee Sin', 'LeeSin', 3, 5, 5, 88, [3153, 3340], 8010, 8400),
+    mk('CHAOS', t('Ennemi 5', 'Enemy 5'), 'Garen', 'Garen', 2, 3, 1, 135, [3153, 3006, 3340], 8010, 8400)
   ];
   const script = [[0, 3157], [6, 3071], [2, 6653], [5, 3068], [1, 3116], [8, 3031], [0, 3116], [3, 3071]];
   let time = 1260, gold = 350, step = 0;
@@ -813,7 +830,7 @@ window.api.isDemo().then(async (demo) => {
       champs: [{ name: nm, g: 2 + (i % 5) * 2, wr: 35 + (i * 11) % 60, kda: +(1.2 + (i % 4) * .9).toFixed(1) }, { name: ['Fiora', 'Ahri', 'Jinx', 'Zed'][i % 4], g: 2 + (i % 3), wr: 25 + (i * 17) % 70, kda: +(1 + (i % 3) * .7).toFixed(1) }, { name: ['Ahri', 'Lux', 'Yasuo', 'Sett'][i % 4], g: 2, wr: 50, kda: 1.1 }] };
   });
   showCollect({ matches: 18420, patch: '16.23', modes: { arena: 3715 }, active: true });
-  const game = () => ({ activePlayer: { riotIdGameName: 'Moi', currentGold: gold }, gameData: { gameTime: time }, allPlayers: players });
+  const game = () => ({ activePlayer: { riotIdGameName: ME, currentGold: gold }, gameData: { gameTime: time }, allPlayers: players });
   render(game());
   setInterval(() => {
     time += 1; gold += 4;
@@ -929,11 +946,14 @@ function showCollect(s) {
   collectSt = s;
   const el = document.getElementById('collect');
   if (!s) { el.textContent = ''; return; }
-  const n = (v) => (v || 0).toLocaleString('fr-FR');
+  if (s.down) { el.innerHTML = `${unreachable()} ${retryBtn()}`; return; }
   const m = s.modes || {};
+  const counts = `<span class="cb">${t('Classées', 'Ranked')} <b>${nf(s.matches)}</b></span> <span class="cb ar">Arena <b>${nf(m.arena)}</b></span>${m.mayhem ? ` <span class="cb">Mayhem <b>${nf(m.mayhem)}</b></span>` : ''}`;
+  // PC joueur : stats lues sur le serveur ATMapp, pas de collecte locale
+  if (s.remote) { el.innerHTML = `<span class="cl">${t('Stats ATMapp', 'ATMapp stats')}</span>${s.patch ? ` <span class="cb">patch <b>${esc(s.patch)}</b></span>` : ''} ${counts}`; return; }
   el.innerHTML = s.matches || m.arena || m.mayhem
-    ? `<span class="cl">Collecte${s.active ? '' : ' (en pause)'}</span> <span class="cb">Classées <b>${n(s.matches)}</b></span> <span class="cb ar">Arena <b>${n(m.arena)}</b></span>${m.mayhem ? ` <span class="cb">Mayhem <b>${n(m.mayhem)}</b></span>` : ''}`
-    : (s.active ? 'Collecte…' : '');
+    ? `<span class="cl">${t('Collecte', 'Collector')}${s.active ? '' : t(' (en pause)', ' (paused)')}</span> ${counts}`
+    : (s.active ? t('Collecte…', 'Collecting…') : '');
 }
 window.api.onCollect(showCollect);
 // des l'ouverture : on affiche les totaux deja enregistres, sans attendre la premiere mise a jour
@@ -943,11 +963,12 @@ window.api.onBuilds((d) => { builds = d; lastAdviceHtml = ''; if (last) renderAd
 // Classement des meilleurs joueurs (Challenger), calcule par DPMapp
 let ladderOn = false, ladderTimer = null;
 async function loadLadder() {
-  const rows = await window.api.ladder();
+  const rows = await window.api.ladder().catch(() => null);
   const el = document.getElementById('ladder');
-  const head = '<h2>Classement Challenger <small>calculé par ATM App à partir de l\'API Riot · les pseudos apparaissent au fil de la collecte</small></h2>';
-  if (!rows || !rows.length) { el.innerHTML = head + '<p class="muted">Classement indisponible : clé Riot manquante ou expirée, ou collecte pas encore démarrée.</p>'; return; }
-  el.innerHTML = head + `<div class="lad">${rows.slice(0, 50).map((x) => `<div class="lr${x.rank <= 3 ? ' top' : ''}"><span class="lk">${x.rank}</span><span class="ln">${x.name ? esc(x.name) + '<small>#' + esc(x.tag) + '</small>' : '<small>pseudo en cours de collecte…</small>'}</span><span class="lp">${x.lp} LP</span><span class="lw ${x.wr >= 50 ? 'pos' : 'neg'}">${x.wr} %<small>${x.w}V ${x.l}D</small></span><span class="lc">${x.champs.map((c) => `<img src="${CDN}${ver}/img/champion/${esc(c.n)}.png" title="${esc(c.n)} · ${c.g}" alt="">`).join('')}</span></div>`).join('')}</div>`;
+  const head = `<h2>${t('Classement Challenger', 'Challenger ladder')} <small>${t('Données Riot via le serveur ATMapp', 'Riot data via the ATMapp server')}</small></h2>`;
+  if (!rows) { el.innerHTML = head + `<p class="muted">${unreachable()} ${retryBtn()}</p>`; return; }
+  if (!rows.length) { el.innerHTML = head + `<p class="muted">${t('Classement indisponible pour le moment.', 'Ladder not available right now.')}</p>`; return; }
+  el.innerHTML = head + `<div class="lad">${rows.slice(0, 50).map((x) => `<div class="lr${x.rank <= 3 ? ' top' : ''}"><span class="lk">${x.rank}</span><span class="ln">${x.name ? esc(x.name) + (x.tag ? '<small>#' + esc(x.tag) + '</small>' : '') : '—'}</span><span class="lp">${x.lp} LP</span><span class="lw ${x.wr >= 50 ? 'pos' : 'neg'}">${pct(x.wr)}<small>${wl(x.w, x.l)}</small></span><span class="lc">${(x.champs || []).map((c) => `<img src="${CDN}${ver}/img/champion/${esc(c.n)}.png" title="${esc(c.n)} · ${c.g}" alt="">`).join('')}</span></div>`).join('')}</div>`;
 }
 function toggleLadder() {
   ladderOn = !ladderOn;
@@ -956,3 +977,15 @@ function toggleLadder() {
   if (ladderOn) { loadLadder(); ladderTimer = setInterval(loadLadder, 30000); }
 }
 document.getElementById('btn-ladder').addEventListener('click', toggleLadder);
+
+document.addEventListener('click', (e) => { if (e.target.closest('[data-a="retry"]')) window.api.retry(); });
+// changement de langue : on vide les caches et on redessine tout ce qui contient du texte
+window.addEventListener('langchange', () => {
+  lastBoardHtml = ''; lastFeedHtml = ''; lastAdviceHtml = ''; lastAlertHtml = '';
+  if (last) render(last);
+  showCollect(collectSt);
+  if (ladderOn) loadLadder();
+  if (lastShortcuts) showShortcuts(lastShortcuts);
+  refreshTip();
+  updateHeader(liveTime());
+});

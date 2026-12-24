@@ -143,13 +143,13 @@ pub fn dec() -> char {
 /// gabarit index.html en anglais : chaque texte francais du gabarit et sa traduction (remplacement exact)
 pub const TPL_EN: &[(&str, &str)] = &[
     ("<html lang=\"fr\">", "<html lang=\"en\">"),
-    ("<title>ATMapp : stats, builds et overlay League of Legends</title>", "<title>ATMapp: League of Legends stats, builds and overlay</title>"),
+    ("<title>ATMapp : stats, builds et tier list League of Legends</title>", "<title>ATMapp: League of Legends stats, builds and tier list</title>"),
     ("Aller au contenu", "Skip to content"),
     ("aria-label=\"ATMapp, accueil\"", "aria-label=\"ATMapp, home\""),
     ("aria-label=\"Page précédente\"", "aria-label=\"Previous page\""),
     ("aria-label=\"Page suivante\"", "aria-label=\"Next page\""),
     ("aria-label=\"Recharger la page\"", "aria-label=\"Reload page\""),
-    ("content=\"ATMapp : profils de joueurs, tierlist, builds, runes, matchups et overlay en jeu pour League of Legends. Données des parties classées, mises à jour chaque jour.\"", "content=\"ATMapp: player profiles, tier list, builds, runes, matchups and in-game overlay for League of Legends. Ranked match data, updated daily.\""),
+    ("content=\"ATMapp : profils de joueurs, tierlist, builds, runes et matchups pour League of Legends. Données des parties classées, mises à jour chaque jour. Appli Windows bientôt disponible.\"", "content=\"ATMapp: player profiles, tier list, builds, runes and matchups for League of Legends. Ranked game data, updated daily. Windows app coming soon.\""),
     ("<small>Les champions de chaque poste, notés sur les parties classées</small>", "<small>Every champion by role, rated on ranked games</small>"),
     ("<small>La file Abîme hurlant, au taux de victoire</small>", "<small>The Howling Abyss queue, by win rate</small>"),
     ("<small>Les duos, à la place moyenne</small>", "<small>Duos, by average placement</small>"),
@@ -168,6 +168,7 @@ pub const TPL_EN: &[(&str, &str)] = &[
     ("</svg>Classement</a>", "</svg>Ladder</a>"),
     ("</svg>Stats du patch</a>", "</svg>Patch stats</a>"),
     ("</svg>Équipes pros</a>", "</svg>Pro teams</a>"),
+    ("</svg>Patchs</a>", "</svg>Patches</a>"),
     ("<summary>Outils</summary>", "<summary>Tools</summary>"),
     ("<span class=\"a-grp\">Outils</span>", "<span class=\"a-grp\">Tools</span>"),
     ("</svg>Partie en direct</a>", "</svg>Live game</a>"),

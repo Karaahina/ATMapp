@@ -1,0 +1,29 @@
+/* ---------------------------------------------------------------- pages /patch (seo/patch.rs) */
+/* couleurs du brief : buff bleu (--win #5b8def), nerf rouge (--loss #e0605a), ajustement gris */
+.pt-buff { color: var(--win); }
+.pt-nerf { color: var(--loss); }
+.pt-adjust { color: var(--muted); }
+.pt-w { overflow-x: auto; margin: var(--s-12) 0 var(--s-24); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.pt-w > .a-tbl { min-width: 34rem; }
+.pt .pt-h > th { padding-top: var(--s-8); padding-bottom: var(--s-8); background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.pt tbody + tbody .pt-h > th { border-top: 1px solid var(--line-strong); }
+.pt-h .a-champ { display: inline-flex; align-items: center; gap: var(--s-8); color: inherit; }
+.pt-hn { display: flex; align-items: center; gap: var(--s-8); white-space: nowrap; }
+.pt-h small { color: var(--muted); font-weight: 400; }
+.pt td b { color: var(--ink); }
+.pt-t { display: inline-block; padding: 0 var(--s-4); border: 1px solid currentColor; border-radius: var(--r-chip); font-size: var(--fs-12); font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.pt-nav { color: var(--muted); }
+.pt-f { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-8) var(--s-16); margin: var(--s-16) 0 0; }
+.pt-f[hidden] { display: none; }
+.pt-f label { display: flex; flex-direction: column; gap: var(--s-4); color: var(--muted); font-size: var(--fs-12); }
+.pt-f select, .pt-f input { height: 32px; padding: 0 var(--s-8); background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-control); font: inherit; font-size: var(--fs-14); }
+.pt-f input { width: 12rem; }
+
+/* ---------------------------------------------------------------- bandeau de l'alerte des OTP (patch-alert.js) */
+.pa-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-8) var(--s-16); padding: var(--s-8) clamp(16px, 4vw, 48px); background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--ink); font-size: var(--fs-14); }
+.pa-bar img { width: 24px; height: 24px; border-radius: var(--r-chip); }
+.pa-bar a { color: var(--accent); }
+.pa-bar button { margin-left: auto; height: 28px; padding: 0 var(--s-8); background: none; border: 1px solid var(--line-strong); border-radius: var(--r-control); color: var(--muted); font: inherit; cursor: pointer; }
+.pa-bar button:hover { color: var(--ink); }
+.a-tbl td.pt-buff { color: var(--win); }
+.a-tbl td.pt-nerf { color: var(--loss); }

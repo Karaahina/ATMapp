@@ -1,0 +1,2477 @@
+{
+  "role": "TOP",
+  "pairs": {
+    "Jayce|Malphite": {
+      "fr": {
+        "lead": "Malphite prend plus de kills que Jayce jusqu'au niveau 10, avec un sommet autour de son niveau 6. Jayce garde pourtant l'avance d'or toute la partie et reprend les kills en fin de partie.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Malphite",
+            "text": "Malphite se place derrière sa vague pour que les sbires bloquent le Q de Jayce. Il poke au Q dès que Jayce manque de mana."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Malphite",
+            "text": "Malphite garde la main. Jayce encaisse ses Q en forme marteau, où il a plus de résistances, plutôt qu'en canon."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Malphite",
+            "text": "C'est le pic de Malphite. Son ultime lui donne une menace de kill seul, et Jayce n'a presque aucune mobilité pour y échapper."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Malphite",
+            "text": "Malphite reste devant en kills. Jayce compte sur son jungler pour le tuer, seul il ne le descend pas."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": null,
+            "text": "Les kills s'équilibrent et Jayce garde son avance d'or."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Jayce",
+            "text": "Jayce prend plus de kills en fin de partie et mène de plus de 600 pièces d'or à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Jayce": [
+            "Encaisse ses Q en forme marteau plutôt qu'en canon.",
+            "Garde ton Saut éclair pour son ultime à partir du niveau 6.",
+            "Joue avec ton jungler pour le tuer, seul tu ne le descends pas."
+          ],
+          "Malphite": [
+            "Reste derrière tes sbires pour bloquer son Q, quitte à perdre quelques sbires.",
+            "Attaque quand il n'a plus de mana.",
+            "Avant le 6, ne lance ton combo que quand il saute sur toi."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Malphite wins more kills than Jayce up to level 10, peaking around his own level 6. Jayce still leads on gold all game and takes over the late kills.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Malphite",
+            "text": "Malphite stands behind his wave so the minions block Jayce's Q. He pokes with his own Q as soon as Jayce runs low on mana."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Malphite",
+            "text": "Malphite stays ahead. Jayce takes his Qs in hammer form, where he has extra resistances, rather than in cannon form."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Malphite",
+            "text": "This is Malphite's peak. His ultimate gives him a solo kill threat, and Jayce has almost no mobility to dodge it."
+          },
+          {
+            "at": "First item",
+            "fav": "Malphite",
+            "text": "Malphite stays ahead on kills. Jayce relies on his jungler to kill him, since he can't bring him down alone."
+          },
+          {
+            "at": "Level 11",
+            "fav": null,
+            "text": "Kills even out and Jayce holds on to his gold lead."
+          },
+          {
+            "at": "Late game",
+            "fav": "Jayce",
+            "text": "Jayce wins more late kills and leads by over 600 gold at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Jayce": [
+            "Take his Qs in hammer form, not cannon form.",
+            "Keep Flash for his ultimate from level 6 on.",
+            "Play with your jungler to kill him, you won't finish him alone."
+          ],
+          "Malphite": [
+            "Stand behind your minions to block his Q, even if it costs you some farm.",
+            "Strike when he is out of mana.",
+            "Before 6, only throw your combo when he jumps on you."
+          ]
+        }
+      }
+    },
+    "Darius|Garen": {
+      "fr": {
+        "lead": "Darius prend la main du niveau 3 au niveau 8 et creuse plus de 300 pièces d'or d'avance à 15 minutes. Garen tient par des échanges courts, et les kills se partagent dès le niveau 9.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Garen reste collé à ses sbires distance pour ne pas être traqué depuis les buissons, et ne pousse pas la première vague."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Darius",
+            "text": "Darius passe devant avec son E qui ramène Garen au contact. Il place son W avant le Q de Garen et punit chaque échange long."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Darius",
+            "text": "Darius garde l'avantage. Son ultime n'est mortel qu'à 5 cumuls, donc Garen quitte le combat à 4 et revient quand le saignement retombe."
+          },
+          {
+            "at": "Premier objet",
+            "fav": null,
+            "text": "Lane égale. Garen rattrape Darius après son premier objet et ses bottes, s'il ne lui a donné aucun kill."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": null,
+            "text": "Kills et or sont à égalité à 25 minutes. Embrasement reste l'outil de Garen pour couper le soin du Q de Darius en duel."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Pose ton W avant que Garen n'arrive avec son Q.",
+            "Laisse Garen ouvrir et harcèle-le pour bloquer sa régénération.",
+            "Gèle la vague près de ta tour."
+          ],
+          "Garen": [
+            "Prends Embrasement pour couper le soin de son Q.",
+            "Échange court puis pars tout de suite, les échanges longs nourrissent son passif.",
+            "Quitte le combat à 4 cumuls de saignement.",
+            "Second souffle et Bouclier de Doran t'aident à survivre à son ultime."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Darius takes over from level 3 to level 8 and builds a lead of over 300 gold by 15 minutes. Garen survives on short trades, and kills split evenly from level 9 on.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Garen hugs his caster minions so Darius can't hunt him from the brush, and he doesn't push the first wave."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Darius",
+            "text": "Darius pulls ahead with an E that drags Garen back into melee range. He lands his W before Garen's Q and punishes every long trade."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Darius",
+            "text": "Darius keeps the edge. His ultimate only executes at 5 stacks, so Garen leaves at 4 and comes back once the bleed falls off."
+          },
+          {
+            "at": "First item",
+            "fav": null,
+            "text": "Even lane. Garen catches up after his first item and boots, as long as he gave up no kills."
+          },
+          {
+            "at": "Late game",
+            "fav": null,
+            "text": "Kills and gold are level at 25 minutes. Ignite stays Garen's tool to cut the healing on Darius's Q in a duel."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Land your W before Garen reaches you with his Q.",
+            "Let Garen open and keep poking him so his regeneration never kicks in.",
+            "Freeze the wave near your tower."
+          ],
+          "Garen": [
+            "Take Ignite to cut the healing on his Q.",
+            "Trade short and leave right away, long trades feed his passive.",
+            "Walk out of the fight at 4 bleed stacks.",
+            "Second Wind and Doran's Shield help you live through his ultimate."
+          ]
+        }
+      }
+    },
+    "Aatrox|Yone": {
+      "fr": {
+        "lead": "Aatrox prend plus de kills que Yone à presque tous les paliers et ouvre le score six parties sur dix. Seul le niveau 6 est équilibré, et Yone ne passe devant qu'en or, après 20 minutes.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox enchaîne ses Q dès que Yone gaspille son E sur la vague. Sans E, Yone n'a plus de sortie."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Aatrox",
+            "text": "Aatrox garde la main. Des Tabi ninja ou des Mailles du gardien tôt coupent la menace de kill de Yone."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Lane égale. Yone a son combo Q3, Saut éclair et ultime, donc Aatrox ne force que les échanges dont il survit à la riposte."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Aatrox",
+            "text": "Aatrox repasse devant en kills. Le Crochet de serpent réduit les boucliers de Yone."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Aatrox",
+            "text": "Aatrox prend encore plus de kills, même si Yone passe devant en or après 20 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Enchaîne tes Q dès que Yone utilise son E sans raison.",
+            "Garde ton E pour répondre à ses dashs.",
+            "Achète des Tabi ninja ou des Mailles du gardien tôt."
+          ],
+          "Yone": [
+            "Garde tes distances pour esquiver ses Q, puis échange pendant leur recharge.",
+            "Sors de sa chaîne sur le côté ou avec ton E.",
+            "Ne te bats pas pendant son ultime sans Embrasement ni anti-soin.",
+            "Garde ton E pour les échanges qui comptent."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Aatrox out-kills Yone at almost every stage and draws first blood six games in ten. Only level 6 is even, and Yone only gets ahead on gold, after 20 minutes.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox chains his Qs whenever Yone wastes E on the wave. Without E, Yone has no way out."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Aatrox",
+            "text": "Aatrox stays in control. Early Ninja Tabi or Warden's Mail blunt Yone's kill pressure."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Even lane. Yone has his Q3, Flash and ultimate combo, so Aatrox only forces trades he can survive the answer to."
+          },
+          {
+            "at": "First item",
+            "fav": "Aatrox",
+            "text": "Aatrox pulls back ahead on kills. Serpent's Fang cuts down Yone's shields."
+          },
+          {
+            "at": "Late game",
+            "fav": "Aatrox",
+            "text": "Aatrox still wins more kills, even though Yone gets ahead on gold after 20 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Chain your Qs the moment Yone burns his E for nothing.",
+            "Hold your E to answer his dashes.",
+            "Buy Ninja Tabi or Warden's Mail early."
+          ],
+          "Yone": [
+            "Keep your distance to dodge his Qs, then trade while they are on cooldown.",
+            "Step sideways out of his chain or use your E.",
+            "Don't fight during his ultimate without Ignite or anti-heal.",
+            "Save your E for the trades that matter."
+          ]
+        }
+      }
+    },
+    "Darius|Sett": {
+      "fr": {
+        "lead": "Sett tient l'avantage des niveaux 1 à 5 et prend le premier sang six fois sur dix. Darius reprend la main à partir du niveau 11 et passe devant en or vers 20 minutes.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Sett",
+            "text": "Sett gagne l'ouverture. Darius ne se bat pas au niveau 1 si Sett a monté son W."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Sett",
+            "text": "Sett garde la main grâce à son E près des sbires. Darius cherche ses échanges loin d'eux, là où Sett perd son étourdissement."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Lane égale. Sett coupe l'animation du Q de Darius avec son E ou son ultime pour ne pas prendre de cumuls."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Darius",
+            "text": "Darius passe devant. Ses Coques en acier forcent Sett à ouvrir au E sans auto-attaque, et Sett ne l'a plus pour la suite du combat."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Darius",
+            "text": "Darius garde l'avantage en kills et un léger avantage d'or. La Lance de Shojin ou l'Estropieur lui servent mieux que des objets de PV, que le W et l'ultime de Sett punissent."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Ne te bats pas au niveau 1 si Sett a pris son W.",
+            "Achète les Coques en acier en premier.",
+            "Évite les objets de PV, préfère la Lance de Shojin ou l'Estropieur.",
+            "Recule en diagonale après chaque attaque et esquive le centre de son W."
+          ],
+          "Sett": [
+            "Coupe l'animation de son Q avec ton E ou ton ultime.",
+            "Cherche l'all-in au niveau 2 avec E puis W, jamais quand il est plein de vie.",
+            "Prends Embrasement et un anti-soin.",
+            "Garde tes échanges courts même en avance."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Sett holds the edge from levels 1 to 5 and draws first blood six times in ten. Darius takes over from level 11 and moves ahead on gold around 20 minutes.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Sett",
+            "text": "Sett wins the opening. Darius doesn't fight at level 1 if Sett put his first point in W."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Sett",
+            "text": "Sett keeps control with his E near the minions. Darius looks for trades away from them, where Sett loses his stun."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Even lane. Sett cancels Darius's Q animation with his E or ultimate so he doesn't take bleed stacks."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Darius",
+            "text": "Darius pulls ahead. His Plated Steelcaps force Sett to open with E instead of an auto, and Sett no longer has it for the rest of the fight."
+          },
+          {
+            "at": "Late game",
+            "fav": "Darius",
+            "text": "Darius keeps the kill edge and a small gold lead. Spear of Shojin or Stridebreaker serve him better than health items, which Sett's W and ultimate punish."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Don't fight at level 1 if Sett took W.",
+            "Buy Plated Steelcaps first.",
+            "Skip health items, go Spear of Shojin or Stridebreaker.",
+            "Step back diagonally after each attack and dodge the middle of his W."
+          ],
+          "Sett": [
+            "Cancel his Q animation with your E or ultimate.",
+            "Look for the all-in at level 2 with E then W, never while he is at full health.",
+            "Take Ignite and an anti-heal item.",
+            "Keep your trades short even when ahead."
+          ]
+        }
+      }
+    },
+    "Garen|Jax": {
+      "fr": {
+        "lead": "Jax prend la main entre les niveaux 3 et 5, puis Garen égalise au 6 et domine à partir du niveau 9. À 25 minutes, Garen mène de plus de 800 pièces d'or.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Jax charge son E dans la vague, et Garen garde son W pour le saut suivi de l'étourdissement."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Jax",
+            "text": "Jax passe devant avec ses échanges courts: saut, auto-attaque, étourdissement, repli. Garen évite les combats prolongés."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Les deux ultimes rééquilibrent la lane. Le E de Jax ne bloque pas la rotation de Garen, qui la monte en premier dans ce duel."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Garen",
+            "text": "Garen prend le dessus. Jax ne se soigne pas, donc un échange qui coûte la moitié de sa vie à Garen mais met Jax à 70 % reste bon."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Garen",
+            "text": "Vers le niveau 11 la lane devient très dure pour Jax, car le passif de Garen le soigne beaucoup. Garen transforme son avance en objectifs avant le Gage de Sterak de Jax."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen prend deux kills sur trois et garde une grosse avance d'or."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Lance ton W quand Jax saute pour réduire l'étourdissement.",
+            "Feinte un Q pour lui faire sortir son E, puis tourne.",
+            "Monte ton E en premier, son E n'en bloque pas les dégâts.",
+            "Après un échange complet, recule hors de portée de son Q."
+          ],
+          "Jax": [
+            "Échange dans la vague au niveau 1 en chargeant ton E.",
+            "Prends ton avance entre les niveaux 3 et 5.",
+            "Après le 6, ne lance plus l'all-in sans une nette avance de vie.",
+            "Conquérant avec Lame de Doran met la pression tôt."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Jax takes control between levels 3 and 5, then Garen evens it at 6 and dominates from level 9. By 25 minutes Garen leads by more than 800 gold.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Jax charges his E in the wave, and Garen keeps his W for the jump into the stun."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Jax",
+            "text": "Jax pulls ahead with short trades: jump, auto, stun, back off. Garen avoids drawn-out fights."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Both ultimates even out the lane. Jax's E doesn't block Garen's spin, which is why Garen maxes it first here."
+          },
+          {
+            "at": "First item",
+            "fav": "Garen",
+            "text": "Garen takes over. Jax has no healing, so a trade that costs Garen half his health but leaves Jax at 70% is still a good one."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Garen",
+            "text": "Around level 11 the lane gets very hard for Jax, since Garen's passive heals him a lot. Garen turns his lead into objectives before Jax gets Sterak's Gage."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen takes two kills in three and keeps a big gold lead."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Pop your W when Jax jumps to shorten the stun.",
+            "Fake a Q to bait out his E, then spin.",
+            "Max your E first, his E doesn't block that damage.",
+            "After a full trade, back off out of his Q range."
+          ],
+          "Jax": [
+            "Trade inside the wave at level 1 while charging your E.",
+            "Build your lead between levels 3 and 5.",
+            "After 6, don't all-in without a clear health lead.",
+            "Conqueror with Doran's Blade lets you pressure early."
+          ]
+        }
+      }
+    },
+    "Jax|Yone": {
+      "fr": {
+        "lead": "Jax domine Yone d'un bout à l'autre, avec plus de 55 % des kills à chaque palier et plus de 800 pièces d'or d'avance à 25 minutes.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Jax",
+            "text": "Jax ouvre le score six fois sur dix. Son E bloque la plupart des auto-attaques de Yone."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Jax",
+            "text": "Jax garde la main. Yone utilise son E pour s'éloigner de l'étourdissement, mais il n'a ensuite plus de sortie."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Jax",
+            "text": "Jax reste devant. La meilleure riposte de Yone est de lancer son ultime pour qu'il parte juste après l'étourdissement."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Jax",
+            "text": "Avec Brillance puis Force de la trinité, Jax creuse l'écart et dépasse 60 % des kills."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Jax",
+            "text": "L'écart ne se referme pas. Jax prend près de deux kills sur trois après le niveau 11."
+          }
+        ],
+        "tips": {
+          "Jax": [
+            "Garde ton E pour ses échanges à l'auto-attaque.",
+            "Échange quand son E est en recharge, il ne peut plus fuir.",
+            "Achète Brillance tôt pour ton premier pic."
+          ],
+          "Yone": [
+            "Sors de son étourdissement avec ton E.",
+            "Lance ton ultime pour qu'il parte juste après l'étourdissement.",
+            "Joue autour de son E avec ta portée plutôt qu'à l'auto-attaque."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Jax beats Yone from start to finish, with over 55% of the kills at every stage and an 800-plus gold lead at 25 minutes.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Jax",
+            "text": "Jax draws first blood six times in ten. His E blocks most of Yone's auto attacks."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Jax",
+            "text": "Jax stays on top. Yone uses his E to slip away from the stun, but then he has no escape left."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Jax",
+            "text": "Jax stays ahead. Yone's best answer is to queue his ultimate so it fires right after the stun ends."
+          },
+          {
+            "at": "First item",
+            "fav": "Jax",
+            "text": "With Sheen and then Trinity Force, Jax widens the gap and goes past 60% of the kills."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Jax",
+            "text": "The gap never closes. Jax takes close to two kills in three after level 11."
+          }
+        ],
+        "tips": {
+          "Jax": [
+            "Save your E for his auto attack trades.",
+            "Trade when his E is down, he can't run.",
+            "Get Sheen early for your first power spike."
+          ],
+          "Yone": [
+            "Use your E to get out of his stun.",
+            "Buffer your ultimate so it goes off right after the stun.",
+            "Play around his E with your range rather than with autos."
+          ]
+        }
+      }
+    },
+    "Aatrox|Jayce": {
+      "fr": {
+        "lead": "Aatrox prend plus de kills que Jayce à chaque palier, alors que l'or reste presque à égalité jusqu'à 20 minutes. Tout part du E du marteau: une fois le repoussement passé, Aatrox lance son combo complet.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox ouvre le score plus souvent. Son Q1 atteint la portée d'attaque de Jayce, ce qui rend le poke de loin risqué pour Jayce."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Aatrox",
+            "text": "Aatrox garde son W tant que Jayce n'a pas utilisé le E du marteau, puis il engage."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Aatrox",
+            "text": "Si Jayce repasse en canon quand Aatrox a tous ses sorts, l'all-in est ouvert. Sans Saut éclair, Jayce meurt souvent."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Aatrox",
+            "text": "Aatrox garde l'avantage avec Éclipse en premier objet. Jayce préfère des échanges courts au marteau à cause des soins d'Aatrox."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Aatrox",
+            "text": "Aatrox prend encore plus de kills, même si Jayce finit avec un peu d'or d'avance à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Garde ton W pour après son E de marteau.",
+            "Punis le moment où il repasse en canon.",
+            "Bouclier de Doran ou Second souffle pour encaisser son poke.",
+            "Appelle ton jungler, Jayce a peu de mobilité."
+          ],
+          "Jayce": [
+            "Prends Embrasement et ne prolonge pas les combats contre ses soins.",
+            "Préfère les échanges courts au marteau plutôt que le poke de loin.",
+            "Ne repasse pas en canon à portée de ses Q.",
+            "La Marque du bourreau gêne beaucoup son sustain."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Aatrox wins more kills than Jayce at every stage, while gold stays nearly level until 20 minutes. It all turns on the hammer E: once the knockback is spent, Aatrox throws his full combo.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox draws first blood more often. His Q1 reaches Jayce's attack range, which makes long-range poke risky for Jayce."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Aatrox",
+            "text": "Aatrox holds his W until Jayce spends the hammer E, then he goes in."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Aatrox",
+            "text": "If Jayce swaps back to cannon while Aatrox has every spell up, the all-in is on. Without Flash, Jayce often dies."
+          },
+          {
+            "at": "First item",
+            "fav": "Aatrox",
+            "text": "Aatrox keeps the edge with Eclipse as his first item. Jayce sticks to short hammer trades because of Aatrox's healing."
+          },
+          {
+            "at": "Late game",
+            "fav": "Aatrox",
+            "text": "Aatrox keeps winning more kills, even though Jayce ends with a small gold lead at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Hold your W until after his hammer E.",
+            "Punish the moment he swaps back to cannon.",
+            "Doran's Shield or Second Wind soak up his poke.",
+            "Call your jungler, Jayce has little mobility."
+          ],
+          "Jayce": [
+            "Take Ignite and don't drag fights out against his healing.",
+            "Favor short hammer trades over long-range poke.",
+            "Don't swap to cannon inside his Q range.",
+            "Executioner's Calling hurts his sustain a lot."
+          ]
+        }
+      }
+    },
+    "Garen|Mordekaiser": {
+      "fr": {
+        "lead": "Mordekaiser prend le dessus dès le niveau 3 et frappe le plus fort autour de son niveau 6, avec deux kills sur trois. Garen ne revient qu'en fin de partie, et l'or reste chez Mordekaiser.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Garen recule au moment où Mordekaiser va lancer son Q, surtout pendant les derniers coups."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser passe devant. Il cherche l'all-in quand Garen a lancé son E sur la vague."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Mordekaiser",
+            "text": "C'est le pic de Mordekaiser. Dans son ultime, Garen se contente de survivre et de fuir, sauf si Mordekaiser est déjà bas."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser garde la main et près de 600 pièces d'or d'avance à 15 minutes. Quand il utilise son W pour se soigner, Garen a environ 12 secondes pour l'all-in."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser reste devant mais l'écart se réduit. Un Manteau de Négatron tôt facilite les 1 contre 1 de Garen."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": null,
+            "text": "Les kills s'équilibrent. Mordekaiser garde encore près de 500 pièces d'or d'avance à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Marche à angle droit de son E pour l'esquiver.",
+            "Garde ton W pour son Q isolé.",
+            "Sors de l'aura de son passif et refuse les échanges longs.",
+            "Achète un Manteau de Négatron tôt."
+          ],
+          "Mordekaiser": [
+            "Lance l'all-in quand Garen a utilisé son E sur la vague.",
+            "Garde ton W pour absorber son ultime.",
+            "N'utilise ton ultime que quand Garen est sous 60 % de vie.",
+            "Fonce sur le Créateur de failles, Garen retire les ralentissements avec son Q."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Mordekaiser takes over from level 3 and hits hardest around his level 6, with two kills in three. Garen only comes back late, and the gold stays with Mordekaiser.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Garen steps back right as Mordekaiser winds up his Q, especially while last-hitting."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser pulls ahead. He looks for the all-in when Garen has spun on the wave."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Mordekaiser",
+            "text": "This is Mordekaiser's peak. Inside his ultimate, Garen just survives and runs unless Mordekaiser is already low."
+          },
+          {
+            "at": "First item",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser stays in control with nearly 600 gold up at 15 minutes. Once he uses W to heal, Garen has about 12 seconds to all-in."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser stays ahead but the gap shrinks. An early Negatron Cloak makes Garen's 1v1s much easier."
+          },
+          {
+            "at": "Late game",
+            "fav": null,
+            "text": "Kills even out. Mordekaiser still holds nearly 500 gold at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Walk at a right angle to his E to dodge it.",
+            "Save your W for his isolated Q.",
+            "Step out of his passive aura and refuse long trades.",
+            "Buy an early Negatron Cloak."
+          ],
+          "Mordekaiser": [
+            "All-in when Garen has spent his E on the wave.",
+            "Keep your W to absorb his ultimate.",
+            "Only ult Garen once he is under 60% health.",
+            "Rush Riftmaker, Garen cleanses slows with his Q."
+          ]
+        }
+      }
+    },
+    "Renekton|Yone": {
+      "fr": {
+        "lead": "Renekton gagne ce duel du début à la fin et l'écart grandit avec le temps: plus de 54 % des kills aux niveaux 1-2, plus de 60 % après le niveau 9.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Renekton",
+            "text": "Renekton prend la main. Yone est faible et peu résistant à ces niveaux."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Renekton",
+            "text": "Renekton garde l'avantage. Yone attend que le Q renforcé soit lancé et n'échange qu'au E."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Renekton",
+            "text": "L'ultime de Renekton lui donne vie, dégâts et rage. Yone évite l'all-in pendant sa durée."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Renekton",
+            "text": "Renekton mène de plus de 600 pièces d'or à 15 minutes. Il presse avant les deux premiers objets de Yone et prépare les ganks avec son étourdissement."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Renekton",
+            "text": "Renekton garde plus de 60 % des kills jusqu'à la fin."
+          }
+        ],
+        "tips": {
+          "Renekton": [
+            "Échange quand Yone a utilisé son E, il n'a plus de sortie.",
+            "Garde ta rage pour un W renforcé.",
+            "Joue avec ton jungler pour transformer ton étourdissement en kill.",
+            "Creuse l'écart avant ses deux premiers objets."
+          ],
+          "Yone": [
+            "Attends que son Q renforcé soit lancé avant d'échanger.",
+            "Échange court au E puis reviens à ton corps.",
+            "N'engage pas pendant son ultime."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Renekton wins this lane start to finish and the gap only grows: over 54% of the kills at levels 1-2, over 60% after level 9.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Renekton",
+            "text": "Renekton takes control. Yone is weak and squishy at these levels."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Renekton",
+            "text": "Renekton keeps the edge. Yone waits for the empowered Q to be used and only trades with E."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Renekton",
+            "text": "Renekton's ultimate gives him health, damage and fury. Yone avoids the all-in while it lasts."
+          },
+          {
+            "at": "First item",
+            "fav": "Renekton",
+            "text": "Renekton leads by over 600 gold at 15 minutes. He presses before Yone's first two items and sets up ganks with his stun."
+          },
+          {
+            "at": "Late game",
+            "fav": "Renekton",
+            "text": "Renekton keeps over 60% of the kills to the end."
+          }
+        ],
+        "tips": {
+          "Renekton": [
+            "Trade once Yone has used his E, he has no escape left.",
+            "Save fury for an empowered W.",
+            "Play with your jungler to turn your stun into kills.",
+            "Build the gap before his first two items."
+          ],
+          "Yone": [
+            "Wait for his empowered Q before trading.",
+            "Trade short with E, then snap back to your body.",
+            "Don't engage during his ultimate."
+          ]
+        }
+      }
+    },
+    "Garen|Sett": {
+      "fr": {
+        "lead": "Sett écrase le début de lane avec près de deux kills sur trois aux niveaux 1-2. Garen survit, égalise au niveau 9 grâce à l'Estropieur, puis prend le dessus en fin de partie.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Sett",
+            "text": "Sett joue agressif. Garen reste collé à ses sbires, car le E de Sett n'étourdit que s'il touche des cibles des deux côtés."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Sett",
+            "text": "Sett garde la main. Garen anticipe son E pour placer son W, et échange dès que Sett rate son W."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Sett",
+            "text": "Sett reste favori. Garen lance son ultime pendant le silence de son Q, quand Sett ne peut pas absorber les dégâts avec son W."
+          },
+          {
+            "at": "Premier objet",
+            "fav": null,
+            "text": "Lane égale. Garen rattrape Sett une fois l'Estropieur acheté."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Garen",
+            "text": "Garen passe devant en kills, et l'avance d'or de Sett fond avant 25 minutes."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen prend près de 60 % des kills en fin de partie."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Reste collé à tes sbires pour éviter l'étourdissement de son E.",
+            "Garde ton W pour son E.",
+            "Lance ton ultime pendant le silence de ton Q.",
+            "Vise l'Estropieur, c'est ton retour dans le duel."
+          ],
+          "Sett": [
+            "Joue agressif aux niveaux 1 à 3.",
+            "Ne lance pas ton E quand son W est disponible.",
+            "Prends Embrasement et cherche l'all-in quand il est assez bas."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Sett crushes the early lane with close to two kills in three at levels 1-2. Garen survives, evens it at level 9 on the back of Stridebreaker, then takes over late.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Sett",
+            "text": "Sett plays aggressive. Garen hugs his minions, since Sett's E only stuns if it catches targets on both sides."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Sett",
+            "text": "Sett stays on top. Garen reads his E to time his own W, and trades the moment Sett misses his W."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Sett",
+            "text": "Sett is still favored. Garen casts his ultimate during his Q silence, when Sett can't soak it with his W."
+          },
+          {
+            "at": "First item",
+            "fav": null,
+            "text": "Even lane. Garen catches up once he has Stridebreaker."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Garen",
+            "text": "Garen moves ahead on kills, and Sett's gold lead melts away before 25 minutes."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen takes close to 60% of the late kills."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Stick to your minions to avoid the stun on his E.",
+            "Keep your W for his E.",
+            "Ult during your Q silence.",
+            "Rush Stridebreaker, it brings you back into the matchup."
+          ],
+          "Sett": [
+            "Play aggressive from levels 1 to 3.",
+            "Don't throw your E while his W is up.",
+            "Take Ignite and all-in once he is low enough."
+          ]
+        }
+      }
+    },
+    "Darius|Mordekaiser": {
+      "fr": {
+        "lead": "Darius doit gagner avant le niveau 6. Il prend 58 % des kills aux niveaux 1-2, puis Mordekaiser prend la main avec son ultime jusqu'au niveau 10.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Darius",
+            "text": "Darius ouvre fort. Contre un Mordekaiser en Téléportation avec Bouclier de Doran, il peut le priver d'expérience dès le niveau 1."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Lane égale. Esquiver le Q à l'engage décide de l'échange, et Darius frappe après chaque sort raté de Mordekaiser."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser prend la main. Il garde son ultime pour le moment où Darius a 5 cumuls, et lui vole ses dégâts."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser reste devant. Avec le Sceptre de Rylai, Darius ne peut plus l'espacer et doit gagner au corps à corps."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": null,
+            "text": "Les kills s'équilibrent. La Lance de Shojin donne à Darius assez de dégâts pour E puis ultime avant le W de Mordekaiser."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Darius",
+            "text": "Darius reprend l'avantage en kills, avec un léger avantage d'or."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Prends ton avance avant le niveau 6.",
+            "Hexterminateur tôt réduit ses dégâts magiques.",
+            "Avec Embrasement, ta pression de kill en lane monte fortement.",
+            "Engage après un Q raté."
+          ],
+          "Mordekaiser": [
+            "Poke au W avant le 6 et ne force pas de combat long.",
+            "Reste au centre de son Q plutôt que sur le bord.",
+            "Garde ton W pour son ultime.",
+            "Achète un anti-soin tôt."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Darius has to win before level 6. He takes 58% of the kills at levels 1-2, then Mordekaiser takes over with his ultimate until level 10.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Darius",
+            "text": "Darius starts strong. Against a Teleport Mordekaiser on Doran's Shield, he can zone him off experience from level 1."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Even lane. Dodging the Q on engage decides the trade, and Darius hits back after every spell Mordekaiser misses."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser takes over. He saves his ultimate for when Darius has 5 stacks, stealing his damage."
+          },
+          {
+            "at": "First item",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser stays ahead. With Rylai's Crystal Scepter, Darius can no longer space him and has to win in melee."
+          },
+          {
+            "at": "Level 11",
+            "fav": null,
+            "text": "Kills even out. Spear of Shojin gives Darius enough damage to E then ult before Mordekaiser's W."
+          },
+          {
+            "at": "Late game",
+            "fav": "Darius",
+            "text": "Darius regains the kill lead, with a slight gold edge."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Get your lead before level 6.",
+            "An early Hexdrinker cuts his magic damage a lot.",
+            "Ignite gives you much stronger kill pressure in lane.",
+            "Go in after a missed Q."
+          ],
+          "Mordekaiser": [
+            "Poke with W before 6 and don't force long fights.",
+            "Stand inside his Q rather than on the edge.",
+            "Keep your W for his ultimate.",
+            "Buy anti-heal early."
+          ]
+        }
+      }
+    },
+    "Jayce|Yone": {
+      "fr": {
+        "lead": "Jayce prend plus de kills que Yone à chaque palier, et son avance dépasse 600 pièces d'or à 20 minutes. Faute de mur de vent, Yone prend chaque projectile de plein fouet.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Jayce",
+            "text": "Jayce harcèle Yone dès le niveau 1, aussi depuis les buissons. Il achève les sbires bas pour que son Q et son E traversent sur Yone."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Jayce",
+            "text": "Jayce garde la vague de son côté et respecte le Q3 et le E de Yone."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Jayce",
+            "text": "Jayce reste devant mais craint les ganks. Yone n'engage que lorsque Jayce est en forme canon, sans les résistances du marteau."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Jayce",
+            "text": "Jayce mène de près de 600 pièces d'or à 15 minutes. Yone punit chaque sort gaspillé sur la vague par un échange court au E."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Jayce",
+            "text": "Jayce garde plus de 55 % des kills jusqu'en fin de partie."
+          }
+        ],
+        "tips": {
+          "Jayce": [
+            "Achève les sbires bas pour toucher Yone derrière avec ton Q.",
+            "Garde la vague de ton côté dès le niveau 3.",
+            "Ne repasse pas en canon à portée de son ultime.",
+            "Surveille le jungler adverse après le 6."
+          ],
+          "Yone": [
+            "Ne reste pas derrière un sbire bas.",
+            "N'échange jamais quand Jayce a tous ses sorts.",
+            "Engage seulement quand il est en forme canon.",
+            "Vise ton ultime sur son E de marteau."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Jayce wins more kills than Yone at every stage, and his lead tops 600 gold at 20 minutes. With no Wind Wall, Yone eats every projectile head on.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Jayce",
+            "text": "Jayce harasses Yone from level 1, brush included. He finishes low minions so his Q and E carry through onto Yone."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Jayce",
+            "text": "Jayce keeps the wave on his side and respects Yone's Q3 and E."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Jayce",
+            "text": "Jayce stays ahead but has to fear ganks. Yone only commits when Jayce is in cannon form, without the hammer's resistances."
+          },
+          {
+            "at": "First item",
+            "fav": "Jayce",
+            "text": "Jayce leads by nearly 600 gold at 15 minutes. Yone punishes every spell wasted on the wave with a short E trade."
+          },
+          {
+            "at": "Late game",
+            "fav": "Jayce",
+            "text": "Jayce keeps over 55% of the kills into the late game."
+          }
+        ],
+        "tips": {
+          "Jayce": [
+            "Last-hit low minions so your Q hits Yone behind them.",
+            "Keep the wave on your side from level 3.",
+            "Don't swap to cannon inside his ultimate range.",
+            "Track the enemy jungler after 6."
+          ],
+          "Yone": [
+            "Don't stand behind a low minion.",
+            "Never trade while Jayce has all his spells.",
+            "Only commit when he is in cannon form.",
+            "Aim your ultimate to answer his hammer E."
+          ]
+        }
+      }
+    },
+    "Aatrox|Darius": {
+      "fr": {
+        "lead": "Duel serré: les kills restent proches de l'égalité, sauf au niveau 6 et en fin de partie où Darius passe devant. Aatrox ouvre un peu plus souvent le score, mais Darius garde l'or.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Aatrox arrive en lane avec ses sbires et frappe la vague tôt, pour que Darius ne le contourne pas avec Fantôme."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Toujours égal. Darius fait gâcher les Q d'Aatrox avant d'entrer, et Aatrox se sert de son E pour sortir de la lame du Q de Darius."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Darius",
+            "text": "Darius prend la main. Il cherche l'all-in quand Aatrox n'a plus son E, son seul moyen d'esquive."
+          },
+          {
+            "at": "Premier objet",
+            "fav": null,
+            "text": "Lane égale. Les Coques en acier empêchent Darius de rattraper Aatrox dans les échanges courts."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Darius",
+            "text": "Darius prend plus de kills en fin de partie et mène d'environ 230 pièces d'or à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Ne laisse jamais Darius monter à 5 cumuls.",
+            "S'il t'attrape avec son E, lance ton W puis recule juste assez pour que la chaîne le ramène.",
+            "Garde E et W tant qu'il a Fantôme.",
+            "Prends Embrasement, Second souffle et Revitalisation pour tenir les premiers échanges."
+          ],
+          "Darius": [
+            "Fais gâcher ses Q puis rentre.",
+            "Une fois collé, tourne autour de lui pour qu'il rate ses zones idéales.",
+            "Engage quand il n'a plus son E."
+          ]
+        }
+      },
+      "en": {
+        "lead": "A tight lane: kills stay close to even, except at level 6 and late where Darius pulls ahead. Aatrox draws first blood slightly more often, but Darius keeps the gold.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Aatrox walks in with his minions and hits the wave early so Darius can't loop around him with Ghost."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Still even. Darius baits out Aatrox's Qs before going in, and Aatrox uses his E to step out of the blade of Darius's Q."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Darius",
+            "text": "Darius takes over. He looks for the all-in when Aatrox has no E, his only dodge."
+          },
+          {
+            "at": "First item",
+            "fav": null,
+            "text": "Even lane. Plated Steelcaps stop Darius from catching Aatrox in short trades."
+          },
+          {
+            "at": "Late game",
+            "fav": "Darius",
+            "text": "Darius wins more late kills and leads by about 230 gold at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Never let Darius reach 5 stacks.",
+            "If his E pulls you, cast W and back off just enough for the chain to snap him back.",
+            "Hold E and W while he has Ghost.",
+            "Take Ignite, Second Wind and Revitalize to hold the early trades."
+          ],
+          "Darius": [
+            "Bait out his Qs, then go in.",
+            "Once you are on him, circle him so he misses his sweet spots.",
+            "Commit when his E is down."
+          ]
+        }
+      }
+    },
+    "Ambessa|Renekton": {
+      "fr": {
+        "lead": "Après des niveaux 1-2 égaux, Renekton prend la main du niveau 3 au niveau 10 et creuse plus de 900 pièces d'or d'avance à 25 minutes. Son W renforcé casse le bouclier d'Ambessa.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Ambessa part Bouclier de Doran avec Poigne de l'immortel et Plaque d'os, et évite de prendre un Q renforcé gratuit."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Renekton",
+            "text": "Renekton passe devant. Avec de la rage, son W renforcé retire le bouclier du W d'Ambessa, qui attend donc qu'il lance le sien."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Renekton",
+            "text": "Renekton reste plus fort et apporte plus sur un combat de rivière. Si son ultime tombe pendant celui d'Ambessa, elle attend le retour de son Q avant d'insister."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Renekton",
+            "text": "Renekton garde la main. Les Coques en acier d'Ambessa limitent beaucoup ses échanges."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Renekton",
+            "text": "Les kills sont presque égaux en fin de partie, mais Renekton garde plus de 900 pièces d'or d'avance."
+          }
+        ],
+        "tips": {
+          "Ambessa": [
+            "Attends qu'il lance son W avant le tien quand il a de la rage.",
+            "Prends Plaque d'os pour lui faire gâcher son W renforcé.",
+            "Achète les Coques en acier.",
+            "Garde toujours une source d'anti-soin."
+          ],
+          "Renekton": [
+            "Utilise ton W renforcé pour casser son bouclier.",
+            "Esquive son Q2 et ne frappe pas pendant son W.",
+            "Colle-la avec ton E, il égale sa mobilité."
+          ]
+        }
+      },
+      "en": {
+        "lead": "After even levels 1-2, Renekton takes over from level 3 to level 10 and builds a gold lead of over 900 by 25 minutes. His empowered W breaks Ambessa's shield.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Ambessa starts Doran's Shield with Grasp of the Undying and Bone Plating, and avoids eating a free empowered Q."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Renekton",
+            "text": "Renekton pulls ahead. With fury, his empowered W strips the shield from Ambessa's W, so she waits for him to use his first."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Renekton",
+            "text": "Renekton stays stronger and brings more to a river fight. If he ults during hers, Ambessa waits for her Q to come back before pushing on."
+          },
+          {
+            "at": "First item",
+            "fav": "Renekton",
+            "text": "Renekton keeps control. Plated Steelcaps on Ambessa limit his trades a lot."
+          },
+          {
+            "at": "Late game",
+            "fav": "Renekton",
+            "text": "Late kills are close to even, but Renekton holds a gold lead of more than 900."
+          }
+        ],
+        "tips": {
+          "Ambessa": [
+            "When he has fury, wait for his W before using yours.",
+            "Take Bone Plating to make him waste his empowered W.",
+            "Buy Plated Steelcaps.",
+            "Always carry an anti-heal source."
+          ],
+          "Renekton": [
+            "Use your empowered W to break her shield.",
+            "Dodge her Q2 and don't hit into her W.",
+            "Stick to her with your E, it matches her mobility."
+          ]
+        }
+      }
+    },
+    "Garen|Nasus": {
+      "fr": {
+        "lead": "Garen écrase Nasus tôt, avec près de deux kills sur trois du niveau 1 au niveau 5, et finit avec plus de 1 400 pièces d'or d'avance à 25 minutes. Seul le niveau 6 de Nasus freine l'écart.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Garen",
+            "text": "Garen prive Nasus d'expérience dès le niveau 1, puis peut farmer en proxy, car Nasus nettoie mal les vagues."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Garen",
+            "text": "Garen garde la main et coupe les charges de Q de Nasus. Il garde son W pour le Flétrissement, ou répond avec son Q quand Nasus le lance."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Lane égale. L'ultime de Nasus gagne beaucoup de duels, Garen attend sa longue recharge avant d'engager."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Garen",
+            "text": "Garen repasse devant. Le silence de son Q empêche Nasus d'enchaîner ses Q, et son ultime l'achève."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen prend deux kills sur trois en fin de partie."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Prive-le d'expérience dès le niveau 1.",
+            "Ne pousse pas fort, force-le à sortir de sa tour pour farmer.",
+            "Prends Fantôme pour le coller malgré son W.",
+            "Respecte son ultime au niveau 6."
+          ],
+          "Nasus": [
+            "Harcèle Garen dès que possible pour couper son passif.",
+            "Bats-toi au milieu de tes sbires, son E y fait moins de dégâts.",
+            "Respecte son combo ultime et Embrasement.",
+            "Contre un gel, joue avec ta Téléportation et ton jungler."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Garen stomps Nasus early, with close to two kills in three from level 1 to 5, and ends with a gold lead of more than 1,400 at 25 minutes. Only Nasus's level 6 slows the gap.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Garen",
+            "text": "Garen zones Nasus off experience from level 1, then can proxy farm, since Nasus clears waves poorly."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Garen",
+            "text": "Garen stays on top and cuts off Nasus's Q stacks. He keeps W for Wither, or answers with his Q when Nasus casts it."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Even lane. Nasus's ultimate wins a lot of duels, so Garen waits out its long cooldown before going in."
+          },
+          {
+            "at": "First item",
+            "fav": "Garen",
+            "text": "Garen pulls back ahead. His Q silence stops Nasus from chaining Qs, and his ultimate finishes him."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen takes two kills in three late."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Zone him off experience from level 1.",
+            "Don't hard shove, make him leave his tower to farm.",
+            "Take Ghost to stay on him through his W.",
+            "Respect his ultimate at level 6."
+          ],
+          "Nasus": [
+            "Poke Garen whenever you can to shut off his passive.",
+            "Fight in the middle of your minions, his E does less damage there.",
+            "Respect his ultimate and Ignite combo.",
+            "Against a freeze, play off Teleport and your jungler."
+          ]
+        }
+      }
+    },
+    "Aatrox|Renekton": {
+      "fr": {
+        "lead": "Lane à égalité presque partout, sauf au niveau 6, où l'ultime de Renekton dure plus longtemps et lui donne l'all-in. En fin de partie, Aatrox reprend la tête en kills et Renekton en or.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Renekton se bat au niveau 1 collé à Aatrox pour réduire ses Q1 et Q2 et esquiver le Q3."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Toujours égal. Les niveaux 2 et 3 de Renekton arrivent tôt et ouvrent ses fenêtres de kill, donc Aatrox les anticipe et garde ses distances."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Renekton",
+            "text": "Renekton prend l'avantage. Aatrox ne se bat pas pendant son ultime, qui dure plus longtemps que le sien."
+          },
+          {
+            "at": "Premier objet",
+            "fav": null,
+            "text": "Lane égale. Plaque d'os et Coques en acier en premier coupent les dégâts du W de Renekton."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Aatrox",
+            "text": "Aatrox prend plus de kills en fin de partie, même si Renekton garde environ 260 pièces d'or d'avance."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Garde tes distances pour forcer ses deux E à l'engage.",
+            "Riposte après son E, il n'aura plus de rage.",
+            "Ne te bats pas pendant son ultime.",
+            "Fonce sur Plaque d'os et Coques en acier."
+          ],
+          "Renekton": [
+            "Colle-le au niveau 1 pour réduire ses Q.",
+            "Dash sur lui au moment de son premier Q, puis W tout de suite.",
+            "Construis des dégâts, un Renekton trop solide ne le tue jamais.",
+            "Prends Plaque d'os contre ses premiers échanges."
+          ]
+        }
+      },
+      "en": {
+        "lead": "The lane is even almost everywhere except level 6, where Renekton's longer ultimate wins him the all-in. Late on, Aatrox leads on kills and Renekton on gold.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Renekton fights at level 1 glued to Aatrox to blunt his Q1 and Q2 and dodge Q3."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Still even. Renekton's levels 2 and 3 come early and open his kill windows, so Aatrox tracks them and keeps his distance."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Renekton",
+            "text": "Renekton takes the edge. Aatrox doesn't fight during his ultimate, which outlasts his own."
+          },
+          {
+            "at": "First item",
+            "fav": null,
+            "text": "Even lane. Bone Plating and Plated Steelcaps first cut the damage of Renekton's W."
+          },
+          {
+            "at": "Late game",
+            "fav": "Aatrox",
+            "text": "Aatrox wins more late kills, even though Renekton keeps about 260 gold more."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Keep your distance so he needs both E casts to engage.",
+            "Hit back after his E, he will be out of fury.",
+            "Don't fight during his ultimate.",
+            "Rush Bone Plating and Plated Steelcaps."
+          ],
+          "Renekton": [
+            "Stay on top of him at level 1 to blunt his Qs.",
+            "Dash in as he casts his first Q, then W right away.",
+            "Build damage, a Renekton who is too tanky never kills him.",
+            "Take Bone Plating for his early trades."
+          ]
+        }
+      }
+    },
+    "Malphite|Yone": {
+      "fr": {
+        "lead": "Yone gagne les niveaux 1 à 5 et garde l'avance d'or toute la partie, mais l'ultime de Malphite renverse les kills dès le niveau 6.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Yone",
+            "text": "Yone prend la main. Son W absorbe le Q de Malphite."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Yone",
+            "text": "Yone garde l'avantage en échanges courts, car le E de Malphite réduit sa vitesse d'attaque. Malphite reste sous sa tour s'il prend du retard."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Malphite",
+            "text": "Malphite passe devant. Un gank avec son ultime bloque Yone, qui doit jouer prudemment."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Malphite",
+            "text": "Malphite garde la main en kills. Son armure rend chaque all-in de Yone plus difficile."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Malphite",
+            "text": "Malphite prend encore plus de kills, mais Yone mène de plus de 700 pièces d'or à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Malphite": [
+            "Si Yone prend l'avance, reste sous ta tour jusqu'au 6.",
+            "Joue avec ton jungler pour le tuer au niveau 6.",
+            "Empile l'armure, Yone te tue rarement en poursuite."
+          ],
+          "Yone": [
+            "Bloque son Q avec ton W.",
+            "Garde tes échanges courts, son E réduit ta vitesse d'attaque.",
+            "Après le 6, surveille le jungler adverse.",
+            "Prends ton avance avant qu'il n'empile l'armure."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Yone wins levels 1 to 5 and keeps the gold lead all game, but Malphite's ultimate flips the kills from level 6.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Yone",
+            "text": "Yone takes control. His W soaks Malphite's Q."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Yone",
+            "text": "Yone stays ahead with short trades, since Malphite's E cuts his attack speed. Malphite sits under tower if he falls behind."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Malphite",
+            "text": "Malphite pulls ahead. A gank with his ultimate locks Yone down, so Yone has to play safe."
+          },
+          {
+            "at": "First item",
+            "fav": "Malphite",
+            "text": "Malphite holds the kill lead. His armor makes every Yone all-in harder."
+          },
+          {
+            "at": "Late game",
+            "fav": "Malphite",
+            "text": "Malphite still wins more kills, but Yone leads by more than 700 gold at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Malphite": [
+            "If Yone gets ahead, stay under tower until 6.",
+            "Play with your jungler to kill him at level 6.",
+            "Stack armor, Yone rarely kills you in a chase."
+          ],
+          "Yone": [
+            "Block his Q with your W.",
+            "Keep trades short, his E cuts your attack speed.",
+            "After 6, watch the enemy jungler.",
+            "Get your lead before he stacks armor."
+          ]
+        }
+      }
+    },
+    "Garen|Yone": {
+      "fr": {
+        "lead": "Duel d'adresse égal jusqu'au niveau 5, puis Garen prend la main dès son niveau 6 et dépasse 60 % des kills après le niveau 9. Avec Embrasement, son ultime tue Yone en quelques secondes.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": null,
+            "text": "Lane égale. Yone a l'avantage de portée et esquive le Q de Garen avec son E avant de rentrer."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Toujours égal. Garen garde la vague de son côté, car un gel de Yone rend la lane très dure."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Garen",
+            "text": "Garen passe devant. Yone n'a plus d'engage gratuit, car Garen avec Embrasement le tue en quelques secondes."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Garen",
+            "text": "Garen creuse l'écart. Avec l'Estropieur la lane devient facile, mais il respecte le pic de Yone à la Lame du roi déchu."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen garde plus de 60 % des kills et environ 650 pièces d'or d'avance à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Monte ton Q tôt, son W bloque une bonne partie de ta rotation.",
+            "Attends que son bouclier de W expire avant d'engager.",
+            "Quand il lance son E, place-toi entre lui et son âme.",
+            "Achète les Coques en acier en premier."
+          ],
+          "Yone": [
+            "Esquive son Q avec ton E puis rentre.",
+            "Lance ton W contre son combo Q puis E.",
+            "Prends l'avance avant le 6, ensuite tu n'as plus d'engage gratuit.",
+            "Fatigue réduit son combo mais pas les dégâts bruts de son ultime."
+          ]
+        }
+      },
+      "en": {
+        "lead": "An even skill matchup up to level 5, then Garen takes over at his level 6 and goes past 60% of the kills after level 9. With Ignite, his ultimate kills Yone in seconds.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": null,
+            "text": "Even lane. Yone has the range advantage and dodges Garen's Q with his E before stepping back in."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Still even. Garen keeps the wave on his side, since a Yone freeze makes the lane very hard."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Garen",
+            "text": "Garen pulls ahead. Yone has no free engage anymore, as Garen with Ignite kills him in seconds."
+          },
+          {
+            "at": "First item",
+            "fav": "Garen",
+            "text": "Garen widens the gap. With Stridebreaker the lane gets easy, but he respects Yone's Blade of the Ruined King spike."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen keeps over 60% of the kills and about 650 gold more at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Put early points in Q, his W shield absorbs much of your spin.",
+            "Wait for his W shield to expire before you commit.",
+            "When he uses E, stand between him and his soul.",
+            "Buy Plated Steelcaps first."
+          ],
+          "Yone": [
+            "Dodge his Q with your E, then step back in.",
+            "Shield his Q into E combo with your W.",
+            "Get ahead before 6, after that you have no free engage.",
+            "Exhaust weakens his combo but not the true damage of his ultimate."
+          ]
+        }
+      }
+    },
+    "Darius|Yone": {
+      "fr": {
+        "lead": "Darius bat Yone à chaque palier, et sa part de kills monte jusqu'à 65 % en fin de partie. Yone doit bien jouer la vague et rester haut en vie pour arriver à la Lame du roi déchu.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Darius",
+            "text": "Darius ouvre fort et pousse tôt. Yone repousse lentement la vague sous sa tour pour avoir une grosse vague au retour."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Darius",
+            "text": "Darius garde la main. Yone n'échange jamais sans son E et recule dès 4 cumuls."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Darius",
+            "text": "Darius reste favori. Ouvrir au E reste risqué contre le E de Yone, donc il compte sur Fantôme pour toucher son Q."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Darius",
+            "text": "Darius mène de plus de 550 pièces d'or à 15 minutes. Ses Coques en acier en premier égalisent la vitesse face aux Jambières du berzerker de Yone."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Darius",
+            "text": "Darius dépasse 60 % des kills. Le Présage de Randuin devient un bon achat quand Yone atteint 100 % de coup critique."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Darius",
+            "text": "Darius finit avec 65 % des kills et plus de 700 pièces d'or d'avance."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Achète les Coques en acier en premier.",
+            "Respecte Fatigue dans les premiers niveaux.",
+            "Gèle la vague de ton côté.",
+            "Garde Fantôme pour toucher ton Q malgré son E."
+          ],
+          "Yone": [
+            "N'échange jamais sans ton E disponible.",
+            "Recule dès 4 cumuls de saignement.",
+            "En all-in, lance ton ultime avant ton Q3.",
+            "Pendant ton E, éloigne-toi le plus possible pour que ses cumuls expirent."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Darius beats Yone at every stage, and his kill share climbs to 65% late. Yone has to play the wave well and stay healthy to reach Blade of the Ruined King.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Darius",
+            "text": "Darius starts strong and shoves early. Yone lets the wave slow push under his tower so a big wave bounces back to him."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Darius",
+            "text": "Darius stays on top. Yone never trades without his E and backs off at 4 stacks."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Darius",
+            "text": "Darius is still favored. Opening with E is risky against Yone's E, so he relies on Ghost to land his Q."
+          },
+          {
+            "at": "First item",
+            "fav": "Darius",
+            "text": "Darius leads by over 550 gold at 15 minutes. Plated Steelcaps first match the speed of Yone's Berserker's Greaves."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Darius",
+            "text": "Darius goes past 60% of the kills. Randuin's Omen becomes a good buy once Yone reaches 100% crit."
+          },
+          {
+            "at": "Late game",
+            "fav": "Darius",
+            "text": "Darius ends with 65% of the kills and over 700 gold more."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Buy Plated Steelcaps first.",
+            "Respect Exhaust in the early levels.",
+            "Freeze the wave on your side.",
+            "Keep Ghost to land your Q through his E."
+          ],
+          "Yone": [
+            "Never trade without your E available.",
+            "Back off at 4 bleed stacks.",
+            "In an all-in, cast your ultimate before your Q3.",
+            "During your E, get as far away as you can so his stacks expire."
+          ]
+        }
+      }
+    },
+    "Sett|Yone": {
+      "fr": {
+        "lead": "Sett prend près de 60 % des kills de Yone jusqu'au niveau 10 et ouvre le score six fois sur dix. Il gèle la vague et se bat dès que Yone avance.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Sett",
+            "text": "Sett ouvre fort. Yone ne s'avance pas quand le E de Sett est disponible."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Sett",
+            "text": "Sett garde la main. Yone garde son E pour esquiver le W de Sett et ne fait que des échanges courts."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Sett",
+            "text": "Sett reste devant. Son ultime saisit Yone et lui donne une arme de plus en duel."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Sett",
+            "text": "Sett mène de plus de 500 pièces d'or à 15 minutes. Il garde la vague près de sa tour pour priver Yone de la valeur de ses Q."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Sett",
+            "text": "Sett garde l'avantage en kills, même si son avance d'or recule un peu après 20 minutes."
+          }
+        ],
+        "tips": {
+          "Sett": [
+            "Gèle la vague et bats-toi quand il avance.",
+            "Échange quand son E est en recharge.",
+            "Bats-toi près des sbires pour garder l'étourdissement de ton E."
+          ],
+          "Yone": [
+            "Échanges courts seulement.",
+            "Garde ton E pour esquiver son W.",
+            "N'avance pas quand son E est disponible."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Sett takes close to 60% of the kills against Yone up to level 10 and draws first blood six times in ten. He freezes the wave and fights whenever Yone walks up.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Sett",
+            "text": "Sett starts strong. Yone doesn't walk up while Sett's E is available."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Sett",
+            "text": "Sett stays in control. Yone saves his E to dodge Sett's W and only takes short trades."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Sett",
+            "text": "Sett stays ahead. His ultimate grabs Yone and gives him one more dueling tool."
+          },
+          {
+            "at": "First item",
+            "fav": "Sett",
+            "text": "Sett leads by over 500 gold at 15 minutes. He holds the wave near his tower to deny Yone value from his Qs."
+          },
+          {
+            "at": "Late game",
+            "fav": "Sett",
+            "text": "Sett keeps the kill edge, even if his gold lead shrinks a bit after 20 minutes."
+          }
+        ],
+        "tips": {
+          "Sett": [
+            "Freeze the wave and fight when he walks up.",
+            "Trade when his E is on cooldown.",
+            "Fight near minions so your E keeps its stun."
+          ],
+          "Yone": [
+            "Short trades only.",
+            "Keep your E to dodge his W.",
+            "Don't step up while his E is available."
+          ]
+        }
+      }
+    },
+    "Malphite|Teemo": {
+      "fr": {
+        "lead": "Teemo gagne les niveaux 1-2, mais Malphite prend la main dès le niveau 3 et frappe le plus fort entre les niveaux 6 et 10, avec près de 70 % des kills.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Teemo",
+            "text": "Teemo prend l'ouverture. Il échange contre le Q de Malphite tant que ce sort est au rang 1, faible et cher en mana."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Malphite",
+            "text": "Malphite passe devant. Il harcèle au Q sans auto-attaque, ce qui contourne l'aveuglement de Teemo."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Malphite",
+            "text": "C'est le pic de Malphite. À 50 % de vie, Teemo est à portée de kill de l'ultime et doit se tenir prêt à l'esquiver."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Malphite",
+            "text": "Malphite domine. En version AP, il bat Teemo après son premier objet s'il est arrivé à égalité."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Malphite",
+            "text": "Malphite garde l'avantage en kills et en or."
+          }
+        ],
+        "tips": {
+          "Malphite": [
+            "Harcèle au Q avec Comète arcanique.",
+            "Teemo a peu de vie et de régénération, punis-le au 6.",
+            "Pose une Balise de contrôle contre ses champignons."
+          ],
+          "Teemo": [
+            "Échange contre ses Q tant qu'ils sont au rang 1.",
+            "Après le 6, limite le poke et garde ta vie au-dessus de la moitié.",
+            "Contre un Malphite AP, achète Manteau de Négatron et Sandales de Mercure."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Teemo wins levels 1-2, but Malphite takes over from level 3 and is at his strongest between levels 6 and 10, with nearly 70% of the kills.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Teemo",
+            "text": "Teemo wins the opening. He trades into Malphite's Q while it is still rank 1, weak and expensive."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Malphite",
+            "text": "Malphite pulls ahead. He pokes with Q instead of autos, which gets around Teemo's blind."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Malphite",
+            "text": "This is Malphite's peak. At half health, Teemo is in kill range of the ultimate and must be ready to dodge it."
+          },
+          {
+            "at": "First item",
+            "fav": "Malphite",
+            "text": "Malphite dominates. On an AP build, he beats Teemo after his first item if he reached it even."
+          },
+          {
+            "at": "Late game",
+            "fav": "Malphite",
+            "text": "Malphite keeps the edge on kills and gold."
+          }
+        ],
+        "tips": {
+          "Malphite": [
+            "Poke with Q and Arcane Comet.",
+            "Teemo has little health and sustain, punish him at 6.",
+            "Place a Control Ward against his shrooms."
+          ],
+          "Teemo": [
+            "Trade into his Qs while they are rank 1.",
+            "After 6, poke less and stay above half health.",
+            "Against AP Malphite, buy Negatron Cloak and Mercury's Treads."
+          ]
+        }
+      }
+    },
+    "Irelia|Jayce": {
+      "fr": {
+        "lead": "Irelia prend le premier sang six fois sur dix contre Jayce et accumule plus de 1 400 pièces d'or d'avance à 25 minutes. Le niveau 3 est le seul palier équilibré avant la fin de partie.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Irelia",
+            "text": "Irelia ouvre fort. Jayce essaie de la repousser des sbires de mêlée à l'auto-attaque, mais elle cumule son passif dès le niveau 1."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Lane égale. Le E du marteau repousse Irelia et casse son Q, donc elle attend qu'il soit utilisé avant de s'engager."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Irelia",
+            "text": "Irelia reprend l'avantage avec son all-in au 6. Jayce surveille les sbires distance bas, qu'elle utilise pour dasher sur lui."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Irelia",
+            "text": "Irelia mène de plus de 400 pièces d'or à 10 minutes. Coques en acier tôt, puis Lame du roi déchu, son premier vrai pic."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": "Irelia",
+            "text": "Irelia reste devant en kills, et son avance d'or dépasse 1 000 pièces à 20 minutes."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": null,
+            "text": "Les kills s'équilibrent en fin de partie, mais Irelia garde une grosse avance d'or."
+          }
+        ],
+        "tips": {
+          "Irelia": [
+            "Attends que son E de marteau soit utilisé avant d'engager.",
+            "Achète les Coques en acier tôt.",
+            "Cherche l'all-in à 4 cumuls de passif."
+          ],
+          "Jayce": [
+            "Repousse-la des sbires de mêlée à l'auto-attaque au niveau 1.",
+            "Esquive son E.",
+            "Surveille les sbires distance bas, ils lui servent de tremplin.",
+            "Bats-toi quand son passif est vide."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Irelia draws first blood six times in ten against Jayce and piles up a gold lead of more than 1,400 by 25 minutes. Level 3 is the only even stage before the late game.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Irelia",
+            "text": "Irelia starts strong. Jayce tries to push her off the melee minions with autos, but she stacks her passive from level 1."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Even lane. The hammer E knocks Irelia back and cancels her Q, so she waits for it before committing."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Irelia",
+            "text": "Irelia takes the edge back with her level 6 all-in. Jayce watches low caster minions, which she uses to dash onto him."
+          },
+          {
+            "at": "First item",
+            "fav": "Irelia",
+            "text": "Irelia leads by over 400 gold at 10 minutes. Early Plated Steelcaps, then Blade of the Ruined King, her first real spike."
+          },
+          {
+            "at": "Level 11",
+            "fav": "Irelia",
+            "text": "Irelia stays ahead on kills, and her gold lead tops 1,000 at 20 minutes."
+          },
+          {
+            "at": "Late game",
+            "fav": null,
+            "text": "Late kills even out, but Irelia keeps a big gold lead."
+          }
+        ],
+        "tips": {
+          "Irelia": [
+            "Wait for his hammer E before you engage.",
+            "Buy Plated Steelcaps early.",
+            "Look for the all-in at 4 passive stacks."
+          ],
+          "Jayce": [
+            "Push her off the melee minions with autos at level 1.",
+            "Dodge her E.",
+            "Watch low caster minions, she uses them as stepping stones.",
+            "Fight when her passive is empty."
+          ]
+        }
+      }
+    },
+    "Aatrox|Garen": {
+      "fr": {
+        "lead": "Aatrox domine la lane jusqu'au niveau 10 et mène de plus de 300 pièces d'or à 15 minutes. Garen revient sur le tard et prend six kills sur dix après le niveau 14.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox ouvre le score plus souvent. Il lance son W contre le Q de Garen et esquive son E."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Aatrox",
+            "text": "Aatrox garde la main. Garen fait des échanges courts, car un échange long laisse revenir le Q d'Aatrox."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Lane égale. Avec Embrasement, Garen tue un Aatrox resté à 60-70 % de vie."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Aatrox",
+            "text": "Aatrox reprend l'avantage. Garen fonce sur la Marque du bourreau pour réduire ses soins."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen passe devant en kills et en or, et gagne la lane de côté."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Lance ton W contre son Q.",
+            "N'engage pas quand il a son ultime, sauf avec plus de vie que lui.",
+            "Prends ton avance tôt, il te dépasse en lane de côté."
+          ],
+          "Garen": [
+            "Échange court, ne laisse pas revenir son Q.",
+            "Évite la zone sombre de ses Q.",
+            "Achète la Marque du bourreau tôt.",
+            "Vise l'Estropieur pour rattraper ton retard."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Aatrox runs the lane up to level 10 and leads by over 300 gold at 15 minutes. Garen comes back late and takes six kills in ten after level 14.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox draws first blood more often. He throws his W into Garen's Q and dodges his E."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Aatrox",
+            "text": "Aatrox stays on top. Garen keeps trades short, since a long one gives Aatrox his Q back."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Even lane. With Ignite, Garen kills an Aatrox left at 60-70% health."
+          },
+          {
+            "at": "First item",
+            "fav": "Aatrox",
+            "text": "Aatrox regains the edge. Garen rushes Executioner's Calling to cut his healing."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen moves ahead on kills and gold, and wins the side lane."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Throw your W into his Q.",
+            "Don't engage while he has his ultimate unless you have more health.",
+            "Get your lead early, he outgrows you in the side lane."
+          ],
+          "Garen": [
+            "Trade short, don't give him his Q back.",
+            "Stay out of the dark sweet spot of his Qs.",
+            "Buy Executioner's Calling early.",
+            "Aim for Stridebreaker to close the gap."
+          ]
+        }
+      }
+    },
+    "Darius|Jax": {
+      "fr": {
+        "lead": "Jax tient Darius sous 46 % des kills jusqu'au niveau 10 et garde l'or toute la partie, mais Darius reprend les kills en fin de partie. Tout se joue sur les Q: Jax saute pour éviter le bord de celui de Darius.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Jax",
+            "text": "Jax prend la main. Il garde son Q pour esquiver celui de Darius, puis punit la longue recharge du E de Darius."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Jax",
+            "text": "Jax garde l'avantage. Darius relance son Q dès qu'il revient pour toucher le second."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Jax",
+            "text": "Jax reste devant. Darius lance son W juste avant la fin du E de Jax pour que les dégâts passent quand même."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Jax",
+            "text": "Jax garde la main. La Lance de Shojin rend la lane jouable pour Darius, qui enchaîne alors deux ou trois combos W puis Q."
+          },
+          {
+            "at": "Niveau 11",
+            "fav": null,
+            "text": "Lane égale en kills, même si Jax garde l'or."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Darius",
+            "text": "Darius prend près de 60 % des kills en fin de partie, malgré presque 400 pièces d'or de retard."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Fonce sur la Lance de Shojin.",
+            "Achète les Coques en acier contre Jax.",
+            "Compte tes cumuls, à 5 ton ultime le tue depuis la moitié de sa vie.",
+            "Ruban de mana t'aide à lancer ton E plus souvent."
+          ],
+          "Jax": [
+            "Garde ton Q pour esquiver le sien.",
+            "Punis la recharge de son E.",
+            "Avec Embrasement, cherche l'all-in au niveau 2."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Jax holds Darius under 46% of the kills up to level 10 and keeps the gold all game, yet Darius takes the late kills. It all comes down to the Qs: Jax jumps to dodge the edge of Darius's.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Jax",
+            "text": "Jax takes control. He keeps his Q to dodge Darius's, then punishes the long cooldown on Darius's E."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Jax",
+            "text": "Jax keeps the edge. Darius recasts his Q the moment it is back to land the second one."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Jax",
+            "text": "Jax stays ahead. Darius casts his W just before Jax's E ends so the damage still lands."
+          },
+          {
+            "at": "First item",
+            "fav": "Jax",
+            "text": "Jax stays in control. Spear of Shojin makes the lane playable for Darius, who can then chain two or three W into Q combos."
+          },
+          {
+            "at": "Level 11",
+            "fav": null,
+            "text": "Kills are even, though Jax keeps the gold."
+          },
+          {
+            "at": "Late game",
+            "fav": "Darius",
+            "text": "Darius takes close to 60% of the late kills despite trailing by almost 400 gold."
+          }
+        ],
+        "tips": {
+          "Darius": [
+            "Rush Spear of Shojin.",
+            "Buy Plated Steelcaps against Jax.",
+            "Count your stacks, at 5 your ultimate kills him from half health.",
+            "Manaflow Band lets you use your E more often."
+          ],
+          "Jax": [
+            "Hold your Q to dodge his.",
+            "Punish the cooldown on his E.",
+            "With Ignite, look for the level 2 all-in."
+          ]
+        }
+      }
+    },
+    "Aatrox|Mordekaiser": {
+      "fr": {
+        "lead": "Aatrox gagne les niveaux 1 à 5, puis l'ultime de Mordekaiser renverse la lane au niveau 6, avec six kills sur dix. Après 15 minutes, l'or passe chez Mordekaiser.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox gagne souvent le combat de niveau 2. Mordekaiser doit utiliser Saut éclair ou mourir s'il l'accepte."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Aatrox",
+            "text": "Aatrox garde la main et prend de l'avance, car Mordekaiser est lent et son Q est prévisible."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser prend la main. Si Aatrox a déjà posé sa chaîne, l'ultime l'emmène dans le royaume des morts et la chaîne ne joue plus."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser reste devant. Une fois son E et son W utilisés, Aatrox garde une grosse fenêtre d'échange."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": null,
+            "text": "Kills égaux en fin de partie, et Mordekaiser mène d'environ 200 pièces d'or à 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Prends ton avance avant le niveau 6.",
+            "Esquive son E, puis frappe.",
+            "Attends qu'il ait utilisé E et W pour aller au combat.",
+            "Crochet de serpent ou anti-soin selon la partie."
+          ],
+          "Mordekaiser": [
+            "Profite de la longue recharge de son Q au niveau 1.",
+            "Reste collé à lui pour gêner ses Q.",
+            "Lance ton ultime quand il a posé sa chaîne.",
+            "Prends Saut éclair, Embrasement et des Coques en acier rapides."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Aatrox wins levels 1 to 5, then Mordekaiser's ultimate flips the lane at level 6, with six kills in ten. After 15 minutes the gold swings to Mordekaiser.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Aatrox",
+            "text": "Aatrox often wins the level 2 fight. Mordekaiser has to Flash or die if he takes it."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Aatrox",
+            "text": "Aatrox stays on top and builds a lead, since Mordekaiser is slow and his Q is predictable."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser takes over. If Aatrox has already cast his chain, the ultimate pulls him away and the chain stops working."
+          },
+          {
+            "at": "First item",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser stays ahead. Once his E and W are down, Aatrox still gets a big window to trade."
+          },
+          {
+            "at": "Late game",
+            "fav": null,
+            "text": "Kills are even late, and Mordekaiser leads by about 200 gold at 25 minutes."
+          }
+        ],
+        "tips": {
+          "Aatrox": [
+            "Build your lead before level 6.",
+            "Dodge his E, then hit him.",
+            "Wait until he has used E and W before you fight.",
+            "Serpent's Fang or anti-heal depending on the game."
+          ],
+          "Mordekaiser": [
+            "Abuse the long cooldown on his Q at level 1.",
+            "Stay on top of him to mess up his Qs.",
+            "Ult him once his chain is out.",
+            "Take Flash, Ignite and early Plated Steelcaps."
+          ]
+        }
+      }
+    },
+    "Garen|Teemo": {
+      "fr": {
+        "lead": "Teemo prend environ deux kills sur trois aux niveaux 1-2 et garde l'or toute la partie, mais Garen retourne les kills à partir du niveau 9. Une lane sans mort suffit à Garen, qui finit par le rattraper.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Teemo",
+            "text": "Teemo kite et harcèle. Garen reste derrière sa vague pour que Teemo prenne l'aggro des sbires en pokant."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": "Teemo",
+            "text": "Teemo garde la main. Son Q aveugle le Q de Garen, qui attend la fin de l'aveuglement avant de lancer son silence."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": "Teemo",
+            "text": "Teemo reste devant mais joue prudent quand Garen a Saut éclair et Embrasement. Garen évite les buissons et prend le Brouilleur oraculaire contre les champignons."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Garen",
+            "text": "Garen passe devant en kills. Les Bottes de célérité l'aident à rattraper Teemo malgré les champignons."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": "Garen",
+            "text": "Garen prend près de 70 % des kills en fin de partie, même si Teemo garde un peu d'or."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "Quand il a encore son aveuglement, ouvre avec Saut éclair puis E plutôt qu'avec Q.",
+            "Farme jusqu'au retour de tes sorts d'invocateur avant de réengager.",
+            "Garde des objets de dégâts pour pouvoir le finir.",
+            "Achète vite les Bottes de célérité."
+          ],
+          "Teemo": [
+            "Aveugle son Q avec le tien.",
+            "Fuis son E avec ton W.",
+            "Ne te laisse jamais rattraper à faible vie.",
+            "Joue prudent quand il a Saut éclair et Embrasement en même temps."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Teemo takes about two kills in three at levels 1-2 and keeps the gold all game, but Garen flips the kills from level 9 on. A lane with no deaths is enough for Garen, who catches up in time.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Teemo",
+            "text": "Teemo kites and harasses. Garen stays behind his wave so Teemo draws minion aggro when he pokes."
+          },
+          {
+            "at": "Level 3",
+            "fav": "Teemo",
+            "text": "Teemo stays ahead. His Q blinds Garen's Q, so Garen waits for the blind to end before casting his silence."
+          },
+          {
+            "at": "Level 6",
+            "fav": "Teemo",
+            "text": "Teemo stays ahead but plays safe when Garen has Flash and Ignite up. Garen avoids brush and takes Oracle Lens for the shrooms."
+          },
+          {
+            "at": "First item",
+            "fav": "Garen",
+            "text": "Garen pulls ahead on kills. Boots of Swiftness help him catch Teemo through the shrooms."
+          },
+          {
+            "at": "Late game",
+            "fav": "Garen",
+            "text": "Garen takes nearly 70% of the late kills, even though Teemo keeps a little more gold."
+          }
+        ],
+        "tips": {
+          "Garen": [
+            "While his blind is up, open with Flash into E rather than Q.",
+            "Farm until your summoner spells are back before you go in again.",
+            "Stick to damage items so you can finish him.",
+            "Get Boots of Swiftness early."
+          ],
+          "Teemo": [
+            "Blind his Q with yours.",
+            "Run from his E with your W.",
+            "Never get caught on low health.",
+            "Play safe when he has Flash and Ignite up together."
+          ]
+        }
+      }
+    },
+    "Mordekaiser|Yone": {
+      "fr": {
+        "lead": "Yone gagne l'ouverture, puis Mordekaiser égalise et prend un léger avantage autour du niveau 9. L'or bascule vers Yone en fin de partie, avec plus de 350 pièces d'avance à 25 minutes.",
+        "steps": [
+          {
+            "at": "Niveaux 1-2",
+            "fav": "Yone",
+            "text": "Yone prend la main. Il échange court au E et esquive le Q de Mordekaiser."
+          },
+          {
+            "at": "Niveau 3",
+            "fav": null,
+            "text": "Lane égale. Mordekaiser échange quand le E de Yone est en recharge, car ce E donne à Yone une vraie menace de kill."
+          },
+          {
+            "at": "Niveau 6",
+            "fav": null,
+            "text": "Toujours égal. Yone peut sortir de l'ultime grâce au retour de son E pendant l'animation, mais une fois dans le royaume des morts il y reste jusqu'à la fin."
+          },
+          {
+            "at": "Premier objet",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser passe devant. Avec le Sceptre de Rylai, il cherche le combat bien plus souvent."
+          },
+          {
+            "at": "Fin de partie",
+            "fav": null,
+            "text": "Les kills s'équilibrent, mais Yone prend l'or avec ses objets de coup critique. Le Présage de Randuin aide Mordekaiser à tenir ses auto-attaques."
+          }
+        ],
+        "tips": {
+          "Mordekaiser": [
+            "Garde Embrasement ou Fantôme, sans l'un des deux le duel devient très dur.",
+            "Achète l'Armure roncière puis le Sceptre de Rylai.",
+            "Échange quand son E est en recharge.",
+            "Prends le Présage de Randuin quand il a deux objets de critique."
+          ],
+          "Yone": [
+            "Échanges courts au E uniquement.",
+            "N'échange pas quand son W est actif ou disponible.",
+            "Esquive son ultime avec le retour de ton E pendant l'animation."
+          ]
+        }
+      },
+      "en": {
+        "lead": "Yone wins the opening, then Mordekaiser evens it and edges ahead around level 9. Gold swings to Yone late, with more than 350 extra at 25 minutes.",
+        "steps": [
+          {
+            "at": "Levels 1-2",
+            "fav": "Yone",
+            "text": "Yone takes control. He trades short with E and dodges Mordekaiser's Q."
+          },
+          {
+            "at": "Level 3",
+            "fav": null,
+            "text": "Even lane. Mordekaiser trades when Yone's E is down, since that E gives Yone real kill pressure."
+          },
+          {
+            "at": "Level 6",
+            "fav": null,
+            "text": "Still even. Yone can slip the ultimate by snapping back with E during the cast, but once he is caught, he stays trapped until it ends."
+          },
+          {
+            "at": "First item",
+            "fav": "Mordekaiser",
+            "text": "Mordekaiser pulls ahead. With Rylai's Crystal Scepter, he looks for fights far more often."
+          },
+          {
+            "at": "Late game",
+            "fav": null,
+            "text": "Kills even out, but Yone takes the gold with his crit items. Randuin's Omen helps Mordekaiser stand up to his autos."
+          }
+        ],
+        "tips": {
+          "Mordekaiser": [
+            "Keep Ignite or Ghost, without one of them the lane gets very hard.",
+            "Buy Bramble Vest, then Rylai's Crystal Scepter.",
+            "Trade when his E is on cooldown.",
+            "Get Randuin's Omen once he has two crit items."
+          ],
+          "Yone": [
+            "Short E trades only.",
+            "Don't trade while his W is active or available.",
+            "Dodge his ultimate by snapping back with E during the cast."
+          ]
+        }
+      }
+    }
+  }
+}

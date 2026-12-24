@@ -2,13 +2,13 @@
 // La fenetre couvre tout l'ecran (transparente, traversee par la souris). Ctrl+P : mode edition,
 // on glisse les widgets ou on veut ; les positions sont gardees dans les reglages (features.pos).
 const HUD = [ // positions par defaut (= celles choisies en jeu le 4 decembre), en % de l'ecran : centre horizontal, haut
-  ['timers', 'Objectifs', 82.92, 83.13],
-  ['wp', 'Écart d\'or · victoire', 90.78, 14.8],
-  ['lanes', 'Écart d\'or par voie (Tab)', 50.1, 12.34],
-  ['buffs', 'Buffs Nashor / Ancien', 82.9, 78.3],
-  ['bench', 'Benchmarking', 91.06, 6.63],
-  ['skillup', 'Montée de compétence', 25.42, 94.26],
-  ['alerts', 'Notifications', 47.38, 84.44],
+  ['timers', () => t('Objectifs', 'Objectives'), 82.92, 83.13],
+  ['wp', () => t('Écart d\'or · victoire', 'Gold lead · win'), 90.78, 14.8],
+  ['lanes', () => t('Écart d\'or par voie (Tab)', 'Gold lead per lane (Tab)'), 50.1, 12.34],
+  ['buffs', () => t('Buffs Nashor / Ancien', 'Baron / Elder buffs'), 82.9, 78.3],
+  ['bench', () => 'Benchmarking', 91.06, 6.63],
+  ['skillup', () => t('Montée de compétence', 'Skill level-up'), 25.42, 94.26],
+  ['alerts', () => 'Notifications', 47.38, 84.44],
 ];
 const hudOn = () => !prefs.features || prefs.features.hud !== false;
 function hudPos(id) {
@@ -23,17 +23,23 @@ function hudApply() {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.toggle('hw', on);
-    el.dataset.label = label;
+    el.dataset.label = label();
     if (on) { const [x, y] = hudPos(id); el.style.left = x + '%'; el.style.top = y + '%'; } else { el.style.left = el.style.top = ''; }
   });
 }
 // barre du mode edition
 const hudBar = document.createElement('div');
 hudBar.id = 'hudbar';
-hudBar.innerHTML = '<b>Mode édition</b><span>Glisse les overlays où tu veux sur l\'écran.</span><button type="button" data-a="hud-reset">Replacer par défaut</button><button type="button" data-a="hud-done">Terminé (Ctrl+P)</button>';
+function hudBarHtml() {
+  hudBar.innerHTML = `<b>${t('Mode édition', 'Edit mode')}</b><span>${t('Glisse les overlays où tu veux sur l\'écran.', 'Drag the overlays anywhere on the screen.')}</span><button type="button" data-a="hud-reset">${t('Replacer par défaut', 'Reset to default')}</button><button type="button" data-a="hud-done">${t('Terminé (Ctrl+P)', 'Done (Ctrl+P)')}</button>`;
+}
+hudBarHtml();
 document.getElementById('panel').appendChild(hudBar);
-hudBar.querySelector('[data-a="hud-reset"]').addEventListener('click', () => hudReset());
-hudBar.querySelector('[data-a="hud-done"]').addEventListener('click', () => window.api.toggleMove());
+hudBar.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-a]');
+  if (a && a.dataset.a === 'hud-reset') hudReset();
+  if (a && a.dataset.a === 'hud-done') window.api.toggleMove();
+});
 function hudSave() { window.api.setPrefs(prefs); }
 function hudReset() { prefs.features = prefs.features || {}; prefs.features.pos = {}; hudApply(); hudSave(); }
 // glisser un widget (seulement en mode edition : la fenetre recoit alors la souris)
@@ -65,3 +71,4 @@ document.addEventListener('pointerup', () => {
 window.api.onPrefs(() => hudApply());
 if (window.api.onHudReset) window.api.onHudReset(() => hudReset());
 hudApply();
+window.addEventListener('langchange', () => { hudBarHtml(); hudApply(); });

@@ -29,6 +29,40 @@ fn localize(mut v: Value) -> Value {
     v
 }
 
+/// Equipes en double dans une ligue (Leaguepedia garde l'ancien nom apres un rachat : « BRION » et « HANJIN BRION »,
+/// « DRX » et « Kiwoom DRX », avec l'effectif d'avant le rachat) : une equipe d'au moins 3 joueurs est retiree si tous
+/// ses joueurs sont dans une autre (a effectif egal, le nom le plus long reste), ou si une autre porte son nom en entier
+/// (« Kiwoom DRX ») et a au moins la moitie de ses joueurs.
+fn dedup(mut v: Value) -> Value {
+    for lg in v["leagues"].as_array_mut().into_iter().flatten() {
+        let Some(teams) = lg["teams"].as_array_mut() else { continue };
+        let key = |t: &Value| {
+            let mut k: Vec<String> = t["players"].as_array().into_iter().flatten().filter_map(|p| p["page"].as_str().map(String::from)).collect();
+            k.sort();
+            k
+        };
+        let keys: Vec<Vec<String>> = teams.iter().map(key).collect();
+        let len = |i: usize| teams[i]["name"].as_str().map(|n| n.chars().count()).unwrap_or(0);
+        let nm = |i: usize| teams[i]["name"].as_str().unwrap_or("").to_lowercase();
+        let renamed = |i: usize, j: usize| {
+            let (a, b) = (nm(i), nm(j));
+            b.len() > a.len() && b.split(' ').any(|w| w == a) || b.ends_with(&format!(" {a}"))
+        };
+        let drop: Vec<bool> = (0..teams.len())
+            .map(|i| {
+                keys[i].len() >= 3
+                    && (0..teams.len()).any(|j| {
+                        let shared = keys[i].iter().filter(|p| keys[j].contains(p)).count();
+                        j != i && ((shared == keys[i].len() && (keys[j].len() > keys[i].len() || len(j) > len(i) || (len(j) == len(i) && j < i))) || (renamed(i, j) && shared * 2 >= keys[i].len()))
+                    })
+            })
+            .collect();
+        let mut it = drop.iter();
+        teams.retain(|_| !it.next().copied().unwrap_or(false));
+    }
+    v
+}
+
 pub struct Pros {
     file: PathBuf,
     http: reqwest::Client,
@@ -92,7 +126,8 @@ impl Pros {
         let dir = self.file.with_file_name("logos");
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(f);
-        let ct = if f.to_lowercase().ends_with(".svg") { "image/svg+xml" } else if f.to_lowercase().ends_with(".jpg") { "image/jpeg" } else { "image/png" };
+        let lf = f.to_lowercase();
+        let ct = if lf.ends_with(".svg") { "image/svg+xml" } else if lf.ends_with(".jpg") { "image/jpeg" } else if lf.ends_with(".webp") { "image/webp" } else { "image/png" };
         if let Ok(b) = std::fs::read(&path) {
             return Some((ct.into(), b));
         }
@@ -106,7 +141,23 @@ impl Pros {
     }
     /// Liste complete (depuis le cache si elle a moins de 24 h).
     pub async fn get(&self, year: i32) -> Value {
-        localize(self.get_fr(year).await)
+        localize(self.images(dedup(self.get_fr(year).await)))
+    }
+    /// logos et photos deja telecharges (scripts/pros_images.py : cache/pros-img.json + cache/logos/*.webp)
+    fn images(&self, mut v: Value) -> Value {
+        let idx: Value = std::fs::read_to_string(self.file.with_file_name("pros-img.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
+        let url = |f: &Value| f.as_str().map(|f| json!(format!("/api/pros/logo?f={}", urlencoding::encode(f))));
+        for t in v["leagues"].as_array_mut().into_iter().flatten().flat_map(|l| l["teams"].as_array_mut().into_iter().flatten()) {
+            if let Some(u) = url(&idx["teams"][t["name"].as_str().unwrap_or("")]) {
+                t["logo"] = u;
+            }
+            for p in t["players"].as_array_mut().into_iter().flatten() {
+                if let Some(u) = url(&idx["players"][p["page"].as_str().unwrap_or("")]) {
+                    p["photo"] = u;
+                }
+            }
+        }
+        v
     }
     async fn get_fr(&self, year: i32) -> Value {
         if let Some((at, v)) = self.mem.lock().unwrap().as_ref() {
@@ -123,14 +174,17 @@ impl Pros {
             }
         }
         let v = self.build(year).await;
-        let ok = v["leagues"].as_array().map(|a| a.iter().any(|l| l["teams"].as_array().map(|t| !t.is_empty()).unwrap_or(false))).unwrap_or(false);
+        // Leaguepedia limite souvent une partie des requetes : une liste ou une ligue est vide ne remplace jamais l'ancienne
+        let ok = v["leagues"].as_array().map(|a| !a.is_empty() && a.iter().all(|l| l["teams"].as_array().map(|t| !t.is_empty()).unwrap_or(false))).unwrap_or(false);
         if ok {
             let _ = std::fs::write(&self.file, v.to_string());
             *self.mem.lock().unwrap() = Some((std::time::Instant::now(), v.clone()));
             return v;
         }
-        // pas d'internet : l'ancienne liste vaut mieux que rien
-        std::fs::read_to_string(&self.file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(v)
+        // reponse partielle ou pas d'internet : l'ancienne liste vaut mieux, gardee 6 h en memoire pour ne pas relancer a chaque visite
+        let old = std::fs::read_to_string(&self.file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(v);
+        *self.mem.lock().unwrap() = Some((std::time::Instant::now(), old.clone()));
+        old
     }
     async fn build(&self, year: i32) -> Value {
         let mut leagues = vec![];
@@ -242,6 +296,19 @@ impl Pros {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn doublons() {
+        let p = |n: &str| serde_json::json!({ "page": n });
+        let v = serde_json::json!({ "leagues": [{ "teams": [
+            { "name": "BRION", "players": [p("a"), p("b"), p("c")] },
+            { "name": "HANJIN BRION", "players": [p("b"), p("a"), p("c")] },
+            { "name": "DRX", "players": [p("d"), p("e"), p("f"), p("x")] },
+            { "name": "Kiwoom DRX", "players": [p("d"), p("e"), p("g")] },
+            { "name": "T1", "players": [p("h")] }
+        ] }] });
+        let names: Vec<String> = super::dedup(v)["leagues"][0]["teams"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+        assert_eq!(names, vec!["HANJIN BRION", "Kiwoom DRX", "T1"]);
+    }
     #[test]
     fn ids() {
         let v = super::parse_ids("'''EUW:''' dmsdklb #vivi<br>'''KR:''' Jjimdak#000");

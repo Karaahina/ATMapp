@@ -369,8 +369,6 @@ a.pacc:hover { color: var(--win); }
 .skx2 i { font-style: normal; color: var(--muted); }
 .its.big img { width: 38px; height: 38px; border-radius: var(--r-panel); }
 .imp-msg { color: #4fd18b; font-weight: 600; min-height: 18px; margin: 8px 0 0; }
-.dpb b { font-size: 34px; display: block; }
-.dpb small { color: var(--muted); }
 .cspl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .csp { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: center; padding: 10px; }
 .csp.en { box-shadow: inset 0 3px 0 var(--loss); }
@@ -1120,8 +1118,9 @@ td > .a-g, th > .a-g { display: block; }
     grid-template-areas: "res ch k cs vs it sc go" "res tags tags tags tags tags sc go"; }
   .a-m-ps { display: none; }
 }
-/* telephone : trois lignes, les objets et l'or a 15 min restent visibles */
-@container (max-width: 40rem) {
+/* telephone, ou colonne etroite (profil a 1 118 px : 684 px, la ligne en demande 722) : trois lignes, les objets
+   et l'or a 15 min restent visibles. 46rem = largeur minimale de la grille ci-dessus. */
+@container (max-width: 46rem) {
   .a-m { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "res res res sc" "ch k cs cs" "it it vs vs" "tags tags tags tags"; gap: var(--s-8) var(--s-12); padding: var(--s-12); }
   .a-m::after { display: none; }
   .a-m-res { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--s-8); }
@@ -2380,7 +2379,8 @@ html:not(.app) .a-top, html:not(.app) .a-nav { background: rgb(19 22 25 / 0.82);
 .a-bc-b { grid-template-columns: auto auto auto minmax(0, 1fr); padding: 20px 28px; background: var(--card); border: 1px solid var(--card-border); border-radius: 0 6px 6px 6px; }
 .a-bc-runes { display: none; }
 #bv0:checked ~ .a-bc-b .a-bc-runes[data-v="0"], #bv1:checked ~ .a-bc-b .a-bc-runes[data-v="1"], #bv2:checked ~ .a-bc-b .a-bc-runes[data-v="2"] { display: flex; }
-.a-bc-p { display: flex; align-items: center; justify-content: center; gap: 10px; }
+/* l'ordre d'achat passe a la ligne quand sa colonne est etroite (1 118 px : debordait de 15 px) */
+.a-bc-p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
 .a-bc-p img { width: 40px; height: 40px; border-radius: 4px; }
 .a-bc-alt { display: grid; gap: 8px; }
 .a-rt img.on { box-shadow: 0 0 0 2px #ddd; }
@@ -3471,3 +3471,378 @@ html:not(.app) .a-srow { gap: 12px; align-items: center; }
 /* noms longs (« Saut éclair + Embrasement ») sur deux lignes plutot qu'un tableau plus large que le panneau */
 .a-top1 .a-nm > span:last-child { white-space: normal; }
 @container (max-width: 24rem) { .a-top1 .a-ics img, .a-top1 tbody tr:first-child .a-ics img { width: 28px; height: 28px; } .a-top1 .a-nm { gap: var(--s-8); } }
+
+/* barre du haut, ecrans moyens (900 a 1439 px) : liens resserres ; si ca ne tient toujours pas, la barre defile
+   (pas de lien coupe), avec un fondu a droite qui indique la suite */
+@media (min-width: 900px) and (max-width: 1439px) {
+  html:not(.app) .a-top > .a-nav a { padding: 0 5px; font-size: 12.5px; }
+  html:not(.app) .a-top { gap: 8px; }
+  html:not(.app) #a-nav { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  html:not(.app) #a-nav::-webkit-scrollbar { display: none; }
+  html:not(.app) #a-nav.a-nav-more { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+}
+/* FR/EN a droite, contre « Relier ton compte » : la nav garde toute la place a gauche */
+@media (min-width: 900px) { html:not(.app) .a-top > .a-lang { order: 90; margin-left: 0; } html:not(.app) .a-top > #a-nav { order: 10; } html:not(.app) .a-top > :is(.acct, #acct) { order: 95; } }
+
+/* tier list : barre de filtres sur une ligne, sans cadre qui coupe ; tous les controles a 40 px */
+html:not(.app) .a-controls[data-tl-controls] { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; padding: 10px 12px; background: #12141b; border: 1px solid var(--card-border); border-radius: var(--card-radius); }
+html:not(.app) .a-controls[data-tl-controls] > * { margin: 0; }
+html:not(.app) .a-controls[data-tl-controls] .a-tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--card-border); border-radius: var(--r-control); background: var(--card-inset); }
+html:not(.app) .a-controls[data-tl-controls] .a-tabs a { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border: 0; border-radius: 4px; box-shadow: none; color: var(--ink-2); font: 600 14px/1 var(--font); }
+html:not(.app) .a-controls[data-tl-controls] .a-tabs a[aria-current] { background: var(--surface-3); color: var(--ink); }
+html:not(.app) .a-controls[data-tl-controls] .a-seg { height: 40px; box-sizing: border-box; padding: 3px; }
+html:not(.app) .a-controls[data-tl-controls] .a-seg a { height: 32px; }
+html:not(.app) .a-controls[data-tl-controls] .a-push { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; min-width: 0; max-width: 100%; }
+html:not(.app) .a-controls[data-tl-controls] .a-rankf { height: 40px; box-sizing: border-box; padding: 3px; }
+html:not(.app) .a-controls[data-tl-controls] .a-rkc { height: 32px; }
+html:not(.app) .a-controls[data-tl-controls] :is(.a-select, .a-input) { height: 40px; box-sizing: border-box; width: auto; min-width: 12rem; background-color: var(--card-inset); border: 1px solid var(--card-border); border-radius: var(--r-control); }
+html:not(.app) .a-controls[data-tl-controls] .a-input { min-width: 14rem; }
+/* une seule pastille de rang (donnees cumulees) : information, pas un bouton */
+.a-rankf:has(.a-rkc:only-child) .a-rkc { cursor: default; }
+/* huit pastilles de rang : elles defilent dans leur cadre au lieu d'elargir la page (1 024 px, telephone) */
+.a-rankf { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.a-rankf .a-rkc { flex: none; }
+@media (max-width: 899px) { html:not(.app) .a-controls[data-tl-controls] .a-push { margin-left: 0; width: 100%; } html:not(.app) .a-controls[data-tl-controls] :is(.a-select, .a-input) { flex: 1 1 10rem; min-width: 0; } }
+/* colonne Tendance masquee tant qu'aucune ligne n'a de courbe (moins de 3 releves quotidiens) */
+table:not(:has(.a-spark)) :is(thead th.c[data-pri="3"], td.a-tl-sp) { display: none; }
+/* mobile : les postes defilent sur une ligne au lieu de passer sous les autres filtres */
+@media (max-width: 899px) {
+  html:not(.app) .a-controls[data-tl-controls] .a-seg { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  html:not(.app) .a-controls[data-tl-controls] .a-seg a { flex: none; white-space: nowrap; }
+  html:not(.app) .a-controls[data-tl-controls] .a-tabs { width: 100%; }
+}
+/* tier list : les icones d'objets recommandes depassaient de 30 px vers 960 px ; le tableau defile dans son cadre */
+.a-panel-b:has(> .a-tlt) { overflow-x: auto; }
+/* « = » seulement si d'autres lignes bougent : une colonne entiere de « = » n'apprend rien */
+table:not(:has(.a-delta:not(.eq))) .a-delta.eq { display: none; }
+/* barre de filtres de la tier list : tient sur une ligne a 1440 px (le champ de filtre prend la place restante) */
+@media (min-width: 900px) {
+  html:not(.app) .a-controls[data-tl-controls] { flex-wrap: nowrap; }
+  html:not(.app) .a-controls[data-tl-controls] .a-push { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
+  html:not(.app) .a-controls[data-tl-controls] .a-select { min-width: 0; width: auto; flex: none; }
+  html:not(.app) .a-controls[data-tl-controls] .a-input { min-width: 7rem; flex: 0 1 14rem; }
+}
+@media (min-width: 900px) and (max-width: 1279px) { html:not(.app) .a-controls[data-tl-controls] { flex-wrap: wrap; } }
+/* filtre de rang : ligne a part sous les autres filtres (8 rangs), pastilles qui defilent si l'ecran est etroit */
+html:not(.app) .a-controls[data-tl-controls] { flex-wrap: wrap; }
+html:not(.app) .a-controls[data-tl-controls] .a-push { display: contents; }
+html:not(.app) .a-controls[data-tl-controls] .a-select { margin-left: auto; }
+html:not(.app) .a-controls[data-tl-controls] .a-rankf { order: 99; flex: 1 1 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; height: auto; padding: 4px; }
+html:not(.app) .a-controls[data-tl-controls] .a-rkc { flex: none; text-decoration: none; color: var(--ink-2); }
+html:not(.app) .a-controls[data-tl-controls] .a-rkc[aria-current] { background: var(--hover-bg, var(--surface-3)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (hover: hover) { html:not(.app) .a-controls[data-tl-controls] .a-rkc:not([aria-current]):hover { color: var(--ink); background: var(--hover-bg, var(--surface-3)); } }
+.a-rknote { margin: -8px 0 16px; color: var(--muted); font-size: var(--fs-13, 13px); }
+
+/* ===================== Verre fume (choix d'Edwin, 2026-12-15) =====================
+   Panneaux semi-transparents et floutes : le halo violet du fond passe a travers. Filets blancs tres legers
+   entre les lignes, en-tetes de tableau a peine marques, podium teinte or / bleu / cuivre. Les barres collees
+   (onglets, filtres, en-tetes de tableau) gardent un verre plus opaque pour rester lisibles au defilement. */
+:root {
+  --card: rgb(18 22 40 / 0.55);
+  --card-inset: rgb(255 255 255 / 0.035);
+  --card-border: rgb(255 255 255 / 0.07);
+  --glass-blur: blur(14px);
+  --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --glass-solid: rgb(16 19 34 / 0.88);
+  --line-soft: rgb(255 255 255 / 0.045);
+  --head-soft: rgb(255 255 255 / 0.025);
+}
+:is(.a-panel, .a-hp, .a-hero, .a-kpi, .a-mus, .a-mu-pick, .a-pd, .a-cuts > p, .a-dmain .a-panel, .a-bc-b, .a-bv, .a-bn, #view .a-hb) {
+  background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--glass-hi);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+/* barres collees : verre plus dense */
+:is(.a-controls, .a-controls:not(.a-ch-controls), .a-bn + .a-ctabs, .a-bn + .a-ctabs ~ .a-controls, .a-bn + .a-ctabs ~ .a-controls.a-ch-controls, html:not(.app) .a-controls[data-tl-controls]) {
+  background: var(--glass-solid); border-color: var(--card-border);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.a-bn + .a-ctabs ~ .a-controls.a-ch-controls { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* tableaux : en-tete a peine marque, filets tres legers, survol discret */
+.a-tbl thead th { background-color: rgb(20 24 42 / 0.92); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--card-border); }
+.a-tbl tbody :is(td, th) { border-top-color: var(--line-soft); }
+@media (hover: hover) and (pointer: fine) { .a-tbl tbody tr:hover > :is(td, th) { background-color: rgb(255 255 255 / 0.035); } }
+/* controles internes (onglets, segments, selects, champ de filtre) : verre clair */
+:is(.a-seg, .a-tabs, .a-rankf, .a-chips, html:not(.app) .a-controls[data-tl-controls] .a-tabs) { background: rgb(255 255 255 / 0.04); border-color: var(--card-border); }
+:is(.a-select, .a-input, .a-fchip, .a-ficon, .a-dd2-b) { background-color: rgb(255 255 255 / 0.04); border-color: var(--card-border); }
+/* podium : teinte legere a la couleur de la place */
+#view .a-hb-pod > li { background: linear-gradient(color-mix(in srgb, var(--pd) 12%, transparent), rgb(255 255 255 / 0.02)); border: 1px solid color-mix(in srgb, var(--pd) 38%, transparent); box-shadow: var(--glass-hi); }
+.a-pd { background: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.015)); }
+/* menus et bulles : verre dense */
+:is(.a-ttip, .a-dd2-l, .sugg) { background: var(--glass-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-color: var(--card-border); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --card: rgb(18 22 40 / 0.9); }
+}
+/* tier list : la barre de filtres (2 lignes avec les rangs) ne colle plus ; l'en-tete du tableau colle sous la barre du haut */
+html:not(.app) .a-controls[data-tl-controls] { position: static; }
+body:has(.a-controls[data-tl-controls]) { --sticky-top: var(--header-h); }
+/* ligne de fraicheur (« Donnees cumulees de ... ») : simple texte, jamais dans un bloc */
+article.seo > p.fresh, :is(.seo, .a-page) p.fresh { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+article.seo > p.fresh { margin: 8px 2px 18px; }
+/* bandeau des meilleurs champions par poste : cadre complet (il ne se prolonge plus dans la ligne de fraicheur) */
+.a-tl-strip { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--card-radius); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-tl-strip li { border-left-color: var(--card-border); }
+
+/* ===================== Accueil : section matchups (maquette 2026-12-15) ===================== */
+.a-hm { display: grid; gap: 18px; margin: 28px 0 32px; }
+.a-hm h3 { margin: 0 0 10px; font: 700 1.0625rem/1.3 var(--font); color: var(--ink); }
+.a-hm-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.a-hm-h h2 { margin: 0; font: 800 1.75rem/1.15 var(--font); }
+.a-hm-h h2 a { color: var(--ink); text-decoration: none; }
+.a-hm-h h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.a-hm-h span { color: var(--muted); font-size: 14px; }
+.a-hm-h span::before { content: "•"; margin-right: 10px; opacity: .6; }
+/* duel : deux fiches et la barre au centre */
+.a-hm-duel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.9fr) minmax(0, 1fr); align-items: center; gap: 18px; }
+.a-hm-c { display: flex; align-items: center; gap: 16px; padding: 16px 18px; background: var(--card); border: 1px solid var(--card-border); border-radius: var(--card-radius); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); min-width: 0; }
+.a-hm-c img { flex: none; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgb(123 147 255 / .55); }
+.a-hm-c.r img { border-color: rgb(176 120 255 / .55); }
+.a-hm-c b { display: block; font: 700 18px/1.2 var(--font); }
+.a-hm-c > div > small { color: var(--muted); font-size: 12.5px; }
+.a-hm-c ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ink-2); font-size: 13px; }
+.a-hm-c ul b { display: inline; font: 700 13px/1 var(--font); color: var(--ink); }
+.a-hm-bar { display: grid; gap: 8px; text-align: center; }
+.a-hm-bl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 14px/1.2 var(--font); }
+.a-hm-bl span:first-child { color: #8ea2ff; } .a-hm-bl span:last-child { color: #c08bff; }
+.a-hm-bl i { font-style: normal; font-size: 11px; color: var(--ink-2); padding: 2px 8px; border: 1px solid var(--card-border); border-radius: 9999px; background: rgb(255 255 255 / .04); }
+.a-hm-track { position: relative; height: 6px; border-radius: 9999px; background: linear-gradient(90deg, #5f7cff, #9b6bff 60%, #c08bff); }
+.a-hm-track span { position: absolute; top: 50%; left: var(--a); width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgb(111 140 255 / .45); }
+.a-hm-bar small { color: var(--muted); font-size: 12.5px; }
+/* puces de resume */
+.a-hm-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.a-hm-chips li { padding: 7px 14px; font-size: 13px; color: var(--ink-2); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-control); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-hm-chips b { color: var(--ink); }
+/* deux colonnes : courbe / builds */
+.a-hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.a-hm-ch { margin: 0; padding: 16px 18px 10px; background: var(--card); border: 1px solid var(--card-border); border-radius: var(--card-radius); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-hm-ch figcaption b { display: block; font: 700 15px/1.3 var(--font); }
+.a-hm-ch figcaption small { color: var(--muted); font-size: 12.5px; }
+.a-hm-ch svg { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.a-hm-ch circle { fill: #7b93ff; stroke: #0f1326; stroke-width: 2; }
+.a-hm-ch text { font: 600 11px var(--font); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.a-hm-ch text.v { fill: #9fb0ff; } .a-hm-ch text.m { fill: var(--muted); }
+.a-hm-bs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; background: var(--card); border: 1px solid var(--card-border); border-radius: var(--card-radius); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-hm-b { display: grid; gap: 8px; align-content: start; padding: 14px; background: rgb(255 255 255 / .03); border: 1px solid var(--card-border); border-radius: var(--card-radius); min-width: 0; }
+.a-hm-b h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 12px/1.2 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
+.a-hm-b h4 img { border-radius: 4px; }
+.a-hm-b h5 { margin: 4px 0 0; font: 600 12.5px/1.2 var(--font); color: var(--muted); }
+.a-hm-r { display: flex; align-items: center; gap: 10px; }
+.a-hm-r > span { display: grid; min-width: 0; }
+.a-hm-r b { font: 700 14px/1.2 var(--font); }
+.a-hm-r small { color: var(--muted); font-size: 11.5px; }
+.a-hm-r img.alt { margin-left: auto; opacity: .75; }
+.a-hm-r img.alt + img.alt { margin-left: 2px; }
+.a-hm-sk { display: flex; align-items: center; gap: 6px; }
+.a-hm-sk kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 8px; font: 700 12px var(--font); color: var(--ink); background: rgb(255 255 255 / .05); border: 1px solid var(--card-border); border-radius: var(--r-control); }
+.a-hm-sk i { font-style: normal; color: var(--muted); }
+.a-hm-it { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.a-hm-it li { display: grid; justify-items: center; gap: 3px; }
+.a-hm-it img { border-radius: 6px; }
+.a-hm-it small { color: var(--muted); font-size: 11px; }
+/* pied : choisir deux champions / duels populaires */
+.a-hm-pick { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.a-hm-pick span { flex: 1; padding: 11px 14px; color: var(--muted); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-control); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-hm-pick i { font-style: normal; color: var(--muted); }
+.a-hm-pick:hover span { border-color: rgb(123 147 255 / .5); color: var(--ink-2); }
+.a-hm-pop { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.a-hm-pop li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.a-hm-pop a { color: var(--ink); text-decoration: none; }
+.a-hm-pop a:hover { text-decoration: underline; }
+.a-hm-pop .num { margin-left: auto; color: var(--win); font-weight: 700; }
+.a-hm-role { display: inline-flex; align-items: center; gap: 5px; min-width: 5.5rem; padding: 2px 8px; font: 700 11px/1.6 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); background: rgb(255 255 255 / .04); border: 1px solid var(--card-border); border-radius: var(--r-control); }
+.a-hm-role .a-ri, .a-hm-role svg { width: 12px; height: 12px; fill: currentColor; }
+@media (max-width: 899px) {
+  .a-hm-duel, .a-hm-grid, .a-hm-bs { grid-template-columns: 1fr; }
+  .a-hm-h h2 { font-size: 1.4rem; }
+}
+/* section matchups : la typo du texte courant (.seo li, .seo a) ne s'applique pas aux fiches */
+:is(.seo, .a-page) .a-hm :is(li, p, small) { max-width: none; margin: 0; }
+:is(.seo, .a-page) .a-hm-c ul li { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+:is(.seo, .a-page) .a-hm-c ul b { font-size: 13px; }
+:is(.seo, .a-page) .a-hm a.a-hm-pick, :is(.seo, .a-page) .a-hm a.a-hm-pick span { text-decoration: none; }
+:is(.seo, .a-page) .a-hm-pop li { font-size: 14px; }
+:is(.seo, .a-page) .a-hm-chips li { font-size: 13px; }
+.a-hm, .a-hm > *, .a-hm-grid > *, .a-hm-duel > *, .a-hm-bs > * { min-width: 0; }
+.a-hm-r { flex-wrap: wrap; }
+.a-hm-r > span { flex: 1 1 8rem; }
+.a-hm-r small { white-space: normal; }
+.a-hm-r img.alt { margin-left: 0; }
+.a-hm-it { flex-wrap: wrap; }
+.a-hm-r { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.a-hm-r .alts { display: inline-flex; gap: 4px; }
+.a-hm-r .alts img { opacity: .75; }
+/* fiches du duel : libelle, valeur, badge de tier ; winrate du duel bleu (gagnant) ou rouge (perdant) */
+:is(.seo, .a-page) .a-hm-c ul { gap: 6px; margin-top: 10px; }
+:is(.seo, .a-page) .a-hm-c ul li { display: flex; align-items: center; gap: 10px; }
+:is(.seo, .a-page) .a-hm-c ul li > span:not(.a-tier) { min-width: 4.2rem; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+:is(.seo, .a-page) .a-hm-c ul b { font: 800 16px/1 var(--font); color: var(--ink); }
+:is(.seo, .a-page) .a-hm-c ul b.up { color: var(--win); }
+:is(.seo, .a-page) .a-hm-c ul b.down { color: var(--loss); }
+:is(.seo, .a-page) .a-hm-c ul small { color: var(--muted); font-size: 12px; }
+.a-hm-c .a-tier { transform: scale(.85); transform-origin: left center; }
+/* comparer deux champions : vrai formulaire */
+.a-hm-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0; }
+.a-hm-cmp label { position: relative; display: block; min-width: 0; }
+.a-hm-cmp label::before { content: ""; position: absolute; left: 13px; top: 50%; width: 14px; height: 14px; translate: 0 -50%; border: 2px solid var(--muted); border-radius: 50%; box-sizing: border-box; opacity: .8; }
+.a-hm-cmp input { width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px 0 36px; color: var(--ink); font: 500 14px var(--font); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-control); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.a-hm-cmp input::placeholder { color: var(--muted); }
+.a-hm-cmp input:focus { outline: none; border-color: rgb(123 147 255 / .7); box-shadow: 0 0 0 3px rgb(123 147 255 / .18); }
+.a-hm-cmp i { font-style: normal; font-weight: 700; font-size: 12px; color: var(--ink-2); padding: 3px 9px; border: 1px solid var(--card-border); border-radius: 9999px; background: rgb(255 255 255 / .04); }
+.a-hm-cmp button { height: 44px; padding: 0 18px; color: #fff; font: 700 14px var(--font); background: linear-gradient(135deg, #5f7cff, #8f6bff); border: 0; border-radius: var(--r-control); cursor: pointer; }
+.a-hm-cmp button:hover { filter: brightness(1.1); }
+.a-hm-cmp button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.a-hm-err { grid-column: 1 / -1; color: var(--loss); font-size: 13px; }
+@media (max-width: 599px) { .a-hm-cmp { grid-template-columns: 1fr; } .a-hm-cmp i { justify-self: center; } }
+.a-hm-c .a-tier { transform: none; flex: none; width: auto; min-width: 30px; height: 22px; padding: 0 6px; font-size: 12px; }
+:is(.seo, .a-page) .a-hm-c ul li .a-tier { flex: none; min-width: 32px; height: 24px; padding: 0 6px; }
+:is(.seo, .a-page) .a-hm-c ul li .a-tier svg { width: 100%; height: 100%; }
+.a-hm-cmp input { text-align: left; }
+.a-hm-cmp label::before { z-index: 1; pointer-events: none; }
+
+/* duel : barre bleu (gagnant) | violet, point lumineux a la jonction */
+.a-hm-track { height: 8px; overflow: visible; background: linear-gradient(90deg, #4c66f0 0, #7b93ff var(--hm), #a55df2 var(--hm), #b77bff 100%); }
+.a-hm-track span { left: var(--hm); width: 10px; height: 18px; border-radius: 9999px; background: #e9edff; box-shadow: 0 0 0 2px rgb(123 147 255 / .55), 0 0 14px 4px rgb(111 140 255 / .65); }
+.a-hm-sp { display: flex; gap: 6px; }
+.a-hm-sp img { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--card-border); }
+/* fiches du duel : sans fond ni cadre, sorts d'invocateur a droite */
+.a-hm-c { padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.a-hm-c > .a-hm-sp { flex-direction: column; align-self: center; margin-left: 6px; }
+.a-hm-c > div { flex: 0 1 auto; }
+/* barre du duel : deux segments coupes en diagonale, trait lumineux incline dans la coupure */
+.a-hm-track { background: none; }
+.a-hm-track::before, .a-hm-track::after { content: ""; position: absolute; top: 0; bottom: 0; }
+.a-hm-track::before { left: 0; width: calc(var(--hm) - 2px); border-radius: 9999px 0 0 9999px; background: linear-gradient(90deg, #4c66f0, #7b93ff); clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.a-hm-track::after { right: 0; width: calc(100% - var(--hm) - 2px); border-radius: 0 9999px 9999px 0; background: linear-gradient(90deg, #a55df2, #b77bff); clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%); }
+.a-hm-track span { z-index: 1; width: 4px; height: 20px; border-radius: 2px; background: #f2f4ff; transform: skewX(-32deg); box-shadow: 0 0 6px 1px #fff, 0 0 16px 5px rgb(111 140 255 / .7); }
+/* fond : bleu marine fonce (reference), plus de base grise ni de halos violets */
+body { background: radial-gradient(70rem 40rem at 50% -6rem, rgb(30 44 78 / .45), transparent 70%), radial-gradient(90rem 60rem at 50% 40%, #0e1524, #090d17 80%) fixed, #090d17; }
+html:not(.app) .a-top, html:not(.app) .a-nav { background: rgb(10 14 25 / .85); }
+/* le fond suit la page : marine en haut, plus fonce et plus bleu en descendant (section matchups) */
+body { background: radial-gradient(70rem 40rem at 50% -6rem, rgb(30 44 78 / .45), transparent 70%), linear-gradient(180deg, #0a0f1b 0, #080d19 40rem, #060a15 90rem, #04070f 75%, #010205 100%), #010205; background-attachment: scroll; }
+/* matchup : graphique de l ecart d or plus bas (il passe apres les builds) */
+.a-mc-a { height: 170px; }
+@media (max-width: 639px) { .a-mc-a { height: 150px; } }
+
+/* matchup : qui gagne le duel, et quand (frise des paliers de niveaux + points forts / faibles) */
+.a-mw { margin: 0 0 var(--s-32); }
+.a-mw > p { max-width: 70ch; }
+.a-mw-t, :is(.seo, .a-page) .a-mw-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--s-8); margin: var(--s-16) 0 0; padding: 0; list-style: none; }
+.a-mw-t li, :is(.seo, .a-page) .a-mw-t li { position: relative; display: grid; gap: 2px; max-width: none; margin: 0; padding: var(--s-12) var(--s-12) var(--s-16); border: 1px solid var(--line); border-top: 3px solid var(--line-strong); border-radius: var(--r-panel); background: var(--card, var(--surface-1)); line-height: 1.3; overflow: hidden; }
+.a-mw-t li.a { border-top-color: var(--mu-a); } .a-mw-t li.b { border-top-color: var(--mu-b); }
+.a-mw-t li:last-child { background: rgb(255 255 255 / .035); }
+.a-mw-t small { color: var(--muted); font-size: var(--fs-12); }
+.a-mw-t li > small:first-child { color: var(--ink-2); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.a-mw-t span { color: var(--muted); font-size: var(--fs-12); }
+.a-mw-t b { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font: 700 var(--fs-20)/1.2 var(--font-num); }
+.a-mw-t b img { border-radius: 50%; }
+.a-mw-t em { font-style: normal; }
+.a-mw-t li.a em { color: var(--mu-a); } .a-mw-t li.b em { color: var(--mu-b); } .a-mw-t li.eq em { color: var(--ink-2); font-size: var(--fs-16); }
+/* jauge : part des kills de a (gauche) contre b */
+.a-mw-t i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--mu-a) var(--s), var(--mu-b) var(--s)); opacity: .75; }
+.a-mw-h { margin: var(--s-24) 0 var(--s-12); }
+.a-mw-ss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--s-16); }
+.a-mw-s h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s-8); font-size: var(--fs-16); }
+.a-mw-s h3 img { border-radius: 50%; }
+.a-mw-s.a h3 { color: var(--mu-a); } .a-mw-s.b h3 { color: var(--mu-b); }
+.a-mw-s ul, :is(.seo, .a-page) .a-mw-s ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.a-mw-s li, :is(.seo, .a-page) .a-mw-s li { position: relative; max-width: none; margin: 0; padding-left: 22px; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-2); }
+.a-mw-s li::before { position: absolute; left: 0; top: 0; width: 16px; text-align: center; font-weight: 800; }
+.a-mw-s li.up::before { content: "+"; color: var(--win); } .a-mw-s li.down::before { content: "−"; color: var(--loss); }
+.a-mw-t li.few { opacity: .55; }
+/* matchup : graphique des fenetres d'engage (part des kills par palier de niveaux) */
+/* part des kills au niveau exact (matchups) */
+.a-lvt { margin: var(--s-16) 0 0; overflow-x: auto; }
+.a-lvt table { border-collapse: collapse; min-width: min(100%, 22rem); font-size: var(--fs-13, 13px); }
+.a-lvt caption { text-align: left; font-weight: 700; color: var(--ink-2); padding-bottom: 6px; }
+.a-lvt th, .a-lvt td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.a-lvt td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.a-lvt tr.a td:nth-child(2) { color: var(--mu-a); font-weight: 700; }
+.a-lvt tr.b td:nth-child(3) { color: var(--mu-b); font-weight: 700; }
+/* carte duel de l accueil : les sorts passent dessous quand la colonne est etroite (1 118 px) */
+.a-hm-c { flex-wrap: wrap; min-width: 0; } .a-hm-c > div { min-width: 0; }
+/* liste des champions de « Comparer deux autres champions » */
+.a-ac { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 18rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface-1, #0c1220); border: 1px solid var(--card-border, var(--line)); border-radius: var(--r-control); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
+.a-ac li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-control); cursor: pointer; font: 600 14px var(--font); color: var(--ink); }
+.a-ac li img { flex: none; border-radius: 50%; }
+.a-ac li:hover, .a-ac li.on { background: var(--surface-2); }
+
+/* courbe de domination du duel (matchups) : bleu = premier champion (au-dessus), rouge = second (en dessous) */
+.a-cv { --cv-a: #5b8def; --cv-b: #e0605a; --cv-gut: 10.5rem; margin: var(--s-16) 0 0; }
+.a-cv-a { position: relative; height: 260px; margin-left: var(--cv-gut); }
+.a-cv-a svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.a-cv stop.a { stop-color: var(--cv-a); } .a-cv stop.b { stop-color: var(--cv-b); }
+.a-cv line.mid { stroke: rgb(255 255 255 / .2); stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+.a-cv polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .9; }
+.a-cv-who { position: absolute; left: calc(-1 * var(--cv-gut)); width: calc(var(--cv-gut) - 12px); display: flex; align-items: center; gap: 10px; font: 700 13px/1.3 var(--font); }
+.a-cv-who.a { top: 6px; color: var(--cv-a); } .a-cv-who.b { bottom: 6px; color: var(--cv-b); }
+.a-cv-who img { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.a-cv-who.a img { box-shadow: 0 0 0 3px var(--cv-a), 0 0 18px rgb(91 141 239 / .55); }
+.a-cv-who.b img { box-shadow: 0 0 0 3px var(--cv-b), 0 0 18px rgb(224 96 90 / .55); }
+.a-cv-p { position: absolute; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg, #060a15); }
+.a-cv-p.a { background: var(--cv-a); } .a-cv-p.b { background: var(--cv-b); }
+.a-cv-p b { position: absolute; left: 50%; translate: -50% 0; font: 700 12px/1 var(--font); white-space: nowrap; }
+.a-cv-p.a b { bottom: 16px; color: var(--cv-a); } .a-cv-p.b b { top: 16px; color: var(--cv-b); }
+.a-cv-p.few { opacity: .45; }
+.a-cv-f { position: absolute; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 9999px; font: 700 12px/1 var(--font); white-space: nowrap; background: rgb(6 10 21 / .92); border: 1px solid currentColor; }
+.a-cv-f img { width: 22px; height: 22px; border-radius: 50%; }
+.a-cv-f.a { color: var(--cv-a); translate: -50% calc(-100% - 30px); } .a-cv-f.b { color: var(--cv-b); translate: -50% 30px; }
+.a-cv-x { position: relative; height: 34px; margin: 8px 0 0 var(--cv-gut); font-size: 12px; color: var(--muted); }
+.a-cv-x span { position: absolute; translate: -50% 0; display: grid; text-align: center; line-height: 1.25; }
+.a-cv-x b { color: var(--ink-2); }
+.a-cv-g, :is(.seo, .a-page) .a-cv-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; margin: 14px 0 0 var(--cv-gut); padding: 12px 0 0; list-style: none; border-top: 1px solid var(--line); text-align: center; }
+.a-cv-g li, :is(.seo, .a-page) .a-cv-g li { display: grid; max-width: none; margin: 0; font-size: 12px; color: var(--muted); }
+.a-cv-g b { font-size: 14px; } .a-cv-g b.a { color: var(--cv-a); } .a-cv-g b.b { color: var(--cv-b); }
+@media (max-width: 639px) {
+  .a-cv { --cv-gut: 52px; }
+  .a-cv-a { height: 230px; }
+  .a-cv-who span { display: none; }
+  .a-cv-x small { display: none; }
+  .a-cv-f { font-size: 10px; padding-right: 7px; }
+}
+.a-cv-x span:first-child { translate: 0 0; } .a-cv-x span:last-child { translate: -100% 0; text-align: right; }
+/* toute la section « qui gagne » suit les memes couleurs que la courbe : bleu / rouge */
+.a-mw { --mu-a: #5b8def; --mu-b: #e0605a; }
+/* etiquette de pic pres d'un bord : elle penche vers l'interieur au lieu de deborder */
+.a-cv-f.a.r { translate: calc(-100% + 14px) calc(-100% - 30px); } .a-cv-f.b.r { translate: calc(-100% + 14px) 30px; }
+.a-cv-f.a.l { translate: -14px calc(-100% - 30px); } .a-cv-f.b.l { translate: -14px 30px; }
+
+/* jalons du plan : une carte par jalon, meme langage que le bloc Runes et builds (.a-mb) : surface-1, bordure teintee,
+   bandeau d'en-tete avec l'illustration du favori estompee a droite, niveau et ecart d'or dans le bandeau */
+.a-cv { container-type: inline-size; }
+.a-jc, :is(.seo, .a-page) .a-jc { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: var(--s-12, 12px); margin: var(--s-16, 16px) 0 0; padding: 0; }
+.a-jc li, :is(.seo, .a-page) .a-jc li { --c: var(--line); position: relative; isolation: isolate; overflow: hidden; min-width: 0; max-width: none; margin: 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 64px auto; align-items: center;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line)); border-radius: var(--r-panel); background: var(--surface-1); }
+.a-jc li.a { --c: var(--mu-a); } .a-jc li.b { --c: var(--mu-b); }
+.a-jc li::after { content: ""; grid-area: 1 / 1 / 2 / 3; align-self: stretch; z-index: -2; background: color-mix(in srgb, var(--c) 9%, var(--surface-1)); border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); }
+.a-jc li::before { content: ""; position: absolute; top: 0; right: 0; z-index: -1; width: 60%; height: 64px; background: var(--img) center 20% / cover no-repeat; opacity: .4; mask-image: linear-gradient(to left, #000 30%, transparent); }
+.a-jc li.eq::before { width: 70%; background: var(--img) left 20% / 50% auto no-repeat, var(--img2) right 20% / 50% auto no-repeat; filter: grayscale(1); opacity: .3; }
+.a-jc .lv { grid-area: 1 / 1; padding: 0 var(--s-8, 8px) 0 var(--s-16, 16px); font: 700 26px/1 var(--font); color: var(--ink); }
+.a-jc .lv small { display: block; margin-top: 3px; color: var(--muted); font: 500 var(--fs-12)/1.2 var(--font); }
+.a-jc .gd { grid-area: 1 / 2; justify-self: end; margin-right: var(--s-12, 12px); padding: 2px 8px; border-radius: var(--r-control); font: 600 var(--fs-12)/1.4 var(--font); white-space: nowrap; }
+.a-jc .gd.a { color: var(--mu-a); background: color-mix(in srgb, var(--mu-a) 18%, transparent); } .a-jc .gd.b { color: var(--mu-b); background: color-mix(in srgb, var(--mu-b) 18%, transparent); }
+.a-jc .in { grid-column: 1 / -1; align-self: start; display: grid; gap: var(--s-4, 4px); padding: var(--s-12, 12px) var(--s-16, 16px) var(--s-16, 16px); }
+.a-jc .in > b { color: var(--muted); font: 500 var(--fs-12)/1.3 var(--font); }
+.a-jc .who { display: flex; align-items: center; gap: var(--s-8, 8px); color: var(--ink); font: 600 var(--fs-14)/1.3 var(--font); }
+.a-jc li.a .who { color: var(--mu-a); } .a-jc li.b .who { color: var(--mu-b); }
+.a-jc .who img { border-radius: var(--r-pill); flex: none; border: 2px solid var(--c); }
+.a-jc li.eq .who img { display: none; }
+.a-jc p, :is(.seo, .a-page) .a-jc p { margin: 0; max-width: none; color: var(--ink-2); font-size: var(--fs-13); line-height: 1.45; }
+/* carte etroite : l'ecart d'or passe sous le bandeau, au debut du texte */
+.a-jc li { container-type: inline-size; }
+@container (max-width: 200px) { .a-jc li .gd { grid-area: auto; grid-column: 1 / -1; grid-row: 2; justify-self: start; margin: var(--s-12, 12px) 0 0 var(--s-16, 16px); } .a-jc li .in { grid-row: 3; } }
+.a-mw-lead { font-size: 17px; line-height: 1.55; color: var(--ink); max-width: 75ch; }
+/* panneau Tips : un cadre, deux colonnes (une par champion), meme langage que .a-mb : bandeau teinte par colonne */
+.a-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); overflow: hidden; margin: var(--s-16, 16px) 0 0;
+  border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface-1); }
+.a-tb { --c: var(--mu-a); min-width: 0; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); } .a-tb.b { --c: var(--mu-b); }
+.a-tb h3, :is(.seo, .a-page) .a-tb h3 { display: flex; align-items: center; gap: var(--s-8, 8px); margin: 0; padding: var(--s-12, 12px) var(--s-16, 16px);
+  background: color-mix(in srgb, var(--c) 9%, var(--surface-1)); border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); color: var(--ink); font: 600 var(--fs-14)/1.3 var(--font); }
+.a-tb h3 img { border-radius: var(--r-pill); flex: none; border: 2px solid var(--c); }
+.a-tb ol, :is(.seo, .a-page) .a-tb ol { margin: var(--s-12, 12px) var(--s-16, 16px) 0; padding: 0 0 0 18px; color: var(--ink-2); font-size: var(--fs-13); line-height: 1.45; display: grid; gap: var(--s-4, 4px); }
+.a-tb ol li, :is(.seo, .a-page) .a-tb ol li { max-width: none; margin: 0; font-size: var(--fs-13); line-height: 1.45; }
+.a-tb ol li::marker { color: var(--c); font-weight: 700; }
+.a-tb .s, :is(.seo, .a-page) .a-tb .s { display: flex; flex-wrap: wrap; gap: var(--s-4, 4px) var(--s-12, 12px); max-width: none; margin: var(--s-12, 12px) var(--s-16, 16px) var(--s-16, 16px); }
+.a-tb .s:first-child, .a-tb h3 + .s { margin-top: var(--s-12, 12px); }
+.a-tb .st { color: var(--muted); font: 500 var(--fs-12)/1.4 var(--font); white-space: nowrap; cursor: help; }
+.a-tb .st::before { margin-right: 4px; font-size: 10px; } .a-tb .st.up::before { content: "▲"; color: #6fcf8e; } .a-tb .st.dn::before { content: "▼"; color: var(--loss, #e0605a); }
+.a-tb .st b { margin-left: 2px; color: var(--ink); font-weight: 600; }

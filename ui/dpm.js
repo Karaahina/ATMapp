@@ -12,22 +12,22 @@ const champImgOf = (p) => `<img src="${CDN}${ver}/img/champion/${champKey(p)}.pn
 const nameOf = (p) => p.riotIdGameName || (p.summonerName || '').split('#')[0];
 
 // ---------------------------------------------------------------- buffs d'objectifs
-function renderBuffs(game, myP, t) {
+function renderBuffs(game, myP, gt) {
   if (!featOn('buffs')) return setHtml('buffs', '');
   const ev = (game.events && game.events.Events) || [];
   const team = {};
   (game.allPlayers || []).forEach((p) => { [p.riotIdGameName, p.summonerName, nameOf(p), p.championName].forEach((n) => { if (n) team[n] = p.team; }); });
   const out = [];
-  [['BaronKill', 'Nashor', 180, 'ba'], ['DragonKill', 'Ancien', 150, 'el']].forEach(([evn, lab, dur, cls]) => {
+  [['BaronKill', 'Nashor', 180, 'ba'], ['DragonKill', t('Ancien', 'Elder'), 150, 'el']].forEach(([evn, lab, dur, cls]) => {
     const k = ev.filter((e) => e.EventName === evn && (evn === 'BaronKill' || e.DragonType === 'Elder')).pop();
     if (!k) return;
-    const left = k.EventTime + dur - t;
+    const left = k.EventTime + dur - gt;
     if (left <= 0) return;
     const tm = team[k.KillerName] || '';
     const holders = (game.allPlayers || []).filter((p) => p.team === tm && !p.isDead); // le buff se perd a la mort
     if (!holders.length) return;
     const mine = myP && tm === myP.team;
-    out.push(`<div class="bf ${cls} ${mine ? 'ally' : 'enemy'}"><b>${fmtMS(left)}</b><small>${lab} · ${mine ? 'allié' : 'ennemi'}</small><span>${holders.map(champImgOf).join('')}</span></div>`);
+    out.push(`<div class="bf ${cls} ${mine ? 'ally' : 'enemy'}"><b>${fmtMS(left)}</b><small>${lab} · ${mine ? t('allié', 'ally') : t('ennemi', 'enemy')}</small><span>${holders.map(champImgOf).join('')}</span></div>`);
   });
   setHtml('buffs', out.join(''));
 }
@@ -55,15 +55,15 @@ function renderSkill(game, myP) {
   const order = d && d.skills && d.skills[0] ? d.skills[0].k : '';
   const k = nextSkill(order, lv, lvl);
   if (!k) return setHtml('skillup', '');
-  setHtml('skillup', `<div class="su">${['Q', 'W', 'E', 'R'].map((x) => `<span class="${x === k ? 'on' : ''}"><kbd>${x}</kbd><i>${'•'.repeat(lv[x])}</i></span>`).join('')}<small>Monte <b>${k}</b>${order ? ` · ordre ${order.split('').join(' › ')}` : ''}</small></div>`);
+  setHtml('skillup', `<div class="su">${['Q', 'W', 'E', 'R'].map((x) => `<span class="${x === k ? 'on' : ''}"><kbd>${x}</kbd><i>${'•'.repeat(lv[x])}</i></span>`).join('')}<small>${t('Monte', 'Level up')} <b>${k}</b>${order ? ` · ${t('ordre', 'order')} ${order.split('').join(' › ')}` : ''}</small></div>`);
 }
 
 // ---------------------------------------------------------------- benchmarking
-function renderBench(game, myP, t) {
-  if (!featOn('bench') || !myP || t < 120) return setHtml('bench', '');
+function renderBench(game, myP, gt) {
+  if (!featOn('bench') || !myP || gt < 120) return setHtml('bench', '');
   const gm = (game.gameData && game.gameData.gameMode) || '';
   if (!/CLASSIC|SWIFTPLAY|PRACTICETOOL/.test(gm)) return setHtml('bench', '');
-  const mins = t / 60;
+  const mins = gt / 60;
   const pos = (myP.position || '').toUpperCase();
   const tg = ROLE_TARGET[pos] || ROLE_TARGET.MIDDLE;
   const s = myP.scores || {};
@@ -73,17 +73,17 @@ function renderBench(game, myP, t) {
   const gold = itemValue(myP) + (a.currentGold || 0);
   const rows = [
     ['CS/min', (s.creepScore || 0) / mins, tg.cs, foe ? ((foe.scores || {}).creepScore || 0) / mins : null, 1],
-    ['Or/min', gold / mins, tg.gold, foe ? itemValue(foe) / mins : null, 0],
+    [t('Or/min', 'Gold/min'), gold / mins, tg.gold, foe ? itemValue(foe) / mins : null, 0],
     ['KP', teamK ? (((s.kills || 0) + (s.assists || 0)) * 100) / teamK : 0, tg.kp, null, 0, ' %'],
     ['Vision/min', (s.wardScore || 0) / mins, tg.vis, foe ? ((foe.scores || {}).wardScore || 0) / mins : null, 1],
-    ['Niveau', myP.level || 1, null, foe ? foe.level : null, 0],
+    [t('Niveau', 'Level'), myP.level || 1, null, foe ? foe.level : null, 0],
   ];
   const cmp = (prefs.features || {}).bench_cmp || 'both'; // 'rank' | 'opp' | 'both'
   rows.forEach((r) => { if (cmp === 'opp') r[2] = null; if (cmp === 'rank') r[3] = null; });
   setHtml('bench', `<div class="bm"><b class="bm-t">Benchmark</b>${rows.map(([lab, v, goal, opp, dec, unit = '']) => {
     const ref = goal != null ? goal : opp;
     const ok = ref == null || v >= ref * 0.95;
-    return `<div><small>${lab}</small><b class="${ok ? 'pos' : 'neg'}">${v.toFixed(dec)}${unit}</b><em>${goal != null ? 'obj. ' + goal + unit : ''}${opp != null ? `${goal != null ? ' · ' : ''}vs ${opp.toFixed(dec)}` : ''}</em></div>`;
+    return `<div><small>${lab}</small><b class="${ok ? 'pos' : 'neg'}">${v.toFixed(dec)}${unit}</b><em>${goal != null ? t('obj. ', 'target ') + goal + unit : ''}${opp != null ? `${goal != null ? ' · ' : ''}vs ${opp.toFixed(dec)}` : ''}</em></div>`;
   }).join('')}</div>`);
 }
 
@@ -110,42 +110,44 @@ function renderLanes(game, myP) {
   for (let i = 0; i < Math.max(a.length, b.length) && i < 5; i++) {
     const x = a[i] ? itemValue(a[i]) : 0, y = b[i] ? itemValue(b[i]) : 0;
     const d = x - y, st = Math.abs(d) < 100 ? 'eq' : d > 0 ? 'up' : 'dn';
-    rows.push(`<div class="ln2" style="height:${gap}vh"><span class="g ${st}" title="${kG(x)} contre ${kG(y)}">${ARW[st]}<b>${st === 'eq' ? 'égal' : kG(Math.abs(d))}</b></span></div>`);
+    rows.push(`<div class="ln2" style="height:${gap}vh"><span class="g ${st}" title="${kG(x)} ${t('contre', 'vs')} ${kG(y)}">${ARW[st]}<b>${st === 'eq' ? t('égal', 'even') : kG(Math.abs(d))}</b></span></div>`);
   }
-  setHtml('lanes', `<small class="ln2-t">Écart d'or</small>` + rows.join(''));
+  setHtml('lanes', `<small class="ln2-t">${t('Écart d\'or', 'Gold lead')}</small>` + rows.join(''));
 }
 
 // ---------------------------------------------------------------- rappels d'objectifs (30 s avant)
 const remindShown = new Set();
 let remindT = -1;
-function reminders(game, t) {
+function reminders(game, gt) {
   if (!featOn('reminders')) return;
-  if (t < remindT - 5) remindShown.clear();
-  remindT = t;
+  if (gt < remindT - 5) remindShown.clear();
+  remindT = gt;
   const gm = (game.gameData && game.gameData.gameMode) || '';
   if (!/CLASSIC|SWIFTPLAY|PRACTICETOOL/.test(gm) || typeof objectives !== 'function') return;
-  objectives(game, t).forEach((o) => {
+  objectives(game, gt).forEach((o) => {
     if (o.left > 0 && o.left <= 30 && !/Inhib/.test(o.n)) {
-      const k = o.n + '@' + Math.round(t + o.left);
-      if (!remindShown.has(k)) { remindShown.add(k); pushAlert(`${o.n} dans ${Math.round(o.left)} s`, 'obj'); }
+      const k = o.n + '@' + Math.round(gt + o.left);
+      if (!remindShown.has(k)) { remindShown.add(k); pushAlert(t(`${o.n} dans ${Math.round(o.left)} s`, `${o.n} in ${Math.round(o.left)}s`), 'obj'); }
     }
   });
   // larves du Neant : 6:00 (puis rien apres le Heraut)
-  if (t >= 330 && t < 360 && !remindShown.has('grubs')) { remindShown.add('grubs'); pushAlert(`Larves du Néant dans ${Math.round(360 - t)} s`, 'obj'); }
+  if (gt >= 330 && gt < 360 && !remindShown.has('grubs')) { remindShown.add('grubs'); pushAlert(t(`Larves du Néant dans ${Math.round(360 - gt)} s`, `Voidgrubs in ${Math.round(360 - gt)}s`), 'obj'); }
 }
 
 // ---------------------------------------------------------------- suggestion d'objet (Alt+I)
 function suggestItem(game, myP) {
   if (!myP) return;
   const d = builds && builds.champs && builds.champs[champKey(myP)];
-  if (!d || !d.items) { pushAlert('Pas encore de build collecté pour ce champion', ''); return; }
+  if (!d || !d.items) { pushAlert(t('Pas encore de build collecté pour ce champion', 'No build collected for this champion yet'), ''); return; }
   const have = new Set((myP.items || []).map((i) => String(i.itemID)));
   const next = d.items.map((x) => String(x.k)).find((k) => !have.has(k) && completeSet.has(Number(k)));
-  if (!next) { pushAlert('Build terminé : pense aux éléments de situation', ''); return; }
-  const name = (itemNames && itemNames[next]) || 'objet ' + next;
+  if (!next) { pushAlert(t('Build terminé : pense aux éléments de situation', 'Build complete: think about situational items'), ''); return; }
+  const name = (itemNames && itemNames[next]) || t('objet ', 'item ') + next;
   const a = game.activePlayer || {};
   const cost = itemGold[next] || 0;
-  pushAlert(`Prochain objet : ${name}${cost ? ` (${cost} or${a.currentGold != null ? `, il te manque ${Math.max(0, Math.round(cost - a.currentGold))}` : ''})` : ''}`, 'item');
+  const miss = a.currentGold != null ? Math.max(0, Math.round(cost - a.currentGold)) : null;
+  pushAlert(t(`Prochain objet : ${name}${cost ? ` (${cost} or${miss != null ? `, il te manque ${miss}` : ''})` : ''}`,
+    `Next item: ${name}${cost ? ` (${cost} gold${miss != null ? `, ${miss} short` : ''})` : ''}`), 'item');
 }
 
 let dpmLast = null, dpmMe = null;
@@ -180,6 +182,12 @@ if (window.api.onHotkey) window.api.onHotkey((k) => { if (k === 'item' && dpmLas
 
 if (window.api.onRec) window.api.onRec((r) => {
   if (!r) return;
-  if (r.on) pushAlert('Enregistrement de la partie lancé', 'good');
-  else if (r.error) pushAlert('Enregistrement impossible : ' + r.error, 'bad');
+  if (r.on) pushAlert(t('Enregistrement de la partie lancé', 'Game recording started'), 'good');
+  else if (r.error) {
+    const msg = r.error === 'noffmpeg' ? t('FFmpeg introuvable : installe FFmpeg pour enregistrer tes parties.', 'FFmpeg not found: install FFmpeg to record your games.')
+      : r.error === 'capture' ? t('FFmpeg n\'a pas pu capturer l\'écran.', 'FFmpeg could not capture the screen.') : r.error;
+    pushAlert(t('Enregistrement impossible : ', 'Recording failed: ') + msg, 'bad');
+  }
 });
+// les widgets se redessinent a la prochaine donnee de jeu (chaque seconde)
+window.addEventListener('langchange', () => { Object.keys(dpmHtml).forEach((k) => { dpmHtml[k] = null; }); });

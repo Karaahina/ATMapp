@@ -33,7 +33,7 @@
       onProfiles: ok, onHotSpell: ok, onPrefs: ok, onCollect: ok, onBuilds: ok, onScroll: ok, onTab: ok, onHudReset: ok, onRec: ok, onHotkey: ok, onGame: ok, onMode: ok, onShortcuts: ok,
       onLobby: ok, onLobbyState: ok, onHistoryUpdated: ok,
       setPrefs: ok, canScroll: ok, dragStart: ok, dragMove: ok, dragEnd: ok, lock: ok, capture: ok, toggleMove: ok, hide: ok, quit: ok,
-      saveGame: ok, nextDisplay: ok, resetPos: ok, displayCount: () => Promise.resolve(1)
+      saveGame: ok, nextDisplay: ok, resetPos: ok, displayCount: () => Promise.resolve(1), retry: ok, clientLang: nil
     };
     return;
   }
@@ -84,7 +84,10 @@
     nextDisplay: () => send('next_display'),
     displayCount: () => call('display_count'),
     resetPos: () => send('reset_pos'),
-    quit: () => send('quit_cmd')
+    quit: () => send('quit_cmd'),
+    // serveur ATMapp injoignable : nouvel essai tout de suite (profils, stats, classement)
+    retry: () => send('retry_server'),
+    clientLang: () => call('client_lang')
   };
 
   // Survol pendant que la souris traverse l'overlay : Windows n'envoie plus les mouvements a la fenetre,

@@ -1,0 +1,105 @@
+/* Refonte de /watch (maquette validee par Edwin le 2026-12-15 : bandeau, tuiles KPI, parties en deux colonnes d'equipes,
+   cartes video compactes). Rendu par watchPage() et vidHub() dans client.js. Rayons : jetons de tokens.css uniquement. */
+
+/* bandeau : titre et phrase a gauche, serveur et Actualiser en haut a droite, art du champion de la 1re partie en fondu */
+.rw-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: var(--s-16) var(--s-24); align-items: flex-end; justify-content: space-between;
+  min-height: 150px; padding: var(--s-24); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.rw-hero::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 62%; background: var(--rw-img, none) 50% 22% / cover no-repeat; opacity: .42;
+  mask-image: linear-gradient(to left, #000 35%, transparent); pointer-events: none; }
+.rw-hero > * { position: relative; min-width: 0; }
+.rw-hero-id { flex: 1 1 26rem; }
+.rw-hero h1 { margin: 0 0 var(--s-8); font-size: var(--fs-28); line-height: var(--lh-tight); text-wrap: balance; }
+.rw-hero p { margin: 0; max-width: 68ch; color: var(--ink-2); line-height: var(--lh-prose); }
+.rw-hero .rw-ctl { align-self: flex-start; }
+.rw-ctl { display: flex; flex-wrap: wrap; gap: var(--s-8); align-items: center; }
+.rw-ctl .a-select { width: auto; flex: 0 1 auto; min-width: 6rem; }
+
+/* tuiles KPI collees sous le bandeau */
+.rw-kpi { list-style: none; margin: var(--s-8) 0 0; padding: 0; display: grid; gap: var(--s-8); grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.rw-kpi li { display: grid; gap: 2px; padding: 10px 14px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.rw-kpi span { font-size: var(--fs-12); color: var(--muted); }
+.rw-kpi b { font-size: var(--fs-20); font-weight: 700; line-height: var(--lh-tight); }
+
+/* sections : titre et phrase sans cadre */
+.rw-sec { margin-top: var(--s-48); }
+.rw-sec h2 { margin: 0 0 6px; font-size: var(--fs-20); line-height: var(--lh-tight); text-wrap: balance; }
+.rw-sec h2 + p, .rw-sec-h p { margin: 0 0 var(--s-16); color: var(--ink-2); }
+.rw-sec-h { display: flex; flex-wrap: wrap; gap: var(--s-8) var(--s-24); align-items: flex-start; justify-content: space-between; }
+.rw-sec-h > div:first-child { flex: 1 1 20rem; min-width: 0; }
+
+/* une partie (variante B) : ligne d'infos et boutons, puis 5 portraits bleus, VS, 5 portraits rouges */
+.rw-games { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); container-type: inline-size; }
+.rw-gm { padding: var(--s-12) var(--s-16) var(--s-16); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.rw-gi { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-4) var(--s-12); margin-bottom: var(--s-12); min-width: 0; }
+.rw-gi > b { font-size: var(--fs-20); line-height: var(--lh-tight); }
+.rw-gi > small { font-size: var(--fs-13); color: var(--muted); }
+.rw-ga { display: flex; flex-wrap: wrap; gap: var(--s-8); margin-left: auto; align-self: center; }
+.rw-ls { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-8); }
+.rw-ls li { position: relative; aspect-ratio: 4 / 3; max-width: 100%; overflow: hidden; border-radius: var(--r-control);
+  background: var(--surface-3) var(--rw-ld, none) 50% 12% / cover no-repeat; }
+.rw-ls.blue li { box-shadow: inset 0 -3px 0 var(--win); }
+.rw-ls.red li { box-shadow: inset 0 3px 0 var(--loss); }
+.rw-ls.all { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
+.rw-ls li > span { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; min-width: 0; padding: 28px var(--s-8) var(--s-8);
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.85)); }
+.rw-ls b, .rw-ls i { font-size: var(--fs-13); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.rw-ls i { font-weight: 400; color: var(--ink-2); }
+.rw-ls small { font-size: var(--fs-12); color: var(--ink-2); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rw-ls small.rw-chal { color: var(--accent); font-weight: 600; }
+.rw-vs { display: flex; align-items: center; gap: var(--s-12); margin: var(--s-8) 0; color: var(--muted); font-weight: 800; font-size: var(--fs-12); }
+.rw-vs::before, .rw-vs::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+@container (max-width: 34rem) {
+  .rw-ls { gap: var(--s-4); }
+  .rw-ls li > span { padding: 20px var(--s-4) var(--s-4); }
+  .rw-ls b, .rw-ls i { font-size: 10px; }
+  .rw-ls small { display: none; }
+}
+.rw-more { margin-top: var(--s-12); }
+
+/* page « Partie en direct » (live() dans app.js) : meme portraits que /watch, stats du joueur sous chaque portrait */
+.rl-g { margin-top: var(--s-16); container-type: inline-size; }
+.rl-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-4) var(--s-12); margin-bottom: var(--s-8); }
+.rl-h h2 { margin: 0; font-size: var(--fs-20); line-height: var(--lh-tight); }
+.rl-h p { margin: 0; font-size: var(--fs-13); color: var(--muted); }
+.rl-h .a-lv-bans { display: flex; margin-left: auto; align-self: center; }
+.rl-ls { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-8); }
+.rl-ls > li { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.rl-ls > li.me { border-color: var(--accent); }
+.rl-art { position: relative; aspect-ratio: 4 / 3; max-width: 100%; background: var(--surface-3) var(--rw-ld, none) 50% 12% / cover no-repeat; }
+.rl-ls.blue .rl-art { box-shadow: inset 0 -3px 0 var(--win); }
+.rl-ls.red .rl-art { box-shadow: inset 0 3px 0 var(--loss); }
+.rl-sp { position: absolute; top: var(--s-8); right: var(--s-8); display: flex; gap: 2px; }
+.rl-sp img { border-radius: var(--r-control); }
+.rl-id { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; min-width: 0; padding: 28px var(--s-8) var(--s-8); background: linear-gradient(transparent, rgb(0 0 0 / 0.85)); }
+.rl-id a, .rl-id i { font-size: var(--fs-13); font-weight: 700; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-id i { font-weight: 400; color: var(--ink-2); }
+.rl-id a:hover { text-decoration: underline; }
+.rl-id small { font-size: var(--fs-12); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-st { margin: 0; padding: var(--s-8) var(--s-12) var(--s-12); display: grid; gap: var(--s-8); font-size: var(--fs-13); }
+.rl-st > div { display: grid; gap: 2px; min-width: 0; }
+.rl-st dt { font-size: var(--fs-12); color: var(--muted); }
+.rl-st dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-8); min-width: 0; }
+.rl-st dd small { font-size: var(--fs-12); }
+.rl-st .a-lv-tags { display: flex; flex-wrap: wrap; gap: var(--s-4); }
+@container (max-width: 44rem) {
+  /* etroit : une ligne par joueur, portrait a gauche, stats a droite */
+  .rl-ls { grid-template-columns: 1fr; }
+  .rl-ls > li { flex-direction: row; }
+  .rl-art { flex: 0 0 7.5rem; aspect-ratio: auto; min-height: 6.5rem; }
+  .rl-st { flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); align-content: start; }
+}
+
+/* videos : cartes compactes, art en haut, 4 colonnes au plus (12 videos = rangees pleines) ; ecrase .vid de ui.css (classe gardee pour bindVideos) */
+.rw-vids { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(16rem, (100% - 30px) / 4)), 1fr)); }
+.rw-vids .vid { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; overflow: hidden; padding: 0 0 12px;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); transition: border-color var(--d-hover) var(--ease); }
+.rw-vids .vid:hover { border-color: var(--hover-line); }
+.rw-vids .vid:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rw-vids .rw-vid-art { display: block; width: 100%; height: 88px; object-fit: cover; object-position: 50% 22%; border-radius: 0; background: var(--surface-2); opacity: .8; margin-bottom: var(--s-4); }
+.rw-vids .vid:hover .rw-vid-art { transform: none; opacity: 1; }
+.rw-vid-ch { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-8); align-items: center; padding: 0 12px; min-width: 0; }
+.rw-vid-ch .a-pt { width: 28px; height: 28px; border-radius: var(--r-control); }
+.rw-vid-ch b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.rw-vid-ch small, .rw-vids .vid > small { color: var(--muted); font-size: var(--fs-12); }
+.rw-vids .vid > small { padding: 0 12px; }
+.rw-vids .vid.playing { grid-column: 1 / -1; padding: 0; cursor: default; border: 0; background: none; }

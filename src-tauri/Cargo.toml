@@ -7,6 +7,11 @@ edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Collector et lecture de la cle Riot (PC d'Edwin). Version distribuee : --no-default-features (aucune cle, aucun chemin).
+default = ["collector"]
+collector = ["atm-site/keyfile"]
+
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "custom-protocol", "image-png"] }
 serde = { version = "1", features = ["derive"] }
@@ -20,7 +25,7 @@ base64 = "0.22"
 rand = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 urlencoding = "2"
-atm-site = { path = "../site" }
+atm-site = { path = "../site", default-features = false }
 
 [profile.release]
 # Compilation rapide : seul le code d'ATM App est recompile apres une modification.

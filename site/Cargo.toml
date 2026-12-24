@@ -12,6 +12,11 @@ path = "src/lib.rs"
 name = "atm-site"
 path = "src/bin/atm-site.rs"
 
+[features]
+# lecture de la cle Riot (riotkey.txt, RIOT_API_KEY) : le serveur. L'appli distribuee compile sans (aucune cle).
+default = ["keyfile"]
+keyfile = []
+
 [dependencies]
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }

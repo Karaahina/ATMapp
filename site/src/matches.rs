@@ -33,6 +33,9 @@ pub struct CP {
     /// rune principale et arbre secondaire (0 pour les parties gardees avant leur ajout)
     pub rune: i64,
     pub sub: i64,
+    /// place en Arena (0 ailleurs, et pour les parties gardees avant son ajout) et degats subis (overlay de l'appli)
+    pub pl: i64,
+    pub taken: i64,
 }
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
@@ -104,6 +107,8 @@ pub fn compact_match(id: &str, m: &Value) -> CMatch {
                         spells: vec![i(&x["summoner1Id"]), i(&x["summoner2Id"])],
                         rune: i(&x["perks"]["styles"][0]["selections"][0]["perk"]),
                         sub: i(&x["perks"]["styles"][1]["style"]),
+                        pl: { let p = i(&x["placement"]); if p != 0 { p } else { i(&x["subteamPlacement"]) } },
+                        taken: i(&x["totalDamageTaken"]),
                     })
                     .collect()
             })

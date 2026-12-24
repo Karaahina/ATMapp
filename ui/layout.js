@@ -19,7 +19,7 @@ function applyLayout() {
   const was = b.classList.contains('mini');
   b.classList.toggle('mini', mini);
   const mb = document.getElementById('mini-b');
-  mb.textContent = mini ? 'Complet' : 'Mini';
+  mb.textContent = mini ? t('Complet', 'Full') : 'Mini';
   mb.classList.toggle('on', mini);
   if (mini && !was && last) layoutOnGame(last, lastMe); // affiche tout de suite la version mini
   if (typeof updateScrollbar === 'function') setTimeout(updateScrollbar, 0);
@@ -44,13 +44,13 @@ function layoutOnGame(game, me) {
   if (!document.body.classList.contains('mini')) return; // rien a calculer si la version mini n'est pas affichee
   const order = ['ORDER', 'CHAOS'].concat([...new Set(game.allPlayers.map((p) => p.team))].filter((t) => t !== 'ORDER' && t !== 'CHAOS'));
   const arena = order.length > 2;
-  const rows = order.map((t, i) => {
-    const ps = game.allPlayers.filter((p) => p.team === t);
+  const rows = order.map((tm, i) => {
+    const ps = game.allPlayers.filter((p) => p.team === tm);
     if (!ps.length) return '';
     const kills = ps.reduce((n, p) => n + ((p.scores && p.scores.kills) || 0), 0);
     const gold = ps.reduce((n, p) => n + itemValue(p), 0);
-    const label = arena ? `Duo ${i + 1}` : t === 'ORDER' ? 'Bleue' : 'Rouge';
-    const cls = arena ? 'X' + (i % 4) : t;
+    const label = arena ? `Duo ${i + 1}` : tm === 'ORDER' ? t('Bleue', 'Blue') : t('Rouge', 'Red');
+    const cls = arena ? 'X' + (i % 4) : tm;
     return `<div class="mn-row ${cls}"><b class="mn-t">${label}<small>${kills} kills</small></b>${ps.map((p) => {
       const s = p.scores || {};
       return `<span class="mn-p${p.isDead ? ' dead' : ''}${me && pname(p) === me ? ' me' : ''}" title="${esc(pname(p))} · ${esc(p.championName)}"><span class="mn-c"><img src="${CDN}${ver}/img/champion/${champKey(p)}.png" alt=""><i>${p.level ?? 1}</i></span><em>${s.kills ?? 0}/<r>${s.deaths ?? 0}</r>/${s.assists ?? 0}</em></span>`;
@@ -60,3 +60,4 @@ function layoutOnGame(game, me) {
 }
 
 applyLayout();
+window.addEventListener('langchange', () => { applyLayout(); lastMiniHtml = ''; if (last) layoutOnGame(last, lastMe); });

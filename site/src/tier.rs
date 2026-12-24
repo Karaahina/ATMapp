@@ -16,6 +16,8 @@ pub const ROLES: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 const K: f64 = 150.0; // lissage du winrate : un champion peu joue est ramene vers 50 %
 /// parties de voie minimales pour qu'un face-a-face apparaisse dans un tableau (build, counters)
 pub const MU_ROW_MIN: f64 = 100.0;
+/// chemins d'achat (chronologies) avec trois objets finis qu'il faut pour afficher un ordre d'achat
+pub const PATHS_MIN: f64 = 100.0;
 
 /// groupes de rangs des seaux de Collector
 pub const E_PLUS: &str = "emerald_plus";
@@ -23,6 +25,11 @@ pub const OTHER: &str = "other";
 /// Parties Emeraude et plus qu'un patch doit avoir pour devenir la vue par defaut. 55 % des parties collectees
 /// sont Emeraude et plus (mesure du 12/12/2026) : 27 500 parties Emeraude+ = environ 50 000 parties tous rangs.
 pub const DEFAULT_MIN: f64 = 27_500.0;
+/// patch « fenetre » de key_for : le patch actuel et le precedent additionnes (pages matchup et counters, 16/12/2026 :
+/// 1 000 parties de voie sur un seul patch ne laissaient que 3 paires)
+pub const WINDOW: &str = "window";
+/// parties minimum d'un rang (dans le patch) pour utiliser ses compteurs exacts par poste
+pub const TR_MIN: f64 = 2_000.0;
 /// une vue autre que celle par defaut est relue du disque au plus toutes les 5 minutes (2 gardees au plus)
 const EXTRA_TTL: u64 = 300;
 
@@ -32,6 +39,15 @@ pub fn emerald_plus(tier: &str) -> bool {
 pub fn patch_num(p: &str) -> i64 {
     let mut it = p.split('.').map(|x| x.parse::<i64>().unwrap_or(0));
     it.next().unwrap_or(0) * 100 + it.next().unwrap_or(0)
+}
+/// Numero officiel d'un patch, celui que voit le joueur : l'API renvoie "16.24" pour le patch 26.24 (majeur + 10
+/// depuis la saison 2024). Seulement pour l'affichage : cles, donnees et adresses gardent la valeur de l'API.
+pub fn patch_label(p: &str) -> String {
+    let (major, rest) = p.split_once('.').unwrap_or((p, ""));
+    match major.parse::<u32>() {
+        Ok(m) if (14..20).contains(&m) => format!("{}.{rest}", m + 10),
+        _ => p.to_string(),
+    }
 }
 /// Vue par defaut parmi les seaux (patch, parties Emeraude+), du plus recent au plus ancien : le patch actuel s'il
 /// a DEFAULT_MIN parties, sinon le precedent s'il les a. None : aucun des deux (ancien agregat s'il existe).
@@ -49,6 +65,21 @@ pub struct Tier {
     reading: Mutex<()>,
     /// false : stats.json n'est relu que par reload() (tache de fond du serveur), jamais pendant une requete
     pub inline_reload: std::sync::atomic::AtomicBool,
+    /// item.json de Data Dragon (cache de Dd) : objet -> objets dont il vient (bottes de palier 3, voir boots_base)
+    dd_items: PathBuf,
+    from: Mutex<HashMap<i64, Vec<i64>>>,
+    /// noms anglais des augments (augments2.json, ecrit par l'appli, n'a que les noms francais) : id -> nom
+    aug_en_file: PathBuf,
+    aug_en: Mutex<Value>,
+}
+/// Bottes d'un objet, ramenees a leur palier 2 (Jambieres de metal 3172 -> Jambieres du berzerker 3006). Un objet est
+/// une paire de bottes s'il a l'etiquette Boots ou s'il vient d'une paire de bottes : les bottes de palier 3 n'ont
+/// pas toujours l'etiquette (3172). None : pas des bottes, ou bottes de base (500 or et moins).
+fn boots_base(id: i64, tagged_gold: &dyn Fn(i64) -> Option<(bool, i64)>, from: &dyn Fn(i64) -> Vec<i64>) -> Option<i64> {
+    if let Some(b) = from(id).into_iter().find_map(|p| boots_base(p, tagged_gold, from)) {
+        return Some(b);
+    }
+    matches!(tagged_gold(id), Some((true, g)) if g > 500).then_some(id)
 }
 struct St {
     mtime: Option<SystemTime>,
@@ -261,6 +292,10 @@ struct BucketShell<'a> {
     bans_n: f64,
     #[serde(borrow)]
     tiers: Option<&'a RawValue>,
+    /// par rang : victoires de chaque « Champion|POSTE » et bannissements (Collector, depuis leur ajout)
+    #[serde(borrow)]
+    tr: Option<&'a RawValue>,
+    tbans: Value,
     #[serde(borrow)]
     bands: HashMap<String, BandShell<'a>>,
 }
@@ -408,13 +443,23 @@ fn build_view(sh: &Shell, cat: &Catalog, key: &str) -> Option<View> {
                 "scope": { "legacy": true, "band": "all", "from": from, "patch": to, "games": n } });
         (v, champs_of(sh.champs))
     } else {
-        let (p, band) = key.split_once('|')?;
-        let b = sh.buckets.get(p)?;
-        let global = if band == "all" { global_of(&b.bands.values().collect::<Vec<_>>()) } else { b.bands.get(band).and_then(|x| global_of(&[x])) };
-        let (full, n) = if band == "all" {
-            // tous rangs = Emeraude+ et le reste additionnes, champion par champion
-            let mut full = champs_of(b.bands.get(E_PLUS).and_then(|x| x.champs));
-            for (k, r) in champs_of(b.bands.get(OTHER).and_then(|x| x.champs)) {
+        // "{patch}|{groupe}", ou fenetre de deux patchs "{actuel}+{precedent}|{groupe}" (matchups, counters : WINDOW)
+        let (ps, band) = key.split_once('|')?;
+        let buckets: Vec<&BucketShell> = ps.split('+').map(|p| sh.buckets.get(p)).collect::<Option<_>>()?;
+        // tous rangs = Emeraude+ et le reste additionnes ; Emeraude+ d'abord (ordre des listes non numeriques)
+        let bands: Vec<&BandShell> = buckets
+            .iter()
+            .flat_map(|b| if band == "all" { vec![b.bands.get(E_PLUS), b.bands.get(OTHER)] } else { vec![b.bands.get(band)] })
+            .flatten()
+            .collect();
+        if bands.is_empty() {
+            return None;
+        }
+        let global = global_of(&bands);
+        // champion par champion
+        let mut full = champs_of(bands[0].champs);
+        for x in &bands[1..] {
+            for (k, r) in champs_of(x.champs) {
                 let merged = full.get(&k).and_then(|x| serde_json::from_str::<Value>(x.get()).ok()).map(|mut a| {
                     merge(&mut a, &serde_json::from_str(r.get()).unwrap_or(Value::Null));
                     RawValue::from_string(a.to_string()).ok()
@@ -424,13 +469,28 @@ fn build_view(sh: &Shell, cat: &Catalog, key: &str) -> Option<View> {
                     _ => full.insert(k, r),
                 };
             }
-            (full, b.matches)
-        } else {
-            let x = b.bands.get(band)?;
-            (champs_of(x.champs), x.matches)
+        }
+        let n: f64 = if band == "all" { buckets.iter().map(|b| b.matches).sum() } else { bands.iter().map(|x| x.matches).sum() };
+        let sum = |get: &dyn Fn(&BucketShell) -> Value| -> Value {
+            let mut acc = get(buckets[0]);
+            for b in &buckets[1..] {
+                if acc.is_null() {
+                    acc = get(b);
+                } else {
+                    merge(&mut acc, &get(b));
+                }
+            }
+            acc
         };
-        let v = json!({ "patch": p, "matches": n as i64, "tiers": raw(b.tiers), "ranks": b.ranks, "bans": b.bans, "bans_n": b.bans_n,
-                "scope": { "legacy": false, "band": band, "patch": p, "games": n }, "global": global });
+        let p = ps.split('+').next().unwrap_or(ps);
+        let mut scope = json!({ "legacy": false, "band": band, "patch": p, "games": n });
+        if let Some((_, from)) = ps.split_once('+') {
+            scope["window"] = json!(true);
+            scope["from"] = json!(from);
+        }
+        let v = json!({ "patch": p, "matches": n as i64, "tiers": sum(&|b| raw(b.tiers)), "tr": sum(&|b| raw(b.tr)), "tbans": sum(&|b| b.tbans.clone()),
+                "ranks": sum(&|b| b.ranks.clone()), "bans": sum(&|b| b.bans.clone()), "bans_n": buckets.iter().map(|b| b.bans_n).sum::<f64>(),
+                "scope": scope, "global": global });
         (v, full)
     };
     v["champs"] = light(&full);
@@ -494,7 +554,50 @@ impl Tier {
             st: Mutex::new(St { mtime: None, db: Arc::new(View::empty()), base: Arc::new(Base::default()), extra: HashMap::new(), aug: Arc::new(Value::Null), lists: HashMap::new(), stamp: 0 }),
             reading: Mutex::new(()),
             inline_reload: std::sync::atomic::AtomicBool::new(true),
+            dd_items: cache.join("dd").join("item.json"),
+            from: Mutex::new(HashMap::new()),
+            aug_en_file: cache.join("dd").join("arena_en.json"),
+            aug_en: Mutex::new(Value::Null),
         }
+    }
+    /// Noms anglais des augments (CommunityDragon arena/en_us.json) enregistres dans cache/dd/arena_en.json,
+    /// retelecharges au plus tous les 3 jours. Sans internet, on garde le fichier deja la (ou les noms francais).
+    pub async fn fetch_aug_en(&self) {
+        let fresh = std::fs::metadata(&self.aug_en_file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|e| e.as_secs() < 3 * 86400).unwrap_or(false);
+        if fresh {
+            return;
+        }
+        let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build();
+        let Ok(r) = (match http { Ok(c) => c.get("https://raw.communitydragon.org/latest/cdragon/arena/en_us.json").send().await, Err(e) => Err(e) }) else { return };
+        let Ok(j) = r.json::<Value>().await else { return };
+        let m: Map<String, Value> = j["augments"].as_array().into_iter().flatten().filter_map(|a| Some((a["id"].as_i64()?.to_string(), Value::String(a["name"].as_str()?.to_string())))).collect();
+        if !m.is_empty() {
+            let _ = std::fs::create_dir_all(self.aug_en_file.parent().unwrap_or(&self.aug_en_file));
+            let _ = std::fs::write(&self.aug_en_file, Value::Object(m).to_string());
+            *self.aug_en.lock().unwrap() = Value::Null;
+        }
+    }
+    /// nom anglais d'un augment (None : inconnu, on garde le nom francais)
+    fn aug_name_en(&self, id: &str) -> Option<String> {
+        let mut m = self.aug_en.lock().unwrap();
+        if m.is_null() {
+            *m = std::fs::read_to_string(&self.aug_en_file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+        }
+        m[id].as_str().map(String::from)
+    }
+    /// objets dont vient chaque objet (lu une fois dans le cache de Data Dragon ; relu tant qu'il manque)
+    fn item_from(&self) -> HashMap<i64, Vec<i64>> {
+        let mut m = self.from.lock().unwrap();
+        if m.is_empty() {
+            let j: Value = std::fs::read_to_string(&self.dd_items).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            for (k, it) in j["data"].as_object().into_iter().flatten() {
+                let ids: Vec<i64> = it["from"].as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse().ok()).collect();
+                if let (Ok(k), false) = (k.parse(), ids.is_empty()) {
+                    m.insert(k, ids);
+                }
+            }
+        }
+        m.clone()
     }
 
     /// Donnees a jour (relues si la collecte a sauvegarde depuis la derniere fois) : vue par defaut et augments
@@ -510,6 +613,23 @@ impl Tier {
     fn base(&self) -> Arc<Base> {
         self.load();
         self.st.lock().unwrap().base.clone()
+    }
+    /// Appli distribuee (overlay) : statistiques compactes de la vue par defaut, pour les builds en jeu, la selection
+    /// des champions et Arena / Mayhem. Rien n'appelle Riot ; calcule une fois par version de stats.json.
+    /// Regles Riot : pour Arena / Mayhem, seul le nombre de parties des augments et des objets part (aucun resultat).
+    pub fn app_pack(&self) -> Arc<String> {
+        static C: Mutex<Option<(usize, usize, Arc<String>)>> = Mutex::new(None);
+        let (db, _) = self.load();
+        let base = self.base();
+        let id = (Arc::as_ptr(&db) as usize, Arc::as_ptr(&base) as usize);
+        if let Some((a, b, v)) = C.lock().unwrap().as_ref() {
+            if (*a, *b) == id {
+                return v.clone();
+            }
+        }
+        let v = Arc::new(pack_of(&db, &base.modes).to_string());
+        *C.lock().unwrap() = Some((id.0, id.1, v.clone()));
+        v
     }
     /// Relit stats.json s'il a change. La lecture se fait hors du verrou : les requetes continuent avec
     /// les donnees d'avant pendant ce temps.
@@ -570,8 +690,12 @@ impl Tier {
             _ => E_PLUS,
         };
         let known = |p: &str| sc["patches"].as_array().map(|a| a.iter().any(|x| x["patch"] == p)).unwrap_or(false);
+        let pl = sc["patches"].as_array().map(|a| a.iter().filter_map(|x| x["patch"].as_str()).collect::<Vec<_>>()).unwrap_or_default();
         match patch.filter(|p| !p.is_empty()) {
             Some("cumul") if !sc["legacyPatches"].is_null() => "legacy".into(),
+            // les deux derniers patchs additionnes ; un seul patch collecte : la vue par defaut
+            Some(WINDOW) if sc["legacy"] != true && pl.len() >= 2 => format!("{}+{}|{band}", pl[0], pl[1]),
+            Some(WINDOW) => self.key_for(None, rank),
             Some(p) if known(p) => format!("{p}|{band}"),
             // patch par defaut : l'ancien agregat couvre deja tous les rangs
             _ if sc["legacy"] == true => "legacy".into(),
@@ -686,7 +810,11 @@ impl Tier {
                 let (w, l) = (kw.get(i).copied().unwrap_or(0.0), kl.get(i).copied().unwrap_or(0.0));
                 json!({ "lv": lab, "w": w, "l": l, "wr": if w + l > 0.0 { r1(w * 100.0 / (w + l)) } else { -1.0 } })
             }).collect();
+            // nouvelles donnees du Collector (absentes des anciennes parties) : kills au niveau exact, echanges courts / longs
+            let (lw, ll) = (arr("kw_lv"), arr("kl_lv"));
+            let tr = [f(&m["kb_w"]), f(&m["kb_l"]), f(&m["ke_w"]), f(&m["ke_l"])];
             json!({ "g": g, "wr": wr(m), "n": n, "keys": keys, "items": items, "starts": starts, "skills": skills, "phase": phase, "duels": duels,
+                    "lvw": lw, "lvl": ll, "tr": tr,
                     "fb": if f(&m["fbn"]) > 0.0 { json!(r1(f(&m["fb"]) * 100.0 / f(&m["fbn"]))) } else { Value::Null }, "fbn": m["fbn"] })
         };
         // parties et winrate de la paire : source unique (pair_in), les memes sur les pages build et counters
@@ -834,7 +962,26 @@ impl Tier {
         let min_g = if tiers.is_some() { (total * 0.002).max(12.0) } else { (total * 0.002).max(30.0) };
         // une entree par champion et par role joue
         let mut rows: Vec<(String, String, f64, f64, f64, f64)> = vec![]; // champ, role, g, w, wr, pr
-        for (name, c) in db["champs"].as_object().into_iter().flatten() {
+        // rang choisi et compteurs exacts « rang x poste » assez remplis : on les prend tels quels (poste et winrate
+        // du rang) ; sinon repli sur le winrate du champion dans le rang, reparti entre ses postes
+        let exact = tiers.filter(|ts| ts.iter().map(|t| f(&db["ranks"][*t])).sum::<f64>() >= TR_MIN && ts.iter().any(|t| db["tr"][*t].is_object()));
+        if let Some(ts) = exact {
+            let mut acc: HashMap<(String, String), (f64, f64)> = HashMap::new();
+            for t in ts {
+                for (k, e) in db["tr"][*t].as_object().into_iter().flatten() {
+                    let Some((name, pos)) = k.split_once('|') else { continue };
+                    let a = acc.entry((name.to_string(), pos.to_string())).or_default();
+                    a.0 += f(&e["g"]);
+                    a.1 += f(&e["w"]);
+                }
+            }
+            for ((name, pos), (g, w)) in acc {
+                if ROLES.contains(&pos.as_str()) && g >= min_g {
+                    rows.push((name, pos, g, w, w / g.max(1.0) * 100.0, g / total * 100.0));
+                }
+            }
+        }
+        for (name, c) in db["champs"].as_object().into_iter().flatten().filter(|_| exact.is_none()) {
             let (cg, cw, ratio) = match tiers {
                 Some(ts) => {
                     let g: f64 = ts.iter().map(|t| f(&db["tiers"][*t][name]["g"])).sum();
@@ -854,6 +1001,9 @@ impl Tier {
                 rows.push((name.clone(), pos.clone(), n, w * n / g.max(1.0), w / g.max(1.0) * 100.0, n / total * 100.0));
             }
         }
+        // ordre fixe avant les tris (stables) : a score egal, le plus joue passe devant. Les champions viennent d'une
+        // HashMap : Sion et Nidalee, 1er jungle a egalite, changeaient de place a chaque redemarrage
+        rows.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| (&a.0, &a.1).cmp(&(&b.0, &b.1))));
         // score : winrate lisse + un peu de popularite ; tier = rang dans son role
         // poids de la popularite releve (0,8 -> 2,0, 2026-12-12) : un pick a 0,3 % ne passe plus en tete de poste
         let score = |r: &(String, String, f64, f64, f64, f64)| ((r.3 + 0.5 * K) / (r.2 + K) - 0.5) * 100.0 + 2.0 * r.5.max(0.05).ln();
@@ -868,8 +1018,25 @@ impl Tier {
         }
         // evolution du winrate : seulement sur la vue par defaut, tous groupes de la vue confondus
         let prev = if group.is_none() && db["scope"]["default"] == true { self.history(db, &rows) } else { HashMap::new() };
+        // bans : ceux du rang choisi quand la collecte les a, sinon tous rangs
+        let tb: Option<(f64, HashMap<String, f64>)> = exact.map(|ts| {
+            let mut m: HashMap<String, f64> = HashMap::new();
+            for t in ts {
+                for (id, n) in db["tbans"][*t].as_object().into_iter().flatten() {
+                    *m.entry(id.clone()).or_default() += f(n);
+                }
+            }
+            (total, m)
+        });
         let bans_n = f(&db["bans_n"]);
-        let banrate = |key: i64| -> Value { if bans_n >= 1000.0 { json!(r2(f(&db["bans"][key.to_string()]) / bans_n * 100.0)) } else { Value::Null } };
+        let banrate = |key: i64| -> Value {
+            match &tb {
+                Some((n, m)) if *n >= 1000.0 => json!(r2(m.get(&key.to_string()).copied().unwrap_or(0.0) / n * 100.0)),
+                Some(_) => Value::Null,
+                None if bans_n >= 1000.0 => json!(r2(f(&db["bans"][key.to_string()]) / bans_n * 100.0)),
+                None => Value::Null,
+            }
+        };
         let mut out: Vec<Value> = rows
             .iter()
             .map(|r| {
@@ -882,7 +1049,7 @@ impl Tier {
             .collect();
         out.sort_by(|a, b| f(&b["score"]).partial_cmp(&f(&a["score"])).unwrap());
         let matches = if group.is_some() { json!(total) } else { db["matches"].clone() };
-        json!({ "mode": "ranked", "patch": db["patch"], "matches": matches, "scope": db["scope"], "rank": crate::i18n::t("Tous rangs", "All ranks"), "region": "EUW", "updated": self.updated(), "champs": out })
+        json!({ "mode": "ranked", "patch": db["patch"], "matches": matches, "scope": db["scope"], "rank": crate::i18n::t("Tous rangs", "All ranks"), "exact": exact.is_some(), "region": "EUW", "updated": self.updated(), "champs": out })
     }
 
     /// Evolution du winrate : on garde une photo par jour (par patch) et on compare a celle d'il y a au moins 20 h.
@@ -962,7 +1129,7 @@ impl Tier {
                 json!({ "champ": ch.id, "key": name, "name": ch.name, "role": "", "score": r2(score), "g": g, "pr": r2(pr), "pl": r2(pl), "top1": r1(top1), "wr": r2(wr) })
             })
             .collect();
-        out.sort_by(|a, b| f(&b["score"]).partial_cmp(&f(&a["score"])).unwrap());
+        out.sort_by(|a, b| f(&b["score"]).total_cmp(&f(&a["score"])).then_with(|| f(&b["g"]).total_cmp(&f(&a["g"]))));
         let n = out.len();
         for (i, c) in out.iter_mut().enumerate() {
             c["tier"] = json!(tier_of(i, n));
@@ -1114,7 +1281,7 @@ impl Tier {
         }
         let top_sets = |m: HashMap<String, (i64, i64)>| -> Vec<Value> {
             let mut v: Vec<(String, (i64, i64))> = m.into_iter().collect();
-            v.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+            v.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then_with(|| a.0.cmp(&b.0))); // a egalite : ordre fixe (HashMap)
             v.into_iter().take(3).map(|(k, (g, w))| json!({ "items": k.split('-').filter_map(|x| x.parse::<i64>().ok()).collect::<Vec<_>>(), "g": g, "wr": r1(w as f64 * 100.0 / g.max(1) as f64) })).collect()
         };
         let (starts, paths) = (top_sets(starts), top_sets(paths));
@@ -1218,7 +1385,19 @@ impl Tier {
             let skills: Vec<Value> = sk.iter().take(3).map(|(k, e)| json!({ "order": k, "pick": r1(f(&e["g"]) / skg * 100.0), "wr": wr(e) })).collect();
             // objets : bottes a part, puis objets finis les plus achetes
             let known = !dd.item(3031).is_none();
-            let mut boots = vec![];
+            // bottes : palier 3 ajoute a son palier 2 (sinon les Jambieres du berzerker n'ont que les parties
+            // finies avant l'amelioration)
+            let from = self.item_from();
+            let tg = |n: i64| dd.item(n).map(|i| (i.boots, i.gold));
+            let fr = |n: i64| from.get(&n).cloned().unwrap_or_default();
+            let mut bm: Vec<(i64, f64, f64)> = vec![];
+            for (k, e) in c["items"].as_object().into_iter().flatten() {
+                if let Some(b) = k.parse().ok().and_then(|n| boots_base(n, &tg, &fr)) {
+                    match bm.iter_mut().find(|x| x.0 == b) { Some(x) => { x.1 += f(&e["g"]); x.2 += f(&e["w"]); } None => bm.push((b, f(&e["g"]), f(&e["w"]))) }
+                }
+            }
+            bm.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let boots: Vec<Value> = bm.iter().filter(|x| x.1 >= cg * 0.02).take(3).map(|x| item_js(&x.0.to_string(), &json!({ "g": x.1 as i64, "w": x.2 as i64 }), json!({}))).collect();
             let mut core = vec![];
             for (k, e) in sorted(&c["items"]) {
                 let n: i64 = k.parse().unwrap_or(0);
@@ -1227,7 +1406,8 @@ impl Tier {
                     continue;
                 }
                 match it {
-                    Some(i) if i.boots => { if boots.len() < 3 && i.gold > 500 { boots.push(item_js(&k, &e, json!({}))); } }
+                    Some(_) if boots_base(n, &tg, &fr).is_some() => {}
+                    Some(i) if i.boots => {}
                     Some(i) if i.complete && i.gold >= 2000 => { if core.len() < 8 { core.push(item_js(&k, &e, json!({}))); } }
                     None if !known => { if core.len() < 10 { core.push(item_js(&k, &e, json!({}))); } }
                     _ => {}
@@ -1313,7 +1493,8 @@ impl Tier {
             }
             let mut cv: Vec<(String, (f64, f64))> = combos.into_iter().filter(|(_, e)| e.0 >= 8.0).collect();
             cv.sort_by(|a, b| b.1 .0.partial_cmp(&a.1 .0).unwrap());
-            let paths: Vec<Value> = cv.iter().take(3).map(|(k, e)| json!({ "items": ids_name(k), "pick": r1(e.0 / n_paths.max(1.0) * 100.0), "wr": r1(e.1 / e.0 * 100.0), "g": e.0 })).collect();
+            // sous PATHS_MIN chemins avec trois objets finis, pas d'ordre d'achat (n.paths dit pourquoi)
+            let paths: Vec<Value> = cv.iter().take(if n_paths >= PATHS_MIN { 3 } else { 0 }).map(|(k, e)| json!({ "items": ids_name(k), "pick": r1(e.0 / n_paths.max(1.0) * 100.0), "wr": r1(e.1 / e.0 * 100.0), "g": e.0 })).collect();
             out["start"] = json!(starts);
             out["lvl"] = json!(lvl);
             out["paths"] = json!(paths);
@@ -1327,14 +1508,16 @@ impl Tier {
             let min_a = (cg * 0.03).max(3.0);
             let mut augs: Vec<Value> = sorted(&c["aug"]).iter().filter(|(_, e)| f(&e["g"]) >= min_a).map(|(k, e)| {
                 let a = &aug[k.as_str()];
-                json!({ "id": k, "name": a["n"].as_str().map(String::from).unwrap_or_else(|| format!("Augment {k}")), "rarity": a["r"], "g": e["g"], "pick": pct(f(&e["g"])),
+                let en = crate::i18n::en().then(|| self.aug_name_en(k)).flatten();
+                json!({ "id": k, "name": en.or_else(|| a["n"].as_str().map(String::from)).unwrap_or_else(|| format!("Augment {k}")), "rarity": a["r"], "g": e["g"], "pick": pct(f(&e["g"])),
                         "pl": place(e), "top1": top1(e), "wr": wr(e) })
             }).collect();
             if arena { augs.sort_by(|a, b| f(&a["pl"]).partial_cmp(&f(&b["pl"])).unwrap()); } else { augs.sort_by(|a, b| f(&b["wr"]).partial_cmp(&f(&a["wr"])).unwrap()); }
-            // regles Riot : aucun resultat (winrate, place, top 1) pour les augments ni pour les objets d'Arena
+            // regles Riot : aucun resultat (winrate, place, top 1) pour les augments ni pour les objets d'Arena ;
+            // meme prudence en ARAM Mayhem (mode a augments) : winrate des objets seulement en ARAM classique
             let strip = |mut v: Value, keep_wr: bool| { if let Some(o) = v.as_object_mut() { o.remove("pl"); o.remove("top1"); if !keep_wr { o.remove("wr"); } } v };
             let pop: Vec<Value> = { let mut p = augs.clone(); p.sort_by(|a, b| f(&b["g"]).partial_cmp(&f(&a["g"])).unwrap()); p.into_iter().take(10).map(|x| strip(x, false)).collect() };
-            let items: Vec<Value> = sorted(&c["items"]).iter().filter(|(_, e)| f(&e["g"]) >= min_a).take(10).map(|(k, e)| strip(item_js(k, e, json!({ "boots": dd.item(k.parse().unwrap_or(0)).map(|i| i.boots).unwrap_or(false) })), !arena)).collect();
+            let items: Vec<Value> = sorted(&c["items"]).iter().filter(|(k, e)| f(&e["g"]) >= min_a && (arena || dd.item(k.parse().unwrap_or(0)).is_some_and(|i| if i.boots { i.gold > 500 } else { i.complete && i.gold >= 2000 }))).take(10).map(|(k, e)| strip(item_js(k, e, json!({ "boots": dd.item(k.parse().unwrap_or(0)).map(|i| i.boots).unwrap_or(false) })), mode == "aram")).collect();
             drop(augs);
             out["augments"] = json!({ "best": [], "popular": pop });
             out["items"] = json!({ "core": items, "boots": [] });
@@ -1362,6 +1545,22 @@ mod tests {
         let sh: Shell = serde_json::from_str(text).unwrap();
         let c = catalog(&sh);
         (c.default, c.thin)
+    }
+
+    #[test]
+    fn fenetre_deux_patchs() {
+        let text = file(json!({ "16.24": { "matches": 30, "bands": { "emerald_plus": band(20.0, 10) } }, "16.23": { "matches": 50, "bands": { "emerald_plus": band(40.0, 6) } } }), false);
+        let sh: Shell = serde_json::from_str(&text).unwrap();
+        let v = build_view(&sh, &catalog(&sh), "16.24+16.23|emerald_plus").unwrap();
+        assert_eq!(v.meta["matches"], 60);
+        assert_eq!(v.meta["scope"]["window"], true);
+        assert_eq!(v.meta["scope"]["from"], "16.23");
+        assert_eq!(v.meta["scope"]["patch"], "16.24");
+        let a: Value = serde_json::from_str(v.full["Ahri"].get()).unwrap();
+        assert_eq!(a["g"], 16);
+        assert_eq!(a["rb"]["MIDDLE"]["mu"]["Zed"]["g"], 16);
+        // un seul patch : inchange
+        assert_eq!(build_view(&sh, &catalog(&sh), "16.24|emerald_plus").unwrap().meta["matches"], 20);
     }
 
     #[test]
@@ -1459,6 +1658,31 @@ mod tests {
     }
 
     #[test]
+    fn numero_officiel_du_patch() {
+        assert_eq!(patch_label("16.24"), "26.24");
+        assert_eq!(patch_label("14.24"), "24.24");
+        assert_eq!(patch_label("15.1"), "25.1");
+        assert_eq!(patch_label("16.24.1"), "26.24.1");
+        // deja officiel, ou pas un patch : inchange
+        assert_eq!(patch_label("25.14"), "25.14");
+        assert_eq!(patch_label(""), "");
+        assert_eq!(patch_label("cumul"), "cumul");
+    }
+
+    #[test]
+    fn bottes_de_palier_3() {
+        // 1001 Bottes (300), 3006 Jambieres du berzerker (Boots), 3172 Jambieres de metal (sans etiquette Boots),
+        // 3175 (Boots, vient de 3020), 3031 Lame d'infini
+        let tg = |n: i64| match n { 1001 => Some((true, 300)), 3006 | 3020 => Some((true, 1100)), 3175 => Some((true, 1100)), 3172 => Some((false, 1100)), 1042 | 1038 => Some((false, 300)), 3031 => Some((false, 3450)), _ => None };
+        let fr = |n: i64| match n { 3006 => vec![1001, 1042], 3020 => vec![1001], 3172 => vec![3006], 3175 => vec![3020], 3031 => vec![1038], _ => vec![] };
+        assert_eq!(boots_base(3172, &tg, &fr), Some(3006));
+        assert_eq!(boots_base(3006, &tg, &fr), Some(3006));
+        assert_eq!(boots_base(3175, &tg, &fr), Some(3020));
+        assert_eq!(boots_base(1001, &tg, &fr), None);
+        assert_eq!(boots_base(3031, &tg, &fr), None);
+    }
+
+    #[test]
     fn face_a_face_par_poste() {
         let c = json!({ "mu": { "Zed": { "g": 3, "w": 1 } }, "rb": { "MIDDLE": { "mu": { "Zed": { "g": 5, "w": 2 } } }, "TOP": { "mu": { "Zed": { "g": 1, "w": 1 } } } } });
         assert_eq!(mu_of(&c, "Zed", Some("MIDDLE"))["g"], 5);
@@ -1468,4 +1692,48 @@ mod tests {
         assert_eq!(mu_of(&c, "Zed", Some("JUNGLE"))["g"], 3);
         assert!(mu_of(&c, "Jax", None).is_null());
     }
+}
+
+/// Champs gardes pour l'appli (voir Tier::app_pack) ; une entree « { g, w } » sous `min` parties n'est jamais lue par l'overlay
+fn pack_wg(m: &Value, min: f64) -> Value {
+    Value::Object(m.as_object().map(|o| o.iter().filter(|(_, e)| f(&e["g"]) >= min).map(|(k, e)| (k.clone(), json!({ "g": n(&e["g"]), "w": n(&e["w"]) }))).collect()).unwrap_or_default())
+}
+fn n(v: &Value) -> Value {
+    json!(f(v) as i64)
+}
+fn pack_build(c: &Value) -> Map<String, Value> {
+    let mut o = Map::new();
+    o.insert("g".into(), n(&c["g"]));
+    o.insert("w".into(), n(&c["w"]));
+    for k in ["items", "keys", "sec", "spells", "rp"] {
+        o.insert(k.into(), pack_wg(&c[k], 3.0));
+    }
+    o.insert("skills".into(), pack_wg(&c["skills"], 1.0));
+    o
+}
+fn pack_of(db: &View, modes: &Value) -> Value {
+    let mut champs = Map::new();
+    for k in db.full.keys() {
+        let c = db.parse(k);
+        let mut o = pack_build(&c);
+        o.insert("vs".into(), pack_wg(&c["vs"], 3.0));
+        o.insert("rw".into(), pack_wg(&c["rw"], 1.0));
+        o.insert("pos".into(), Value::Object(c["pos"].as_object().map(|p| p.iter().map(|(k, x)| (k.clone(), n(x))).collect()).unwrap_or_default()));
+        let rb: Map<String, Value> = c["rb"].as_object().map(|r| r.iter().filter(|(_, b)| f(&b["g"]) >= 100.0).map(|(role, b)| (role.clone(), Value::Object(pack_build(b)))).collect()).unwrap_or_default();
+        o.insert("rb".into(), Value::Object(rb));
+        champs.insert(k.clone(), Value::Object(o));
+    }
+    let counts = |m: &Value| -> Value { Value::Object(m.as_object().map(|o| o.iter().map(|(k, e)| (k.clone(), json!({ "g": n(&e["g"]) }))).collect()).unwrap_or_default()) };
+    let modes: Map<String, Value> = modes
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .map(|(name, m)| {
+                    let cs: Map<String, Value> = m["champs"].as_object().map(|c| c.iter().map(|(k, x)| (k.clone(), json!({ "g": n(&x["g"]), "w": n(&x["w"]), "pl": n(&x["pl"]), "f": n(&x["f"]), "aug": counts(&x["aug"]), "items": counts(&x["items"]) }))).collect()).unwrap_or_default();
+                    (name.clone(), json!({ "patch": m["patch"].as_str().unwrap_or(""), "matches": n(&m["matches"]), "champs": cs }))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "patch": db["patch"].as_str().unwrap_or(""), "matches": n(&db["matches"]), "champs": champs, "modes": modes })
 }

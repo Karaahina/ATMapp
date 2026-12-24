@@ -96,6 +96,12 @@ pub struct Band {
     pub first: IndexMap<String, [i64; 2]>,
     /// duree des parties : tranches de 5 min, de 0-5 a 60 et plus (13 cases)
     pub dur: [i64; 13],
+    /// duos par type de paire (DUO_PAIRS, cle « BOTTOM+UTILITY ») puis « Jinx|Thresh »
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub duos: IndexMap<String, IndexMap<String, Duo>>,
+    /// botlane 2v2 : « Caitlyn+Lux vs Jinx+Thresh »
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub bot: IndexMap<String, Bot>,
 }
 /// objectifs de info.teams[].objectives (match-v5) et leur cle dans Band.first
 const FIRST_OBJ: [(&str, &str); 7] = [("champion", "blood"), ("tower", "tower"), ("dragon", "dragon"), ("riftHerald", "herald"), ("horde", "grubs"), ("baron", "baron"), ("inhibitor", "inhib")];
@@ -133,6 +139,13 @@ pub struct Bucket {
     pub bans: IndexMap<String, i64>,
     pub bans_n: i64,
     pub bands: IndexMap<String, Band>,
+    /// par rang (IRON ... CHALLENGER) : victoires de chaque champion a chaque poste, cle "Champion|POSTE"
+    /// (filtre de rang de la tier list du site)
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub tr: IndexMap<String, IndexMap<String, Wg>>,
+    /// par rang : bannissements de chaque champion (id) ; les parties du rang sont dans `ranks`
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub tbans: IndexMap<String, IndexMap<String, i64>>,
     /// banrate jour par jour (les BAN_DAYS derniers jours du patch)
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub ban_days: IndexMap<String, BanDay>,
@@ -183,6 +196,15 @@ pub struct RoleB {
     /// winrate par duree : moins de 20 min, 20-25, 25-30, 30-35, 35-40, 40 et plus ([parties, victoires])
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dur: Vec<[i64; 2]>,
+    /// parties jouees par des joueurs Master et plus (hi) et Challenger (hc) : parties, victoires
+    #[serde(skip_serializing_if = "Wg::is_empty")]
+    pub hi: Wg,
+    #[serde(skip_serializing_if = "Wg::is_empty")]
+    pub hc: Wg,
+    /// objets finis (legendaires + bottes ameliorees) dans l'ordre d'achat, 4 au plus : "1|3074,3047,3078,6333"
+    /// (1 = victoire), 1000 dernieres parties
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cp: Vec<String>,
 }
 /// Sommes des chiffres de partie d'un champion a un poste ; moyenne = somme / n (ou / tn pour la chronologie),
 /// « par minute » = somme / (secs / 60)
@@ -254,7 +276,64 @@ pub struct Mu {
     /// premier kill du face-a-face : gagne / parties ou il y en a eu un
     pub fb: i64,
     pub fbn: i64,
+    /// kills gagnes / perdus contre l'adversaire de voie selon ton niveau exact (case 0 = niveau 1 ... case 17 = niveau 18 ;
+    /// 18 cases au plus, les cases manquantes en fin de tableau valent 0)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kw_lv: Vec<i64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kl_lv: Vec<i64>,
+    /// type d'echange (victimDamageReceived du tueur) : burst (>= 60 % sorts, <= 6 sources) ou echange long ; gagnes / perdus
+    #[serde(skip_serializing_if = "zero")]
+    pub kb_w: i64,
+    #[serde(skip_serializing_if = "zero")]
+    pub kb_l: i64,
+    #[serde(skip_serializing_if = "zero")]
+    pub ke_w: i64,
+    #[serde(skip_serializing_if = "zero")]
+    pub ke_l: i64,
 }
+fn zero(x: &i64) -> bool {
+    *x == 0
+}
+/// Duo de la meme equipe (cle « ChampionPoste1|ChampionPoste2 » sous le type de paire, ex. « BOTTOM+UTILITY »)
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Duo {
+    pub g: i64,
+    pub w: i64,
+    /// ecart d'or du duo contre le duo adverse aux memes postes : sommes [10 min, 15 min] et parties comptees
+    pub gd: [i64; 2],
+    pub gn: [i64; 2],
+    /// parties ou l'un des deux a fait ou aide le premier sang
+    #[serde(skip_serializing_if = "zero")]
+    pub fb: i64,
+}
+/// Botlane 2v2, cle « ADC+SUP vs ADC+SUP » (paire la plus petite en premier) ; chiffres du point de vue de la 1re paire
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Bot {
+    pub g: i64,
+    /// victoires de la 1re paire
+    pub w: i64,
+    /// avec chronologie : parties, ecart d'or bot [10, 15 min] (sommes + parties), kills entre les 4 joueurs de la bot
+    /// au niveau du tueur <= 2, <= 3, <= 6 (k1 : 1re paire, k2 : 2e paire)
+    pub n: i64,
+    pub gd: [i64; 2],
+    pub gn: [i64; 2],
+    pub k1: [i64; 3],
+    pub k2: [i64; 3],
+}
+/// Historique leger d'un patch (HIST_PATCHES gardes) : parties, victoires par « Champion|POSTE », bans par id
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Hist {
+    pub n: i64,
+    pub cr: IndexMap<String, Wg>,
+    pub bans: IndexMap<String, i64>,
+}
+pub const HIST_PATCHES: usize = 12;
+/// paires de postes suivies en duo
+const DUO_PAIRS: [(&str, &str); 5] = [("BOTTOM", "UTILITY"), ("JUNGLE", "MIDDLE"), ("JUNGLE", "TOP"), ("MIDDLE", "UTILITY"), ("JUNGLE", "UTILITY")];
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Player {
@@ -387,6 +466,9 @@ pub struct Db {
     pub legacy: Legacy,
     /// debut de chaque patch recent (horodatage unix de la premiere partie classee vue sur ce patch)
     pub patch_start: IndexMap<String, i64>,
+    /// historique leger par patch (les HIST_PATCHES derniers)
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub hist: IndexMap<String, Hist>,
 }
 
 /// Debut de la fenetre de collecte classee : le debut du patch precedent (on ne lit que les 2 derniers patchs).
@@ -426,6 +508,38 @@ fn migrate(db: &mut Db) {
         db.legacy = Legacy { from, to: db.patch.clone(), matches: db.matches, ranks: db.ranks.clone() };
         log(&format!("Stats : agregat {} a {} fige ({} parties), collecte par patch a partir de maintenant.", db.legacy.from, db.legacy.to, db.matches));
     }
+    // historique leger : demarre avec les seaux deja gardes
+    if db.hist.is_empty() {
+        for (p, b) in &db.buckets {
+            let h = db.hist.entry(p.clone()).or_default();
+            h.n = b.matches;
+            h.bans = b.bans.clone();
+            for (name, c) in b.bands.values().flat_map(|x| x.champs.iter()) {
+                for (pos, r) in &c.rb {
+                    let e = h.cr.entry(format!("{name}|{pos}")).or_default();
+                    e.g += r.g;
+                    e.w += r.w;
+                }
+            }
+        }
+    }
+}
+/// Historique leger : une partie classee de plus dans le patch, les HIST_PATCHES derniers patchs restent
+fn hist_add(db: &mut Db, patch: &str, ps: &[Value], bans: &[String]) {
+    let h = db.hist.entry(patch.to_string()).or_default();
+    h.n += 1;
+    for id in bans {
+        *h.bans.entry(id.clone()).or_insert(0) += 1;
+    }
+    for p in ps.iter().filter(|p| !vs(p, "teamPosition").is_empty()) {
+        let e = h.cr.entry(format!("{}|{}", vs(p, "championName"), vs(p, "teamPosition"))).or_default();
+        e.g += 1;
+        e.w += vb(p, "win") as i64;
+    }
+    while db.hist.len() > HIST_PATCHES {
+        let Some(old) = db.hist.keys().min_by_key(|k| pnum(k)).cloned() else { break };
+        db.hist.shift_remove(&old);
+    }
 }
 /// ATMapp (lecture seule) : le draft et le resume de partie lisent `champs` ; on y met la vue par defaut
 /// (Emeraude et plus du patch choisi) et on ne garde pas le reste en memoire.
@@ -456,9 +570,19 @@ fn bucket<'a>(db: &'a mut Db, patch: &str) -> Option<&'a mut Bucket> {
 }
 /// Champions du groupe de rangs d'une partie, dans le seau de son patch
 fn band_champs<'a>(db: &'a mut Db, info: &Value, tier: &str) -> Option<&'a mut IndexMap<String, Champ>> {
+    band_mut(db, info, tier).map(|b| &mut b.champs)
+}
+fn band_mut<'a>(db: &'a mut Db, info: &Value, tier: &str) -> Option<&'a mut Band> {
     let patch = patch_of(vs(info, "gameVersion"));
     let band = if atm_site::tier::emerald_plus(tier) { atm_site::tier::E_PLUS } else { atm_site::tier::OTHER };
-    db.buckets.get_mut(&patch)?.bands.get_mut(band).map(|b| &mut b.champs)
+    db.buckets.get_mut(&patch)?.bands.get_mut(band)
+}
+/// Tout ce qui se lit dans la chronologie d'une partie deja comptee (seau du patch, groupe de rangs)
+fn band_tl(band: &mut Band, info: &Value, tl: &Value, full: &HashSet<i64>) {
+    Collector::skills(&mut band.champs, info, tl);
+    lane_phase(&mut band.champs, info, tl, None);
+    perf_tl(&mut band.champs, info, tl, full);
+    team_tl(band, info, tl);
 }
 
 /// Les 4 grandes regions de l'API (chacune a sa propre limite de requetes) : serveur de depart et routage
@@ -468,6 +592,12 @@ const DIVS: [&str; 4] = ["I", "II", "III", "IV"];
 
 /// ATMapp : statistiques en lecture seule (relues quand Collector les met a jour). Collector : collecte et ecrit.
 pub static READONLY: AtomicBool = AtomicBool::new(false);
+/// Appli d'un joueur (pas de stats.json local) : statistiques compactes lues sur le serveur ATMapp (/api/app/pack),
+/// gardees dans app-stats.json. DOWN : derniere lecture echouee. WAKE : « Reessayer » dans l'overlay.
+pub static REMOTE: AtomicBool = AtomicBool::new(false);
+pub static DOWN: AtomicBool = AtomicBool::new(false);
+pub static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+const PACK_EVERY: Duration = Duration::from_secs(30 * 60);
 
 /// Collector en marche ? (il touche donnees/collector-alive toutes les 10 s)
 pub fn collector_alive() -> bool {
@@ -503,6 +633,10 @@ struct CS {
     /// regions ou des OTP / joueurs des videos attendent : la collecte generale n'y prend que 20 % des requetes
     otp_hosts: HashSet<String>,
     ticks: Vec<u32>,
+    /// joueurs Master et plus des 4 serveurs de collecte (puuid -> MASTER / GRANDMASTER / CHALLENGER), relus a chaque refill
+    hi: std::collections::HashMap<String, String>,
+    /// objets finis (Data Dragon : legendaires >= 2000 po et bottes ameliorees), charges au demarrage
+    full: HashSet<i64>,
 }
 
 pub struct Collector {
@@ -530,9 +664,14 @@ pub fn load_db(file: &PathBuf) -> Db {
 
 impl Collector {
     pub fn new(riot: Arc<Riot>, app: AppHandle) -> Arc<Self> {
-        let file = path("stats.json");
+        let mut file = path("stats.json");
+        if READONLY.load(Ordering::Relaxed) && !file.exists() {
+            REMOTE.store(true, Ordering::Relaxed);
+            file = path("app-stats.json");
+        }
         let mut db = load_db(&file);
-        if READONLY.load(Ordering::Relaxed) {
+        if REMOTE.load(Ordering::Relaxed) {
+        } else if READONLY.load(Ordering::Relaxed) {
             slim(&mut db);
         } else {
             migrate(&mut db);
@@ -560,6 +699,8 @@ impl Collector {
                 otp_seen,
                 otp_hosts: HashSet::new(),
                 ticks: vec![0; 8],
+                hi: Default::default(),
+                full: HashSet::new(),
             }),
             paused_until: Mutex::new(Instant::now()),
             stopped: AtomicBool::new(false),
@@ -567,6 +708,24 @@ impl Collector {
     }
 
     pub fn start(self: &Arc<Self>) {
+        if REMOTE.load(Ordering::Relaxed) {
+            // joueur : une lecture au lancement (sauf copie de moins de 30 min), puis toutes les 30 min ;
+            // echec : nouvel essai dans 2 min ou sur « Reessayer »
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                let age = std::fs::metadata(&me.file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                let mut wait = match age {
+                    Some(a) if a < PACK_EVERY && me.st.lock().unwrap().db.matches > 0 => PACK_EVERY - a,
+                    _ => Duration::ZERO,
+                };
+                loop {
+                    let _ = tokio::time::timeout(wait, WAKE.notified()).await;
+                    wait = if me.fetch_pack().await { PACK_EVERY } else { Duration::from_secs(120) };
+                    me.emit();
+                }
+            });
+            return;
+        }
         if READONLY.load(Ordering::Relaxed) {
             // ATMapp : on relit stats.json quand Collector l'a enregistre (toutes les 60 s au plus)
             let me = self.clone();
@@ -599,6 +758,21 @@ impl Collector {
             });
             return;
         }
+        // objets finis (ordre des objets finis `cp`) : Data Dragon au demarrage puis une fois par jour
+        let me = self.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let d = crate::gamedata::ddragon().await;
+                let full: HashSet<i64> = arr(&d["completeItems"]).iter().chain(arr(&d["boots"])).filter_map(|x| x.as_i64()).collect();
+                let ok = !full.is_empty();
+                if ok {
+                    me.st.lock().unwrap().full = full;
+                } else {
+                    log("Data Dragon indisponible : ordre des objets finis en attente.");
+                }
+                sleep(if ok { 86_400_000 } else { 600_000 }).await;
+            }
+        });
         // Collector : signal « en marche » pour ATMapp
         tauri::async_runtime::spawn(async move {
             loop {
@@ -673,7 +847,43 @@ impl Collector {
     pub fn status(&self) -> Value {
         let st = self.st.lock().unwrap();
         let modes: serde_json::Map<String, Value> = st.db.modes.iter().map(|(k, m)| (k.clone(), json!(m.matches))).collect();
-        json!({ "matches": st.db.matches, "patch": st.db.patch, "modes": modes, "active": if READONLY.load(Ordering::Relaxed) { collector_alive() } else { self.riot.has_key() && !self.paused() }, "collector": collector_alive() })
+        let remote = REMOTE.load(Ordering::Relaxed);
+        json!({ "matches": st.db.matches, "patch": st.db.patch, "modes": modes, "active": if READONLY.load(Ordering::Relaxed) { !remote && collector_alive() } else { self.riot.has_key() && !self.paused() },
+            "collector": !remote && collector_alive(), "remote": remote, "down": remote && DOWN.load(Ordering::Relaxed) && st.db.matches == 0 })
+    }
+    /// Parties comptees dans les statistiques en memoire (0 : rien de charge)
+    pub fn matches(&self) -> i64 {
+        self.st.lock().unwrap().db.matches
+    }
+    /// Lit les statistiques compactes du serveur ATMapp et les garde dans app-stats.json. false en cas d'echec.
+    async fn fetch_pack(&self) -> bool {
+        let Some(base) = self.riot.server() else { return false };
+        let r = async {
+            let r = reqwest::Client::new().get(format!("{base}/api/app/pack")).timeout(Duration::from_secs(60)).send().await.ok()?;
+            if !r.status().is_success() {
+                return None;
+            }
+            r.text().await.ok()
+        }
+        .await;
+        let Some(txt) = r else {
+            DOWN.store(true, Ordering::Relaxed);
+            log("Stats ATMapp : serveur injoignable.");
+            return false;
+        };
+        let Ok(db) = serde_json::from_str::<Db>(&txt) else {
+            DOWN.store(true, Ordering::Relaxed);
+            log("Stats ATMapp : reponse illisible.");
+            return false;
+        };
+        let tmp = self.file.with_extension("json.tmp");
+        if std::fs::write(&tmp, &txt).is_ok() {
+            let _ = std::fs::rename(&tmp, &self.file);
+        }
+        log(&format!("Stats ATMapp : patch {}, {} parties, {} champions.", db.patch, db.matches, db.champs.len()));
+        self.st.lock().unwrap().db = db;
+        DOWN.store(false, Ordering::Relaxed);
+        true
     }
     fn emit(&self) {
         let _ = self.app.emit("collect", self.status());
@@ -829,11 +1039,10 @@ impl Collector {
             if take_tl {
                 let t = self.call(&reg, &format!("/lol/match/v5/matches/{id}/timeline")).await;
                 if t.status == 200 && t.json["info"].is_object() {
-                    let mut st = self.st.lock().unwrap();
-                    if let Some(champs) = band_champs(&mut st.db, info, &tier) {
-                        Self::skills(champs, info, &t.json["info"]);
-                        lane_phase(champs, info, &t.json["info"], None);
-                        perf_tl(champs, info, &t.json["info"]);
+                    let mut guard = self.st.lock().unwrap();
+                    let st = &mut *guard;
+                    if let Some(band) = band_mut(&mut st.db, info, &tier) {
+                        band_tl(band, info, &t.json["info"], &st.full);
                     }
                     st.dirty = true;
                 }
@@ -844,6 +1053,7 @@ impl Collector {
     async fn refill(&self, w: usize) {
         let mut out: Vec<(String, String)> = vec![];
         let mut ladder: Vec<LadderE> = vec![];
+        let mut hi: Vec<(String, String)> = vec![];
         let (plat, _) = self.zone(w);
         let mine = w == 0 || plat == self.riot.plat();
         for q in ["challengerleagues", "grandmasterleagues", "masterleagues"] {
@@ -873,6 +1083,7 @@ impl Collector {
             if q == "challengerleagues" && mine {
                 ladder = es.clone();
             }
+            hi.extend(es.iter().map(|e| (e.puuid.clone(), tier.clone())));
             es.shuffle(&mut rand::thread_rng());
             out.extend(es.into_iter().take(200).map(|e| (e.puuid, tier.clone())));
         }
@@ -906,6 +1117,8 @@ impl Collector {
         let n = out.len();
         {
             let mut st = self.st.lock().unwrap();
+            // ponytail: un joueur descendu sous Master reste marque jusqu'au redemarrage (map jamais videe)
+            st.hi.extend(hi);
             if !ladder.is_empty() {
                 ladder.sort_by(|a, b| b.lp.cmp(&a.lp));
                 ladder.truncate(100);
@@ -1013,10 +1226,10 @@ impl Collector {
                         Self::process(&mut st, info, &o.tier, &z);
                     }
                     // chronologie deja lue : phase de lane des 10 joueurs (stats generales) et de l'OTP (stats OTP)
-                    if tl_json.is_object() {
-                        if let Some(champs) = band_champs(&mut st.db, info, &o.tier).filter(|_| fresh) {
-                            Self::skills(champs, info, &tl_json);
-                            lane_phase(champs, info, &tl_json, None);
+                    if tl_json.is_object() && fresh {
+                        let s = &mut *st;
+                        if let Some(band) = band_mut(&mut s.db, info, &o.tier) {
+                            band_tl(band, info, &tl_json, &s.full);
                         }
                     }
                     let Some(p) = me_p.filter(|_| ok) else { continue };
@@ -1177,6 +1390,7 @@ impl Collector {
         for id in &bans {
             *st.db.bans.entry(id.clone()).or_insert(0) += 1;
         }
+        hist_add(&mut st.db, &patch, ps, &bans);
         if !zone.is_empty() {
             *st.db.regions.entry(zone.to_string()).or_insert(0) += 1;
         }
@@ -1187,24 +1401,51 @@ impl Collector {
             b.matches += 1;
             b.bans_n += 1;
             ban_day(b, vi(info, "gameCreation") / 86_400_000, &bans);
+            // rang sans division (« EMERALD II » -> « EMERALD ») pour les compteurs par rang et poste
+            let t1 = tier.split_whitespace().next().unwrap_or("").to_uppercase();
+            if !t1.is_empty() {
+                let tb = b.tbans.entry(t1.clone()).or_default();
+                for id in &bans {
+                    *tb.entry(id.clone()).or_insert(0) += 1;
+                }
+            }
             for id in bans {
                 *b.bans.entry(id).or_insert(0) += 1;
             }
             if !tier.is_empty() {
                 *b.ranks.entry(tier.to_string()).or_insert(0) += 1;
                 for p in ps {
+                    let win = if vb(p, "win") { 1 } else { 0 };
                     let e = b.tiers.entry(tier.to_string()).or_default().entry(vs(p, "championName").to_string()).or_default();
                     e.g += 1;
-                    e.w += if vb(p, "win") { 1 } else { 0 };
+                    e.w += win;
+                    let pos = vs(p, "teamPosition");
+                    if !pos.is_empty() {
+                        let e = b.tr.entry(t1.clone()).or_default().entry(format!("{}|{pos}", vs(p, "championName"))).or_default();
+                        e.g += 1;
+                        e.w += win;
+                    }
                 }
             }
             let band = b.bands.entry((if atm_site::tier::emerald_plus(tier) { atm_site::tier::E_PLUS } else { atm_site::tier::OTHER }).to_string()).or_default();
             band.matches += 1;
             team_stats(band, info);
+            duos(band, ps);
             for p in ps {
                 let c = band.champs.entry(vs(p, "championName").to_string()).or_default();
                 add_part(c, p, ps);
                 perf_part(c, p, info);
+                let pos = vs(p, "teamPosition");
+                if let Some(t) = st.hi.get(vs(p, "puuid")).filter(|_| !pos.is_empty()) {
+                    let r = c.rb.entry(pos.to_string()).or_default();
+                    let win = vb(p, "win") as i64;
+                    r.hi.g += 1;
+                    r.hi.w += win;
+                    if t == "CHALLENGER" {
+                        r.hc.g += 1;
+                        r.hc.w += win;
+                    }
+                }
             }
         }
         for p in ps {
@@ -1275,13 +1516,15 @@ impl Collector {
     // ---- Arena / ARAM Mayhem : augments et objets par champion ----
     // Parties a recuperer : ids en attente (1 requete par etape), puis graines (joueurs de ta partie Arena), puis joueurs connus
     async fn arena_step(&self) {
-        let reg = self.riot.reg();
         let pending = self.st.lock().unwrap().apend.pop_front();
         if let Some(id) = pending {
             if self.st.lock().unwrap().seen.contains(&id) {
                 return;
             }
-            let m = self.call(&reg, &format!("/lol/match/v5/matches/{id}")).await;
+            // region de la partie d'apres son identifiant (EUW1_..., NA1_...)
+            let plat = id.split('_').next().unwrap_or("").to_lowercase();
+            let host = format!("{}.api.riotgames.com", crate::riot::regional(&plat));
+            let m = self.call(&host, &format!("/lol/match/v5/matches/{id}")).await;
             if m.status == 200 && m.json["info"].is_object() {
                 let mut st = self.st.lock().unwrap();
                 st.seen.insert(id);
@@ -1289,40 +1532,59 @@ impl Collector {
             }
             return;
         }
-        let (pu, qs, count) = {
+        // graines (joueurs de ta partie) : ta region ; le reste : region du worker 0, celle de sa file de joueurs
+        let (pu, qs, count, reg) = {
             let mut st = self.st.lock().unwrap();
             if let Some((pu, q)) = st.seed_q.pop_front() {
-                (pu, vec![q], 100) // les joueurs de ta partie : tout leur historique du mode
+                (pu, vec![q], 100, self.riot.reg()) // les joueurs de ta partie : tout leur historique du mode
             } else {
                 if st.aq.is_empty() {
+                    // Joueurs Mayhem d'abord (ceux des parties Mayhem deja vues), puis ARAM / Arena, puis des joueurs
+                    // classes de la file de cette region (worker 0 = meme region que `reg`). Avant le 16/12/2026 :
+                    // joueurs classes de toutes les regions interroges sur une seule (reponse vide hors Europe).
                     let mut pool: IndexSet<String> = IndexSet::new();
-                    for m in st.db.modes.values() {
-                        for x in m.pu.iter().skip(m.pu.len().saturating_sub(400)) {
+                    let mut modes: Vec<(&String, &Mode)> = st.db.modes.iter().collect();
+                    modes.sort_by_key(|(k, _)| k.as_str() != "mayhem");
+                    for (_, m) in modes {
+                        for x in m.pu.iter().rev().take(400) {
                             pool.insert(x.clone());
                         }
                     }
-                    let mut ks: Vec<&String> = st.db.players.keys().collect();
+                    let mut ks: Vec<String> = st.queues.first().map(|q| q.iter().map(|x| x.0.clone()).collect()).unwrap_or_default();
                     ks.shuffle(&mut rand::thread_rng());
                     for x in ks.into_iter().take(150) {
-                        pool.insert(x.clone());
+                        pool.insert(x);
                     }
-                    let mut v: Vec<String> = pool.into_iter().collect();
-                    v.shuffle(&mut rand::thread_rng());
-                    st.aq = v.into();
+                    st.aq = pool.into_iter().collect();
                     if st.aq.is_empty() {
                         return;
                     }
                 }
-                (st.aq.pop_front().unwrap_or_default(), vec![1700, 2400, 450], 20)
+                // Mayhem en premier, plus d'historique ; Arena n'est plus dans le jeu depuis le patch 16.9 : en dernier
+                let reg = st.zones.first().map(|z| format!("{}.api.riotgames.com", z.1)).unwrap_or_else(|| self.riot.reg());
+                (st.aq.pop_front().unwrap_or_default(), vec![2400, 450, 1700], 20, reg)
             }
         };
         for q in qs {
-            let ml = self.call(&reg, &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue={q}&count={count}")).await;
+            let n = if q == 2400 { count.max(50) } else { count };
+            let ml = self.call(&reg, &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue={q}&count={n}")).await;
+            if ml.status == 400 {
+                // identifiant chiffre par une autre cle Riot : inutilisable, on l'oublie partout
+                let mut st = self.st.lock().unwrap();
+                for m in st.db.modes.values_mut() {
+                    m.pu.retain(|x| x != &pu);
+                }
+                return;
+            }
             if ml.status == 200 {
                 let mut st = self.st.lock().unwrap();
-                for id in arr(&ml.json).iter().filter_map(|x| x.as_str()) {
-                    if !st.seen.contains(id) && !st.apend.iter().any(|x| x == id) {
-                        st.apend.push_back(id.to_string());
+                let ids: Vec<String> = arr(&ml.json).iter().filter_map(|x| x.as_str().map(String::from)).filter(|id| !st.seen.contains(id) && !st.apend.iter().any(|x| x == id)).collect();
+                for id in ids {
+                    // parties Mayhem traitees avant les autres
+                    if q == 2400 {
+                        st.apend.push_front(id);
+                    } else {
+                        st.apend.push_back(id);
                     }
                 }
             }
@@ -1417,18 +1679,16 @@ impl Collector {
                     bump(&mut c.aug, a.to_string());
                 }
             }
-            let mut its: IndexSet<i64> = IndexSet::new();
-            for i in 0..6 {
-                let it = vi(p, &format!("item{i}"));
-                if it != 0 {
-                    its.insert(it);
-                }
-            }
-            for it in its {
+            for it in fin_items(p) {
                 bump(&mut c.items, it.to_string());
             }
+            // liste tournante : les plus anciens sortent (avant : figee a 4 000, avec des identifiants d'une
+            // ancienne cle Riot que l'API refuse)
             let pu = vs(p, "puuid");
-            if !pu.is_empty() && m.pu.len() < 4000 && !m.pu.iter().any(|x| x == pu) {
+            if !pu.is_empty() && !m.pu.iter().any(|x| x == pu) {
+                if m.pu.len() >= 4000 {
+                    m.pu.remove(0);
+                }
                 m.pu.push(pu.to_string());
             }
         }
@@ -1478,6 +1738,12 @@ pub fn arena_digest(db: &Db, mode: &str, champ: &str) -> Value {
     out
 }
 
+/// objets finaux d'un joueur : item0 a item5, plus `roleBoundItem` (les bottes de la botlane sortent de
+/// l'inventaire avec la quete de role), sans doublon
+fn fin_items(p: &Value) -> IndexSet<i64> {
+    (0..6).map(|i| vi(p, &format!("item{i}"))).chain([vi(p, "roleBoundItem")]).filter(|&it| it != 0).collect()
+}
+
 /// Ajoute la partie d'un joueur aux statistiques d'un champion (objets, runes, sorts, poste, adversaire)
 fn add_part(c: &mut Champ, p: &Value, ps: &[Value]) {
     let win = if vb(p, "win") { 1 } else { 0 };
@@ -1488,14 +1754,7 @@ fn add_part(c: &mut Champ, p: &Value, ps: &[Value]) {
     };
     c.g += 1;
     c.w += win;
-    let mut its: IndexSet<i64> = IndexSet::new();
-    for i in 0..6 {
-        let it = vi(p, &format!("item{i}"));
-        if it != 0 {
-            its.insert(it);
-        }
-    }
-    for it in its {
+    for it in fin_items(p) {
         inc(&mut c.items, it.to_string());
     }
     let styles = arr(&p["perks"]["styles"]);
@@ -1535,11 +1794,8 @@ fn add_part(c: &mut Champ, p: &Value, ps: &[Value]) {
         let r = c.rb.entry(pos.to_string()).or_default();
         r.g += 1;
         r.w += win;
-        for i in 0..6 {
-            let it = vi(p, &format!("item{i}"));
-            if it != 0 && !(0..i).any(|j| vi(p, &format!("item{j}")) == it) {
-                inc(&mut r.items, it.to_string());
-            }
+        for it in fin_items(p) {
+            inc(&mut r.items, it.to_string());
         }
         if let Some(s0) = styles.first() {
             let k = num(&s0["selections"][0]["perk"]) as i64;
@@ -1565,11 +1821,8 @@ fn add_part(c: &mut Champ, p: &Value, ps: &[Value]) {
             let m = c.rb.entry(pos.to_string()).or_default().mu.entry(vs(foe, "championName").to_string()).or_default();
             m.g += 1;
             m.w += win;
-            for i in 0..6 {
-                let it = vi(p, &format!("item{i}"));
-                if it != 0 {
-                    inc(&mut m.items, it.to_string());
-                }
+            for it in fin_items(p) {
+                inc(&mut m.items, it.to_string());
             }
             if let Some(s0) = styles.first() {
                 let k = num(&s0["selections"][0]["perk"]) as i64;
@@ -1633,7 +1886,7 @@ fn perf_part(c: &mut Champ, p: &Value, info: &Value) {
 }
 /// Chiffres de la chronologie : CS, or et XP a 15 min, premier au niveau 2 contre l'adversaire de voie, et
 /// objets finis par rang d'achat (inventaire final classe par le premier achat de chaque objet)
-fn perf_tl(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value) {
+fn perf_tl(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value, full: &HashSet<i64>) {
     let ps = arr(&info["participants"]);
     let frames = arr(&tl["frames"]);
     let lvl2 = |pid: i64| -> Option<i64> {
@@ -1662,7 +1915,7 @@ fn perf_tl(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value) {
         }
         // ordre d'achat des objets de l'inventaire final (hors balises et consommables, deja retires de `order`)
         let (_, order) = purchases(tl, pid);
-        let mut fin: Vec<(usize, i64)> = (0..6).map(|i| vi(p, &format!("item{i}"))).filter(|&it| it != 0).filter_map(|it| order.iter().position(|&o| o == it).map(|k| (k, it))).collect();
+        let mut fin: Vec<(usize, i64)> = fin_items(p).into_iter().filter_map(|it| order.iter().position(|&o| o == it).map(|k| (k, it))).collect();
         fin.sort();
         fin.dedup_by_key(|x| x.1);
         if r.slots.len() < 5 {
@@ -1673,6 +1926,119 @@ fn perf_tl(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value) {
             e.g += 1;
             e.w += win;
         }
+        // objets finis dans l'ordre d'achat (4 au plus), sans la coupe a 12 achats de `paths`
+        let done: Vec<String> = order.iter().filter(|it| full.contains(it)).take(4).map(|x| x.to_string()).collect();
+        if !done.is_empty() {
+            r.cp.push(format!("{win}|{}", done.join(",")));
+            let n = r.cp.len();
+            if n > 1000 {
+                r.cp.drain(..n - 1000);
+            }
+        }
+    }
+}
+
+/// Joueur d'une equipe a un poste
+fn at<'a>(ps: &'a [Value], team: i64, pos: &str) -> Option<&'a Value> {
+    ps.iter().find(|p| vi(p, "teamId") == team && vs(p, "teamPosition") == pos)
+}
+/// Cle du 2v2 botlane (« Caitlyn+Lux vs Jinx+Thresh », la plus petite paire d'abord) et l'equipe de la 1re paire
+fn bot_key(ps: &[Value]) -> Option<(String, i64)> {
+    let pair = |t: i64| Some(format!("{}+{}", vs(at(ps, t, "BOTTOM")?, "championName"), vs(at(ps, t, "UTILITY")?, "championName")));
+    let (a, b) = (pair(100)?, pair(200)?);
+    Some(if a <= b { (format!("{a} vs {b}"), 100) } else { (format!("{b} vs {a}"), 200) })
+}
+/// Duos (DUO_PAIRS) et 2v2 botlane d'une partie : parties, victoires, premier sang. Un poste vide : rien.
+fn duos(band: &mut Band, ps: &[Value]) {
+    if ps.iter().any(|p| vs(p, "teamPosition").is_empty()) {
+        return;
+    }
+    for (a, b) in DUO_PAIRS {
+        for team in [100, 200] {
+            let (Some(pa), Some(pb)) = (at(ps, team, a), at(ps, team, b)) else { continue };
+            let d = band.duos.entry(format!("{a}+{b}")).or_default().entry(format!("{}|{}", vs(pa, "championName"), vs(pb, "championName"))).or_default();
+            d.g += 1;
+            d.w += vb(pa, "win") as i64;
+            d.fb += [pa, pb].iter().any(|p| vb(p, "firstBloodKill") || vb(p, "firstBloodAssist")) as i64;
+        }
+    }
+    if let Some((k, first)) = bot_key(ps) {
+        let e = band.bot.entry(k).or_default();
+        e.g += 1;
+        e.w += at(ps, first, "BOTTOM").is_some_and(|p| vb(p, "win")) as i64;
+    }
+}
+/// Niveaux d'apres la chronologie : (participantId, instant, niveau) de chaque LEVEL_UP
+fn levels(frames: &[Value]) -> Vec<(i64, i64, i64)> {
+    frames.iter().flat_map(|f| arr(&f["events"])).filter(|e| vs(e, "type") == "LEVEL_UP").map(|e| (vi(e, "participantId"), vi(e, "timestamp"), vi(e, "level"))).collect()
+}
+fn lvl_at(lv: &[(i64, i64, i64)], pid: i64, t: i64) -> i64 {
+    lv.iter().filter(|x| x.0 == pid && x.1 <= t).map(|x| x.2).max().unwrap_or(1).clamp(1, 18)
+}
+fn kills(frames: &[Value]) -> impl Iterator<Item = &Value> {
+    frames.iter().flat_map(|f| arr(&f["events"])).filter(|e| vs(e, "type") == "CHAMPION_KILL")
+}
+/// Type d'echange d'un kill d'apres victimDamageReceived : Some(true) = burst (sorts >= 60 % des degats du tueur
+/// et 6 sources de degats au plus), Some(false) = echange long, None = aucun degat du tueur
+fn burst(e: &Value, killer: i64) -> Option<bool> {
+    let from: Vec<&Value> = arr(&e["victimDamageReceived"]).iter().filter(|d| vi(d, "participantId") == killer).collect();
+    let dmg = |d: &&Value| vi(d, "physicalDamage") + vi(d, "magicDamage") + vi(d, "trueDamage");
+    let total: i64 = from.iter().map(dmg).sum();
+    if total <= 0 {
+        return None;
+    }
+    let auto = |d: &&Value| {
+        let s = vs(d, "spellName").to_lowercase();
+        vb(d, "basic") || s.contains("basicattack") || s.contains("critattack")
+    };
+    let spell: i64 = from.iter().filter(|d| !auto(d)).map(dmg).sum();
+    Some(spell * 10 >= total * 6 && from.len() <= 6)
+}
+/// Chronologie, niveau equipe : ecart d'or des duos et du 2v2 bot a 10 et 15 min, kills de la bot par niveau du tueur
+fn team_tl(band: &mut Band, info: &Value, tl: &Value) {
+    let ps = arr(&info["participants"]);
+    if ps.iter().any(|p| vs(p, "teamPosition").is_empty()) {
+        return;
+    }
+    let frames = arr(&tl["frames"]);
+    let gold = |m: usize, two: [&Value; 2]| -> Option<i64> { two.iter().map(|p| frames.get(m)?["participantFrames"][vi(p, "participantId").to_string()]["totalGold"].as_i64()).sum() };
+    let add_gd = |gd: &mut [i64; 2], gn: &mut [i64; 2], mine: [&Value; 2], foe: [&Value; 2]| {
+        for (i, m) in [10usize, 15].into_iter().enumerate() {
+            if let (Some(a), Some(b)) = (gold(m, mine), gold(m, foe)) {
+                gd[i] += a - b;
+                gn[i] += 1;
+            }
+        }
+    };
+    for (a, b) in DUO_PAIRS {
+        for team in [100, 200] {
+            let (Some(pa), Some(pb), Some(qa), Some(qb)) = (at(ps, team, a), at(ps, team, b), at(ps, 300 - team, a), at(ps, 300 - team, b)) else { continue };
+            let key = format!("{}|{}", vs(pa, "championName"), vs(pb, "championName"));
+            if let Some(d) = band.duos.get_mut(&format!("{a}+{b}")).and_then(|m| m.get_mut(&key)) {
+                add_gd(&mut d.gd, &mut d.gn, [pa, pb], [qa, qb]);
+            }
+        }
+    }
+    let Some((k, first)) = bot_key(ps) else { return };
+    let (Some(a1), Some(a2), Some(b1), Some(b2)) = (at(ps, first, "BOTTOM"), at(ps, first, "UTILITY"), at(ps, 300 - first, "BOTTOM"), at(ps, 300 - first, "UTILITY")) else { return };
+    let Some(e) = band.bot.get_mut(&k) else { return };
+    e.n += 1;
+    add_gd(&mut e.gd, &mut e.gn, [a1, a2], [b1, b2]);
+    let (one, two) = ([vi(a1, "participantId"), vi(a2, "participantId")], [vi(b1, "participantId"), vi(b2, "participantId")]);
+    let lv = levels(frames);
+    for ev in kills(frames) {
+        let (k, v) = (vi(ev, "killerId"), vi(ev, "victimId"));
+        let side = if one.contains(&k) && two.contains(&v) {
+            &mut e.k1
+        } else if two.contains(&k) && one.contains(&v) {
+            &mut e.k2
+        } else {
+            continue;
+        };
+        let l = lvl_at(&lv, k, vi(ev, "timestamp"));
+        for (i, cap) in [2, 3, 6].into_iter().enumerate() {
+            side[i] += (l <= cap) as i64;
+        }
     }
 }
 
@@ -1682,6 +2048,7 @@ fn lane_phase(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value, on
     let frames = arr(&tl["frames"]);
     let pf = |m: usize, pid: i64, k: &str| -> Option<i64> { frames.get(m).map(|f| vi(&f["participantFrames"][pid.to_string()], k)) };
     const MARKS: [usize; 5] = [5, 10, 15, 20, 25];
+    let lvs = levels(frames);
     let bracket = |lv: i64| -> usize {
         match lv {
             0..=2 => 0,
@@ -1739,6 +2106,21 @@ fn lane_phase(champs: &mut IndexMap<String, Champ>, info: &Value, tl: &Value, on
                     m.kw[bracket(lv)] += 1;
                 } else {
                     m.kl[bracket(lv)] += 1;
+                }
+                // niveau exact (LEVEL_UP) et type d'echange
+                // (tableaux coupes apres la derniere case non nulle : taille du fichier)
+                let l = lvl_at(&lvs, pid, vi(e, "timestamp")) as usize - 1;
+                let v = if won { &mut m.kw_lv } else { &mut m.kl_lv };
+                if v.len() <= l {
+                    v.resize(l + 1, 0);
+                }
+                v[l] += 1;
+                match (burst(e, k), won) {
+                    (Some(true), true) => m.kb_w += 1,
+                    (Some(true), false) => m.kb_l += 1,
+                    (Some(false), true) => m.ke_w += 1,
+                    (Some(false), false) => m.ke_l += 1,
+                    _ => {}
                 }
                 if first.is_none() {
                     first = Some(won);
@@ -1986,6 +2368,12 @@ pub fn keep_otp_game(list: &mut Vec<OtpGame>, g: OtpGame) {
 mod tests {
     use super::*;
     #[test]
+    fn bottes_de_la_botlane() {
+        let p = json!({ "item0": 3031, "item1": 3031, "item2": 0, "roleBoundItem": 3006 });
+        assert_eq!(fin_items(&p).into_iter().collect::<Vec<_>>(), vec![3031, 3006]);
+        assert_eq!(fin_items(&json!({ "item0": 3006 })).len(), 1);
+    }
+    #[test]
     fn parties_otp_par_joueur() {
         let mut l = vec![];
         let g = |id: usize, n: &str, at: i64| OtpGame { id: format!("EUW1_{id}"), n: n.into(), t: "EUW".into(), at, ..Default::default() };
@@ -2087,7 +2475,7 @@ fn vs_delta(c: &Champ, foe: &str) -> Option<(f64, i64)> {
     Some(((wr - base) * 100.0, e.g))
 }
 
-/// Build complet du champion + suggestions de picks pour le role + probabilite de victoire du draft.
+/// Build complet du champion + suggestions de picks pour le role.
 pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String], owned: &[String]) -> Value {
     let top = |m: &IndexMap<String, Wg>, n: usize, min: i64| -> Vec<Value> {
         let mut v: Vec<(&String, &Wg)> = m.iter().filter(|(k, e)| e.g >= min && k.as_str() != "0").collect();
@@ -2153,28 +2541,8 @@ pub fn draft(db: &Db, me: &str, role: &str, allies: &[String], enemies: &[String
     sugg.sort_by(|a, b| b["score"].as_f64().unwrap_or(0.0).partial_cmp(&a["score"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     sugg.truncate(20); // la fenetre ATMapp les reclasse selon la compo (degats, frontline)
 
-    // ---- probabilite de victoire du draft (estimation) : force des champions + matchups connus
-    let side = |team: &[String], foes: &[String]| -> (f64, usize) {
-        let mut s = 0.0;
-        let mut n = 0;
-        for x in team {
-            if let Some((_, c)) = find(db, x) {
-                s += shrunk(c.w, c.g) - 50.0;
-                n += 1;
-                let d: Vec<f64> = foes.iter().filter_map(|f| vs_delta(c, f).map(|v| v.0)).collect();
-                if !d.is_empty() {
-                    s += 0.5 * d.iter().sum::<f64>() / d.len() as f64;
-                }
-            }
-        }
-        (s, n)
-    };
-    let (a, na) = side(allies, enemies);
-    let (b, nb) = side(enemies, allies);
-    let p = 1.0 / (1.0 + (-(a - b) * 0.16).exp());
     json!({
         "build": build, "suggestions": sugg, "role": role,
-        "draft": if na + nb >= 2 { json!({ "p": (p * 1000.0).round() / 10.0, "allies": na, "enemies": nb }) } else { Value::Null },
         "patch": db.patch, "matches": db.matches,
     })
 }
@@ -2197,7 +2565,6 @@ mod draft_test {
                 .collect::<Vec<_>>()
                 .join(" | ")
         );
-        println!("DRAFT {}", v["draft"]);
     }
 }
 
@@ -2227,6 +2594,8 @@ mod bucket_tests {
             otp_seen: IndexSet::new(),
             otp_hosts: HashSet::new(),
             ticks: vec![],
+            hi: Default::default(),
+            full: HashSet::new(),
         }
     }
     /// partie classee de 30 min : Ahri (mid, gagne) contre Zed, et 8 autres joueurs
@@ -2271,6 +2640,11 @@ mod bucket_tests {
         let b = &st.db.buckets["16.24"];
         assert_eq!((b.matches, b.bans_n, b.bans["157"], b.ranks["GOLD"]), (4, 4, 4, 1));
         assert_eq!(b.tiers["DIAMOND"]["Ahri"].g, 1);
+        // par rang et poste (division retiree), bans par rang
+        assert_eq!((b.tr["DIAMOND"]["Ahri|MIDDLE"].g, b.tr["DIAMOND"]["Ahri|MIDDLE"].w), (1, 1));
+        assert_eq!(b.tr["EMERALD"]["Zed|MIDDLE"].w, 0);
+        assert_eq!((b.tbans["GOLD"]["157"], b.tbans["EMERALD"]["157"]), (1, 1));
+        assert!(!b.tr.contains_key(""), "partie sans rang : pas de case");
         assert_eq!(st.db.patch, "16.24");
         // face-a-face range par poste : Ahri mid contre Zed
         let mu = &e.champs["Ahri"].rb["MIDDLE"].mu["Zed"];
@@ -2317,10 +2691,11 @@ mod bucket_tests {
         frames[15]["participantFrames"] = json!({ "3": { "minionsKilled": 120, "jungleMinionsKilled": 4, "totalGold": 6000, "xp": 7000 } });
         let tl = json!({ "frames": frames });
         let champs = band_champs(&mut st.db, &g, "DIAMOND").unwrap();
-        perf_tl(champs, &g, &tl);
+        perf_tl(champs, &g, &tl, &HashSet::from([3089]));
         let r = &st.db.buckets["16.24"].bands[atm_site::tier::E_PLUS].champs["Ahri"].rb["MIDDLE"];
         assert_eq!((r.perf.tn, r.perf.cs15, r.perf.gold15, r.perf.lvl2, r.perf.lvl2n), (1, 124, 6000, 1, 1));
         assert_eq!((r.slots[0]["3020"].g, r.slots[1]["3089"].w), (1, 1));
+        assert_eq!(r.cp, ["1|3089"], "seul 3089 est un objet fini");
         // 31 jours : le plus ancien part
         for d in 0..31 {
             ban_day(st.db.buckets.get_mut("16.24").unwrap(), 30_000 + d, &[]);
@@ -2403,6 +2778,206 @@ mod bucket_tests {
         let (start, order) = purchases(&tl, 3);
         assert_eq!((start, order.clone()), (vec![1056], vec![3020, 3089]));
         assert_eq!(order_minutes(&tl, 3, &order), vec![8, 14]);
+    }
+
+    #[test]
+    fn duos_2v2_hauts_rangs_historique_et_echanges() {
+        use atm_site::tier::E_PLUS;
+        let mut st = cs();
+        st.hi.insert("p3".into(), "CHALLENGER".into()); // Jinx
+        st.hi.insert("p8".into(), "MASTER".into()); // Caitlyn
+        let mut g = game("16.24");
+        g["participants"][4]["firstBloodAssist"] = json!(true); // Thresh
+        assert!(CS_process(&mut st, &g, "DIAMOND"));
+        let e = band(&st.db, "16.24", E_PLUS).unwrap();
+        let d = &e.duos["BOTTOM+UTILITY"]["Jinx|Thresh"];
+        assert_eq!((d.g, d.w, d.fb), (1, 1, 1));
+        let d = &e.duos["BOTTOM+UTILITY"]["Caitlyn|Lulu"];
+        assert_eq!((d.g, d.w, d.fb), (1, 0, 0));
+        assert_eq!((e.duos.len(), e.duos["JUNGLE+MIDDLE"]["LeeSin|Ahri"].g), (5, 1));
+        // 2v2 : Caitlyn+Lulu < Jinx+Thresh, donc chiffres du cote rouge (perdant)
+        let b = &e.bot["Caitlyn+Lulu vs Jinx+Thresh"];
+        assert_eq!((b.g, b.w), (1, 0));
+        let (jr, cr) = (&e.champs["Jinx"].rb["BOTTOM"], &e.champs["Caitlyn"].rb["BOTTOM"]);
+        assert_eq!((jr.hi.g, jr.hi.w, jr.hc.g, cr.hi.g, cr.hi.w, cr.hc.g), (1, 1, 1, 1, 0, 0));
+        assert_eq!(e.champs["Ahri"].rb["MIDDLE"].hi.g, 0);
+        let h = &st.db.hist["16.24"];
+        assert_eq!((h.n, h.cr["Ahri|MIDDLE"].w, h.cr["Zed|MIDDLE"].g, h.bans["157"]), (1, 1, 1, 1));
+
+        // chronologie : or par joueur = 3000 + 10 x id a 10 min, 5000 + 10 x id a 15 min
+        let mut frames: Vec<Value> = (0..17).map(|_| json!({ "events": [], "participantFrames": {} })).collect();
+        for m in [10, 15] {
+            for pid in 1..=10 {
+                frames[m]["participantFrames"][pid.to_string()] = json!({ "totalGold": if m == 10 { 3000 } else { 5000 } + 10 * pid, "level": 6 });
+            }
+        }
+        let dmg = |pid: i64, basic: bool, spell: &str, n: usize| -> Vec<Value> { (0..n).map(|_| json!({ "participantId": pid, "basic": basic, "spellName": spell, "magicDamage": 100, "physicalDamage": 0, "trueDamage": 0, "type": "OTHER" })).collect() };
+        frames[1]["events"] = json!([
+            { "type": "LEVEL_UP", "participantId": 3, "level": 2, "timestamp": 70_000 },
+            { "type": "LEVEL_UP", "participantId": 9, "level": 2, "timestamp": 90_000 },
+            { "type": "CHAMPION_KILL", "killerId": 9, "victimId": 4, "timestamp": 100_000 } ]);
+        frames[2]["events"] = json!([{ "type": "LEVEL_UP", "participantId": 3, "level": 3, "timestamp": 150_000 }]);
+        let mut burst_dmg = dmg(3, false, "AhriOrbofDeception", 3);
+        burst_dmg.push(json!({ "participantId": 3, "basic": true, "spellName": "AhriBasicAttack", "physicalDamage": 50 }));
+        burst_dmg.push(json!({ "participantId": 4, "basic": false, "spellName": "JinxW", "physicalDamage": 999 }));
+        frames[3]["events"] = json!([{ "type": "CHAMPION_KILL", "killerId": 3, "victimId": 8, "timestamp": 200_000, "victimDamageReceived": burst_dmg }]);
+        frames[5]["events"] = json!([{ "type": "CHAMPION_KILL", "killerId": 8, "victimId": 3, "timestamp": 300_000, "victimDamageReceived": dmg(8, true, "ZedBasicAttack", 8) }]);
+        let tl = json!({ "frames": frames });
+        let full = HashSet::new();
+        band_tl(band_mut(&mut st.db, &g, "DIAMOND").unwrap(), &g, &tl, &full);
+        let e = band(&st.db, "16.24", E_PLUS).unwrap();
+        let d = &e.duos["JUNGLE+MIDDLE"]["LeeSin|Ahri"];
+        assert_eq!((d.gd, d.gn), ([-100, -100], [1, 1]));
+        let b = &e.bot["Caitlyn+Lulu vs Jinx+Thresh"];
+        // Caitlyn (9) niveau 2 tue Jinx : compte a <= 2, <= 3, <= 6 pour la 1re paire
+        assert_eq!((b.n, b.gd, b.gn, b.k1, b.k2), (1, [100, 100], [1, 1], [1, 1, 1], [0, 0, 0]));
+        let a = &e.champs["Ahri"].rb["MIDDLE"].mu["Zed"];
+        assert_eq!((a.kw_lv[2], a.kl_lv[2], a.kb_w, a.ke_l, a.ke_w, a.kb_l), (1, 1, 1, 1, 0, 0), "Ahri niveau 3 : burst gagne, echange long perdu");
+        let z = &e.champs["Zed"].rb["MIDDLE"].mu["Ahri"];
+        assert_eq!((z.kl_lv[0], z.kw_lv[0], z.kb_l, z.ke_w), (1, 1, 1, 1), "Zed sans LEVEL_UP : niveau 1");
+        assert_eq!((a.kw_lv.len(), z.kl_lv.len()), (3, 1), "coupe apres la derniere case non nulle");
+
+        // anciens objets sans les nouveaux champs ; un Mu sans kill n'ecrit rien de nouveau
+        let old: Mu = serde_json::from_str(r#"{"g":2,"w":1}"#).unwrap();
+        assert!(old.kw_lv.is_empty() && old.kb_w == 0);
+        let s = serde_json::to_string(&old).unwrap();
+        assert!(!s.contains("kw_lv") && !s.contains("kb_w"));
+        let old: Band = serde_json::from_str(r#"{"matches":1}"#).unwrap();
+        assert!(old.duos.is_empty() && old.bot.is_empty());
+        // un poste vide : pas de duo
+        let mut st = cs();
+        let mut g = game("16.24");
+        g["participants"][0]["teamPosition"] = json!("");
+        CS_process(&mut st, &g, "DIAMOND");
+        assert!(band(&st.db, "16.24", E_PLUS).unwrap().duos.is_empty());
+        // historique leger : 12 patchs au plus
+        for i in 0..14 {
+            CS_process(&mut st, &game(&format!("15.{i}")), "GOLD");
+        }
+        assert_eq!(st.db.hist.len(), HIST_PATCHES);
+        assert!(st.db.hist.contains_key("16.24") && !st.db.hist.contains_key("15.2"));
+    }
+
+    /// Le vrai stats.json (copie) se relit et se reecrit sans rien perdre ; seul `hist` s'ajoute.
+    /// ATM_STATS=<copie de stats.json> cargo test --release -- --ignored relit_le_vrai_fichier
+    #[test]
+    #[ignore]
+    fn relit_le_vrai_fichier() {
+        let Ok(p) = std::env::var("ATM_STATS") else { return };
+        let raw: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let mut db = load_db(&PathBuf::from(&p));
+        assert!(db.matches > 0);
+        migrate(&mut db);
+        let mut back = serde_json::to_value(&db).unwrap();
+        let hist = back.as_object_mut().unwrap().shift_remove("hist").unwrap();
+        assert_eq!(hist.as_object().unwrap().len(), db.buckets.len());
+        assert!(back == raw, "donnees perdues a la reecriture");
+    }
+
+    /// Taille ajoutee par 10 000 parties : tirage des champions selon les vrais taux de jeu (copie de stats.json),
+    /// chronologie synthetique (kills de voie, niveaux, 4 objets finis). ATM_STATS=... -- --ignored --nocapture taille
+    #[test]
+    #[ignore]
+    fn taille_par_10k_parties() {
+        use rand::distributions::{Distribution, WeightedIndex};
+        use rand::Rng;
+        let Ok(p) = std::env::var("ATM_STATS") else { return };
+        let real = load_db(&PathBuf::from(&p));
+        let src = &real.buckets[&real.patch].bands[atm_site::tier::E_PLUS].champs;
+        let pos = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+        let pools: Vec<(Vec<&String>, WeightedIndex<i64>)> = pos
+            .iter()
+            .map(|r| {
+                let v: Vec<(&String, i64)> = src.iter().filter_map(|(n, c)| c.rb.get(*r).map(|x| (n, x.g))).filter(|x| x.1 > 0).collect();
+                (v.iter().map(|x| x.0).collect(), WeightedIndex::new(v.iter().map(|x| x.1)).unwrap())
+            })
+            .collect();
+        let items: Vec<i64> = (3000..3060).collect();
+        let full: HashSet<i64> = items.iter().copied().collect();
+        let mut rng = rand::thread_rng();
+        let mut st = cs();
+        for gi in 0..10_000 {
+            let mut taken: HashSet<&String> = HashSet::new();
+            let mut ps = vec![];
+            let mut evs = vec![];
+            for i in 0..10usize {
+                let (names, w) = &pools[i % 5];
+                let c = loop {
+                    let c = names[w.sample(&mut rng)];
+                    if taken.insert(c) {
+                        break c;
+                    }
+                };
+                let pid = i as i64 + 1;
+                let pu = format!("g{gi}p{i}");
+                if rng.gen_bool(0.05) {
+                    st.hi.insert(pu.clone(), "MASTER".into());
+                }
+                ps.push(json!({ "participantId": pid, "teamId": if i < 5 { 100 } else { 200 }, "championName": c, "teamPosition": pos[i % 5], "win": (i < 5) == (gi % 2 == 0), "puuid": pu, "firstBloodKill": rng.gen_bool(0.1) }));
+                for l in 2..=14 {
+                    evs.push(json!({ "type": "LEVEL_UP", "participantId": pid, "level": l, "timestamp": l * 60_000 + rng.gen_range(0..50_000) }));
+                }
+                // 4 objets finis tires dans une liste propre au champion (6 sur 60)
+                let base = c.bytes().map(|b| b as usize).sum::<usize>();
+                let mut own: Vec<i64> = (0..6).map(|k| items[(base + k * 7) % 60]).collect();
+                own.shuffle(&mut rng);
+                for (k, it) in own.iter().take(4).enumerate() {
+                    evs.push(json!({ "type": "ITEM_PURCHASED", "participantId": pid, "itemId": it, "timestamp": 400_000 + k as i64 * 300_000 }));
+                }
+            }
+            // kills de voie : 0 a 3 par voie, 2 a 8 sources de degats
+            for i in 0..5i64 {
+                for _ in 0..rng.gen_range(0..=3) {
+                    let (k, v) = if rng.gen_bool(0.5) { (i + 1, i + 6) } else { (i + 6, i + 1) };
+                    let dr: Vec<Value> = (0..rng.gen_range(2..=8)).map(|_| json!({ "participantId": k, "basic": rng.gen_bool(0.4), "spellName": "X", "magicDamage": rng.gen_range(50..300) })).collect();
+                    evs.push(json!({ "type": "CHAMPION_KILL", "killerId": k, "victimId": v, "timestamp": rng.gen_range(90_000..900_000), "victimDamageReceived": dr }));
+                }
+            }
+            let mut frames: Vec<Value> = (0..21).map(|_| json!({ "events": [], "participantFrames": {} })).collect();
+            for e in evs {
+                let m = ((vi(&e, "timestamp") / 60_000) as usize).min(20);
+                frames[m]["events"].as_array_mut().unwrap().push(e);
+            }
+            for f in frames.iter_mut() {
+                for pid in 1..=10 {
+                    f["participantFrames"][pid.to_string()] = json!({ "totalGold": rng.gen_range(500..9000), "level": 6 });
+                }
+            }
+            let tier = if rng.gen_bool(0.78) { "DIAMOND" } else { "GOLD" };
+            let g = json!({ "queueId": 420, "gameDuration": 1800, "gameVersion": "16.24.1", "participants": ps, "teams": [] });
+            assert!(CS_process(&mut st, &g, tier));
+            let s = &mut st;
+            band_tl(band_mut(&mut s.db, &g, tier).unwrap(), &g, &json!({ "frames": frames }), &full);
+        }
+        let (mut duo, mut bot, mut mu_new, mut mu_all, mut cp, mut paths, mut hi, mut total) = (0, 0, 0, 0, 0, 0, 0, 0);
+        for b in st.db.buckets["16.24"].bands.values() {
+            total += serde_json::to_string(b).unwrap().len();
+            duo += serde_json::to_string(&b.duos).unwrap().len();
+            bot += serde_json::to_string(&b.bot).unwrap().len();
+            for c in b.champs.values() {
+                for r in c.rb.values() {
+                    cp += serde_json::to_string(&r.cp).unwrap().len();
+                    paths += serde_json::to_string(&r.paths).unwrap().len();
+                    for w in [&r.hi, &r.hc].into_iter().filter(|w| w.g > 0) {
+                        hi += serde_json::to_string(w).unwrap().len() + 6; // ,"hi":
+                    }
+                    for m in r.mu.values() {
+                        let all = serde_json::to_string(m).unwrap().len();
+                        let mut m0 = m.clone();
+                        (m0.kw_lv, m0.kl_lv, m0.kb_w, m0.kb_l, m0.ke_w, m0.ke_l) = (vec![], vec![], 0, 0, 0, 0);
+                        mu_all += all;
+                        mu_new += all - serde_json::to_string(&m0).unwrap().len();
+                    }
+                }
+            }
+        }
+        let hist =serde_json::to_string(&st.db.hist).unwrap().len();
+        let real_b = serde_json::to_string(&real.buckets[&real.patch]).unwrap().len();
+        let real_n = real.buckets[&real.patch].matches.max(1) as usize;
+        println!("10k parties synthetiques : seau {total} o (synthetique, objets/runes absents)");
+        println!("vrai seau {} : {} o pour {} parties = {} o par 10k", real.patch, real_b, real_n, real_b * 10_000 / real_n);
+        println!("duos {duo} | 2v2 {bot} | mu nouveaux champs {mu_new} (sur {mu_all}) | cp {cp} (paths synthetiques {paths}) | hi/hc {hi} | hist (1 patch) {hist}");
+        println!("cles : duos {} | 2v2 {}", st.db.buckets["16.24"].bands.values().map(|b| b.duos.values().map(|m| m.len()).sum::<usize>()).sum::<usize>(), st.db.buckets["16.24"].bands.values().map(|b| b.bot.len()).sum::<usize>());
     }
 
     #[allow(non_snake_case)]

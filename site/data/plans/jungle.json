@@ -1,0 +1,4037 @@
+{
+ "role": "JUNGLE",
+ "pairs": {
+  "Graves|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin prend la main au niveau 3 par les ganks, puis Graves reprend tout à partir du milieu de partie. En fin de partie, Graves fait 69 % des kills entre vous deux et mène de 1 040 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Personne ne gagne l'invade. En Graves, garde tes tirs pour après le dash de Lee Sin."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin passe devant en kills. En Lee Sin, cherche un gank niveau 3 et lis le chemin de Graves pour contre-ganker au lieu d'entrer chez lui."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Un Q de Graves bien placé suivi de son R peut presque tuer Lee Sin d'un coup, alors Lee esquive le Q et kite."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant (56 % des kills entre vous aux niveaux 11-13). En Lee Sin, sans priorité sur tes lanes, ne force pas le drake."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Avec ses objets de critique et de résistances, il encaisse et tue en quelques tirs."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Garde ton E pour esquiver le Q de Lee Sin, il ne peut plus te suivre.",
+      "Encaisse son niveau 3 en restant près de tes lanes, ton avance arrive avec les objets.",
+      "Au niveau 6, Q puis R sur Lee Sin isolé : il tombe presque d'un coup."
+     ],
+     "LeeSin": [
+      "Attends que Graves utilise son E avant de lancer ton Q.",
+      "Fais ta différence au niveau 3 par les ganks et convertis-la en drakes avant 20 minutes.",
+      "Prends des Bottes d'acier renforcées contre ses dégâts physiques."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin takes control at level 3 through ganks, then Graves takes everything back from mid game on. By late game Graves lands 69% of the kills between you and sits 1,040 gold ahead at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Nobody wins the invade. As Graves, hold your shots until Lee Sin has used his dash."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin pulls ahead in kills. As Lee, look for a level 3 gank and track Graves to counter-gank instead of walking into his jungle."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. One clean Graves Q into R can nearly one-shot Lee Sin, so Lee has to dodge the Q and kite."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead with 56% of the kills between you at levels 11-13. As Lee, don't force drake without lane priority."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves takes over. Once he has crit and resist items, he soaks damage and kills in a few shots."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Save your E to sidestep Lee Sin's Q and he can't follow you.",
+      "Ride out his level 3 near your lanes, your lead comes with items.",
+      "At level 6, Q into R on an isolated Lee Sin nearly kills him outright."
+     ],
+     "LeeSin": [
+      "Wait for Graves to burn his E before you throw your Q.",
+      "Win the game at level 3 with ganks and cash it into drakes before 20 minutes.",
+      "Buy Plated Steelcaps against his physical damage."
+     ]
+    }
+   }
+  },
+  "JarvanIV|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin tient ce duel du niveau 3 jusqu'au milieu de partie et reste devant en or toute la partie. Jarvan IV ne revient à égalité qu'en fin de partie, en combat d'équipe.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal à l'invade. En Jarvan IV, n'offre pas de duel et sécurise ton clear."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin prend l'avantage (56,5 % des kills entre vous). En Lee Sin, joue agressif et sors du combo E puis Q de Jarvan avec un W sur une ward."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste favori. En Jarvan IV, ton R ne sert que si le Flash de la cible est tombé."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin, qui mène de 184 d'or à 15 minutes. En Jarvan IV, joue les combats à plusieurs autour des objectifs, pas le duel."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. Jarvan IV rattrape son retard en ouvrant les combats d'équipe."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Ne prends pas de duel avant 20 minutes, sécurise tes camps.",
+      "Lance ton combo E puis Q seulement quand Lee Sin a utilisé son W.",
+      "Prends des Bottes d'acier renforcées et un Couperet noir."
+     ],
+     "LeeSin": [
+      "Garde ton W pour sauter hors du drapeau de Jarvan.",
+      "Joue agressif dès le niveau 3, c'est ta meilleure fenêtre.",
+      "Convertis ton or d'avance en drakes avant qu'il rattrape en combat d'équipe."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin owns this from level 3 through mid game and stays ahead in gold the whole way. Jarvan IV only gets back to even in late-game teamfights.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even at the invade. As Jarvan IV, don't offer a duel and secure your clear."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin takes over with 56.5% of the kills between you. As Lee, play aggressive and step out of Jarvan's E into Q with a W to a ward."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Lee Sin still has the edge. As Jarvan, your R only lands a kill once the target's Flash is down."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin, 184 gold up at 15 minutes. As Jarvan, play group fights around objectives, never the 1v1."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. Jarvan IV catches up by starting teamfights."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Skip duels before 20 minutes and protect your camps.",
+      "Only throw E into Q once Lee Sin has used his W.",
+      "Build Plated Steelcaps and Black Cleaver."
+     ],
+     "LeeSin": [
+      "Keep your W to hop out of Jarvan's flag.",
+      "Go aggressive from level 3, it is your best window.",
+      "Turn your gold lead into drakes before he catches up in teamfights."
+     ]
+    }
+   }
+  },
+  "LeeSin|Viego": {
+   "fr": {
+    "lead": "Lee Sin gagne les combats au niveau 3 puis vers les niveaux 9-10, mais Viego farme mieux. À 25 minutes, Viego mène de 409 d'or et les combats entre vous sont à égalité.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Viego, n'accepte pas de combat tôt, farme et accumule."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin prend 56 % des kills entre vous. En Lee Sin, gank tôt et cherche le premier sang."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. En Lee Sin, évite les escarmouches longues à plusieurs : chaque kill rend des PV à Viego et lui donne le kit de sa victime."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin repasse devant aux niveaux 9-10. Frappe sur une cible isolée et sors avant que Viego possède quelqu'un."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal en combats, mais Viego a l'or. En Lee Sin, finis la partie avant ce point."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Ton niveau 3 est ta meilleure fenêtre, utilise-le pour ganker.",
+      "Tue Viego en premier dans une escarmouche, sinon il enchaîne les possessions.",
+      "Prends des Bottes d'acier renforcées."
+     ],
+     "Viego": [
+      "Farme tôt au lieu de chercher Lee Sin.",
+      "Rejoins les combats à plusieurs où tu peux enchaîner les possessions.",
+      "Ton or d'avance après 15 minutes doit devenir des objectifs."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin wins the fights at level 3 and again around levels 9-10, but Viego farms better. At 25 minutes Viego is 409 gold ahead and the fights between you are a coin flip.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Viego, turn down early fights and stack farm."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin takes 56% of the kills between you. As Lee, gank early and go for first blood."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. As Lee, avoid long multi-person skirmishes: each kill heals Viego and hands him his victim's kit."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin edges ahead again at levels 9-10. Hit an isolated target and leave before Viego possesses anyone."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Fights are even, but Viego has the gold. As Lee, close the game before this point."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Level 3 is your best window, spend it ganking.",
+      "Kill Viego first in a skirmish or he chains possessions.",
+      "Build Plated Steelcaps."
+     ],
+     "Viego": [
+      "Farm early rather than chasing Lee Sin.",
+      "Join group fights where you can chain possessions.",
+      "Turn your gold lead after 15 minutes into objectives."
+     ]
+    }
+   }
+  },
+  "LeeSin|MasterYi": {
+   "fr": {
+    "lead": "Lee Sin doit encaisser son avance avant le niveau 6 de Maître Yi. Il fait 58 % des kills entre vous aux niveaux 3-5, puis Yi passe devant en or vers 20 minutes et gagne la fin de partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Lee Sin, entre dans la jungle de Yi et casse son clear dans les premières minutes."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin est au plus fort quand Yi est au plus faible. Gank, envahis, prends son scuttle."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. En Lee Sin, garde ton R pour interrompre le W de Yi avant d'enchaîner tes sorts."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal en kills, mais Yi rattrape l'or à 20 minutes. En Lee Sin, transforme ton avance en drakes et en larves."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "MasterYi",
+      "text": "Maître Yi gagne. En Lee Sin, attends qu'il engage puis éjecte-le du combat avec ton R pour lui refuser les remises à zéro."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Envahis Yi tôt, il ne peut pas te battre avant le niveau 6.",
+      "Garde ton R pour le sortir du combat, pas pour un kill.",
+      "Prends des Bottes d'acier renforcées."
+     ],
+     "MasterYi": [
+      "Clear vite jusqu'au 6 et évite Lee Sin avant.",
+      "N'entre en combat qu'après que Lee Sin a utilisé son R sur quelqu'un d'autre.",
+      "Wards tes camps profonds en début de partie."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin has to cash in before Master Yi hits level 6. He gets 58% of the kills between you at levels 3-5, then Yi overtakes in gold around 20 minutes and wins the late game.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Lee, walk into Yi's jungle and wreck his clear in the first minutes."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin is at his strongest while Yi is at his weakest. Gank, invade, take his scuttle."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. As Lee, save your R to interrupt Yi's W before you dump your spells."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Kills are even, but Yi catches up in gold by 20 minutes. As Lee, turn your lead into drakes and grubs."
+     },
+     {
+      "at": "Late game",
+      "fav": "MasterYi",
+      "text": "Master Yi wins. As Lee, wait for him to dive in, then kick him out of the fight to deny his resets."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Invade Yi early, he can't beat you before level 6.",
+      "Hold your R to kick him out of fights, not to secure a kill.",
+      "Build Plated Steelcaps."
+     ],
+     "MasterYi": [
+      "Clear fast to 6 and stay away from Lee Sin until then.",
+      "Only commit once Lee Sin has used his R on someone else.",
+      "Ward your deep camps early."
+     ]
+    }
+   }
+  },
+  "LeeSin|Sylas": {
+   "fr": {
+    "lead": "Lee Sin gagne l'invade (63,5 % des kills entre vous) parce que Sylas peine à nettoyer sa jungle sans perdre de PV. Sylas revient à égalité au niveau 6, mais Lee garde un peu d'or d'avance toute la partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. En Lee Sin, envahis pour freiner le clear de Sylas."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. En Sylas, cherche un niveau 3 rapide et un gank sur une lane poussée."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Sylas peut voler le R de Lee Sin et éjecter un allié de Lee vers sa propre équipe."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal, Lee garde environ 100 d'or d'avance. En Lee Sin, joue les objectifs plutôt que le duel."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin repasse devant en kills (55 %). Garde tes résistances magiques à jour."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Envahis Sylas tôt, son clear lui coûte trop de PV.",
+      "Prends des Sandales de Mercure et une Gueule de Malmortius contre ses dégâts magiques.",
+      "Après le 6, méfie-toi de ton propre R volé."
+     ],
+     "Sylas": [
+      "Fais un niveau 3 rapide et gank une lane poussée.",
+      "Au 6, vole le R de Lee Sin pour renvoyer un de ses alliés dans ton équipe.",
+      "Évite les invades, tu perds les combats tôt."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin wins the invade with 63.5% of the kills between you, because Sylas can't clear his camps without bleeding HP. Sylas gets back to even at level 6, but Lee keeps a small gold lead all game.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. As Lee, invade to slow down Sylas's clear."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. As Sylas, rush level 3 and gank a pushed lane."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Sylas can steal Lee Sin's R and kick one of Lee's allies into his own team."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Even, with Lee about 100 gold up. As Lee, play objectives rather than the duel."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin edges ahead again with 55% of the kills. Keep your magic resist up to date."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Invade Sylas early, his clear costs him too much HP.",
+      "Buy Mercury's Treads and Maw of Malmortius against his magic damage.",
+      "After level 6, watch out for your own stolen R."
+     ],
+     "Sylas": [
+      "Rush level 3 and gank a pushed lane.",
+      "At 6, steal Lee Sin's R and kick one of his allies into your team.",
+      "Avoid invades, you lose early fights."
+     ]
+    }
+   }
+  },
+  "LeeSin|Vi": {
+   "fr": {
+    "lead": "Un des duels les plus nets de Lee Sin : il prend 64 % des kills entre vous aux niveaux 1-2 et mène de 315 d'or à 15 minutes. Vi ne revient à égalité qu'aux niveaux 11-13.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin gagne. En Vi, protège tes entrées de jungle avec des wards dès le début."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant (61 %). En Vi, attends-toi à un gank ou une invasion de Lee dès le niveau 3."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Encore Lee Sin, même si Vi obtient un R à cible verrouillée qui fiabilise ses ganks. En Lee Sin, provoque un maximum de combats avant ce niveau."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin garde l'avantage aux niveaux 9-10. En Vi, joue les ganks sur un carry sans Flash."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste légèrement devant (53 %). Garde ton or d'avance sur des objectifs."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Envahis Vi tôt, elle perd presque tous les combats avant le 6.",
+      "Multiplie les combats avant son R.",
+      "Prends des Bottes d'acier renforcées et un Couperet noir."
+     ],
+     "Vi": [
+      "Pose des wards sur tes entrées de jungle dès le niveau 1.",
+      "Évite les invasions sans priorité sur tes lanes.",
+      "Garde ton R pour un carry dont le Flash est tombé."
+     ]
+    }
+   },
+   "en": {
+    "lead": "One of Lee Sin's cleanest matchups: he takes 64% of the kills between you at levels 1-2 and leads by 315 gold at 15 minutes. Vi only reaches even at levels 11-13.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin wins. As Vi, ward your jungle entrances from the start."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 61%. As Vi, expect a gank or an invade from Lee at level 3."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin, even as Vi gets a lock-on R that makes her ganks reliable. As Lee, force as many fights as you can before this level."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin keeps the edge at levels 9-10. As Vi, gank onto a carry with no Flash."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays slightly ahead at 53%. Spend your gold lead on objectives."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Invade Vi early, she loses nearly every fight before 6.",
+      "Force fights before her R comes online.",
+      "Build Plated Steelcaps and Black Cleaver."
+     ],
+     "Vi": [
+      "Ward your jungle entrances from level 1.",
+      "Skip invades without lane priority.",
+      "Save your R for a carry whose Flash is down."
+     ]
+    }
+   }
+  },
+  "LeeSin|Naafiri": {
+   "fr": {
+    "lead": "Rare pour Lee Sin : Naafiri le bat à son propre jeu tôt, avec 59,5 % des kills entre vous aux niveaux 1-2. Lee revient à égalité au niveau 6, puis Naafiri reprend la main et mène de 473 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Naafiri",
+      "text": "Naafiri gagne. En Lee Sin, n'envahis pas sans tes lanes."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Naafiri",
+      "text": "Naafiri reste devant. En Lee Sin, joue avec une lane qui a du contrôle, Naafiri n'en a presque pas pour verrouiller un gank."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Naafiri obtient vitesse et bouclier avec son R et devient une menace de gank."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Naafiri",
+      "text": "Naafiri repasse devant (58 % aux niveaux 11-13). En Lee Sin, prends tes objectifs tant que l'or est encore proche."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Naafiri",
+      "text": "Naafiri garde l'avantage. Elle prend ses duels sur ses pics d'objets."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Ne prends pas l'invade seul, elle gagne les premiers combats.",
+      "Prends des Bottes d'acier renforcées contre ses dégâts physiques.",
+      "Gank avec les lanes qui ont du contrôle."
+     ],
+     "Naafiri": [
+      "Accepte les combats tôt, tu les gagnes.",
+      "Utilise ton R au 6 pour traquer une cible blessée.",
+      "Farme entre deux combats, ton or d'avance arrive après 15 minutes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "A rare one for Lee Sin: Naafiri beats him at his own early game with 59.5% of the kills between you at levels 1-2. Lee gets back to even at level 6, then Naafiri takes over and leads by 473 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Naafiri",
+      "text": "Naafiri wins. As Lee, don't invade without your lanes."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Naafiri",
+      "text": "Naafiri stays ahead. As Lee, gank with a lane that has crowd control, since Naafiri has almost none to lock a gank."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Naafiri's R gives her speed and a shield and turns her into a gank threat."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Naafiri",
+      "text": "Naafiri pulls ahead again with 58% at levels 11-13. As Lee, take objectives while gold is still close."
+     },
+     {
+      "at": "Late game",
+      "fav": "Naafiri",
+      "text": "Naafiri keeps the edge and takes her duels on item spikes."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Don't take the invade alone, she wins the first fights.",
+      "Build Plated Steelcaps against her physical damage.",
+      "Gank lanes that bring crowd control."
+     ],
+     "Naafiri": [
+      "Take early fights, you win them.",
+      "Use your R at 6 to hunt a wounded target.",
+      "Farm between fights, your gold lead shows up after 15 minutes."
+     ]
+    }
+   }
+  },
+  "Khazix|LeeSin": {
+   "fr": {
+    "lead": "Kha'Zix gagne l'invade avec 63 % des kills entre vous et en fait une avance d'or qui ne cesse de grandir : 345 à 15 minutes, 773 à 25. Lee Sin tient les combats du milieu de partie seulement près de ses alliés.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix domine. Il frappe très fort une cible isolée, alors Lee ne se bat pas seul dans sa jungle."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Lee Sin, combats près de tes alliés ou des sbires, et un W sur un allié te retire l'isolement."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Kha'Zix fait évoluer son premier sort et gagne un gros pic."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Toujours égal. En Kha'Zix, joue hors de vision et cherche Lee seul."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Khazix",
+      "text": "Kha'Zix repasse devant (57 %). Son avance d'or se voit dans les duels."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Envahis tôt, Lee Sin perd les combats isolés.",
+      "Joue hors de vision pour recharger ton passif.",
+      "Attaque quand Lee n'a aucun allié à portée de W."
+     ],
+     "LeeSin": [
+      "Ne te bats jamais seul contre lui, reste près d'un allié ou des sbires.",
+      "Garde ton W pour sauter sur un allié et casser l'isolement.",
+      "Joue les objectifs à plusieurs pour compenser son or d'avance."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kha'Zix wins the invade with 63% of the kills between you and turns it into a gold lead that keeps growing: 345 at 15 minutes, 773 at 25. Lee Sin only holds mid-game fights when he stays near his allies.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix dominates. He hits an isolated target very hard, so Lee shouldn't fight alone in his jungle."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Lee, fight near allies or minions, and a W onto an ally removes isolation."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Kha'Zix evolves his first spell and hits a big spike."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Still even. As Kha'Zix, play out of vision and look for Lee alone."
+     },
+     {
+      "at": "Late game",
+      "fav": "Khazix",
+      "text": "Kha'Zix pulls ahead again at 57%. His gold lead shows in the duels."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Invade early, Lee Sin loses isolated fights.",
+      "Play out of vision to recharge your passive.",
+      "Strike when Lee has no ally in W range."
+     ],
+     "LeeSin": [
+      "Never fight him alone, stay near an ally or minions.",
+      "Keep your W to jump to an ally and break isolation.",
+      "Take objectives as a group to offset his gold lead."
+     ]
+    }
+   }
+  },
+  "Graves|Viego": {
+   "fr": {
+    "lead": "Viego gagne tous les paliers de kills jusqu'au milieu de partie, en commençant par 60 % aux niveaux 1-2. Graves bascule seulement en fin de partie, avec 56 % des kills et 337 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Viego",
+      "text": "Viego gagne l'invade. En Graves, commence plutôt par le familier Scorchclaw et farme."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Viego",
+      "text": "Viego reste devant. En Graves, finis tes combats vite avant que Viego possède un allié mort."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Viego",
+      "text": "Toujours Viego. En Graves, garde ton E pour sortir dès qu'il récupère un kit."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Viego garde l'avantage aux niveaux 9-10. L'or reste à égalité jusqu'à 15 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant. Ses objets lui donnent enfin le dessus."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Garde ton E pour te dégager quand Viego possède quelqu'un.",
+      "Prends des Bottes d'acier renforcées.",
+      "Farme jusqu'à tes objets, ta fin de partie est meilleure."
+     ],
+     "Viego": [
+      "Envahis Graves tôt, tu gagnes les premiers combats.",
+      "Cherche les escarmouches à plusieurs pour enchaîner les possessions.",
+      "Ferme la partie avant 25 minutes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viego wins every kill bracket up to mid game, starting with 60% at levels 1-2. Graves only flips it in late game, with 56% of the kills and a 337 gold lead at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Viego",
+      "text": "Viego wins the invade. As Graves, start Scorchclaw Pup and farm instead."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Viego",
+      "text": "Viego stays ahead. As Graves, end fights quickly before Viego possesses a dead ally."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Viego",
+      "text": "Still Viego. As Graves, keep your E to get out the moment he picks up a kit."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Viego keeps the edge at levels 9-10. Gold stays level through 15 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead. His items finally give him the upper hand."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Hold your E to escape when Viego possesses someone.",
+      "Build Plated Steelcaps.",
+      "Farm up to your items, your late game is better."
+     ],
+     "Viego": [
+      "Invade Graves early, you win the first fights.",
+      "Look for multi-person skirmishes to chain possessions.",
+      "Close the game before 25 minutes."
+     ]
+    }
+   }
+  },
+  "Graves|MasterYi": {
+   "fr": {
+    "lead": "Égal au départ, et la seule fenêtre de Maître Yi est le niveau 6, quand son R arrive. Ensuite Graves s'envole : 60 % des kills entre vous en fin de partie et 427 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Graves, envahis Yi et force les combats pour l'empêcher de grandir."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Toujours égal. En Graves, vole ses camps et son scuttle."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "MasterYi",
+      "text": "Maître Yi gagne ce palier (54 % des kills). En Graves, quand Yi arrive avec son Q, pose ton W sur toi pour réduire sa vision."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal en kills, Graves reste devant en or. Prends les drakes pendant que Yi farme."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Yi n'a pas de réponse à son avance d'or."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Envahis Yi tôt et vole ses camps.",
+      "Pose ton W sur toi quand Yi lance son Q.",
+      "Contre lui, Jeu de jambes et des Bottes d'acier renforcées marchent bien."
+     ],
+     "MasterYi": [
+      "Ward tes camps profonds, Graves veut te les voler.",
+      "Joue ton pic au niveau 6, c'est ton palier.",
+      "Danse de la mort et Bottes d'acier renforcées réduisent ses dégâts."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Even at the start, and Master Yi's only window is level 6, when his R comes online. After that Graves runs away with it: 60% of the kills between you in late game and 427 gold up at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Graves, invade Yi and force fights to keep him from scaling."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Still even. As Graves, steal his camps and his scuttle."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "MasterYi",
+      "text": "Master Yi wins this bracket with 54% of the kills. As Graves, when Yi comes in with his Q, drop your W on yourself to cut his vision."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Kills are even and Graves stays ahead in gold. Take drakes while Yi farms."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates. Yi has no answer to his gold lead."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Invade Yi early and steal his camps.",
+      "Drop your W on yourself when Yi uses Q.",
+      "Fleet Footwork and Plated Steelcaps work well here."
+     ],
+     "MasterYi": [
+      "Ward your deep camps, Graves wants them.",
+      "Play your level 6 spike, it is your bracket.",
+      "Death's Dance and Plated Steelcaps blunt his damage."
+     ]
+    }
+   }
+  },
+  "LeeSin|Qiyana": {
+   "fr": {
+    "lead": "Deux courses différentes : Lee Sin gagne les combats entre vous (64,5 % des kills aux niveaux 1-2, 59 % en fin de partie) tandis que Qiyana gagne le farm, avec 942 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. Envahis Qiyana et force le combat."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant (56,5 %). Ton Q révèle Qiyana même cachée dans l'herbe, ce qui lui retire son angle d'approche."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Qiyana obtient un R qui peut tuer un carry si elle le projette contre un mur."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal en kills, mais Qiyana creuse l'écart d'or. En Lee Sin, joue les objectifs avec tes lanes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reprend les duels (59 %). Garde le contact avec ton équipe pour qu'elle suive."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Lance ton Q sur l'herbe où elle se cache, il la révèle.",
+      "Prends des Bottes d'acier renforcées et le fragment de PV fixe.",
+      "Transforme chaque kill en objectif, elle farme plus vite que toi."
+     ],
+     "Qiyana": [
+      "Évite Lee Sin tôt et farme, ton or d'avance arrive vers 10 minutes.",
+      "Au 6, cherche un carry près d'un mur pour ton R.",
+      "Engage depuis le brouillard en Flash, pas de face."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Two separate races: Lee Sin wins the fights between you (64.5% of the kills at levels 1-2, 59% in late game) while Qiyana wins the farm and leads by 942 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. Invade Qiyana and force the fight."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 56.5%. Your Q reveals Qiyana even while she hides in grass, which takes away her angle."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Qiyana gets an R that can kill a carry if she slams it into a wall."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Kills are even, but Qiyana widens the gold gap. As Lee, play objectives with your lanes."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin wins the duels again at 59%. Stay close to your team so they can follow up."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Throw your Q into the grass she hides in, it reveals her.",
+      "Build Plated Steelcaps and the flat HP shard.",
+      "Turn every kill into an objective, she farms faster than you."
+     ],
+     "Qiyana": [
+      "Avoid Lee Sin early and farm, your gold lead shows up around 10 minutes.",
+      "At 6, look for a carry near a wall for your R.",
+      "Engage from fog with Flash, never head-on."
+     ]
+    }
+   }
+  },
+  "Graves|JarvanIV": {
+   "fr": {
+    "lead": "Graves gagne l'invade, Jarvan IV frappe au niveau 3 par les ganks, puis la vitesse de clear de Graves décide tout. À 25 minutes, Graves mène de 1 054 d'or et fait 68 % des kills entre vous.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Graves",
+      "text": "Graves gagne l'invade (55 %). En Jarvan IV, ne conteste pas ses camps au niveau 1."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "JarvanIV",
+      "text": "Jarvan IV prend 57 % des kills. En Jarvan IV, force les combats tôt, c'est ta fenêtre."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. En Graves, garde ton E pour sortir du combo drapeau puis Q de Jarvan."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant (59 %). Il creuse un gros écart de niveaux grâce à son clear."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine et Jarvan n'a plus de duel à prendre."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Garde ton E pour le combo E puis Q de Jarvan.",
+      "Farme vite après son niveau 3, l'écart de niveaux fait le reste.",
+      "Jeu de jambes marche aussi bien que Moisson noire ici."
+     ],
+     "JarvanIV": [
+      "Force les combats avant 15 minutes, après Graves te dépasse.",
+      "Gank niveau 3 sur une lane immobile.",
+      "Utilise ton R seulement quand le Flash de la cible est tombé."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Graves wins the invade, Jarvan IV hits back at level 3 through ganks, then Graves's clear speed settles it. At 25 minutes Graves leads by 1,054 gold and lands 68% of the kills between you.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Graves",
+      "text": "Graves wins the invade at 55%. As Jarvan, don't contest his camps at level 1."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "JarvanIV",
+      "text": "Jarvan IV takes 57% of the kills. As Jarvan, force early fights, this is your window."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. As Graves, keep your E to escape Jarvan's flag into Q combo."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead at 59%. His clear opens a big level gap."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates and Jarvan has no duel left to take."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Keep your E for Jarvan's E into Q.",
+      "Farm fast after his level 3, the level gap does the rest.",
+      "Fleet Footwork works as well as Dark Harvest here."
+     ],
+     "JarvanIV": [
+      "Force fights before 15 minutes, Graves outscales you after.",
+      "Gank an immobile lane at level 3.",
+      "Only use your R once the target's Flash is down."
+     ]
+    }
+   }
+  },
+  "LeeSin|MonkeyKing": {
+   "fr": {
+    "lead": "Lee Sin gagne l'or (245 d'avance à 15 minutes), mais Wukong gagne plus de combats entre vous aux niveaux 1-2 et au milieu de partie. Ce duel se joue autour du R de Wukong.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "MonkeyKing",
+      "text": "Wukong prend un peu plus de kills (53 %). En Lee Sin, n'engage pas un duel à l'aveugle."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Lee Sin, le W de Wukong crée un leurre : si tu lances ton Q avant ce W, le vrai reste marqué. Anticipe au lieu de réagir."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Le R de Wukong transforme ses ganks et ses combats autour des drakes."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "MonkeyKing",
+      "text": "Wukong passe devant (54 % aux niveaux 11-13). En Lee Sin, ne combats pas tant que son R est disponible."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. En Lee Sin, utilise ton or d'avance sur des objets de résistance."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Lance ton Q avant son W pour marquer le vrai Wukong.",
+      "Prends des Bottes d'acier renforcées.",
+      "Engage quand son R est en recharge."
+     ],
+     "MonkeyKing": [
+      "Garde ton R pour les combats d'objectifs, pas pour un gank seul.",
+      "Utilise ton W pour faire rater le Q de Lee Sin.",
+      "Tes alliés doivent suivre pour finir la cible."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin wins the gold race (245 up at 15 minutes), but Wukong wins more of the fights between you at levels 1-2 and in mid game. This one is played around Wukong's R.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "MonkeyKing",
+      "text": "Wukong takes slightly more kills at 53%. As Lee, don't go into a blind duel."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Lee, Wukong's W spawns a decoy: throw your Q before that W and the real one stays marked. Anticipate rather than react."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Wukong's R changes his ganks and his fights around drakes."
+     },
+     {
+      "at": "Mid game",
+      "fav": "MonkeyKing",
+      "text": "Wukong pulls ahead with 54% at levels 11-13. As Lee, don't fight while his R is up."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. As Lee, put your gold lead into resist items."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Throw your Q before his W to mark the real Wukong.",
+      "Build Plated Steelcaps.",
+      "Engage while his R is on cooldown."
+     ],
+     "MonkeyKing": [
+      "Save your R for objective fights, not a solo gank.",
+      "Use your W to make Lee Sin's Q miss.",
+      "Your allies need to follow up to finish the target."
+     ]
+    }
+   }
+  },
+  "Jayce|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin fait 70 % des kills entre vous aux niveaux 1-2 contre un Jayce faible jusqu'au niveau 3 et dépendant du buff bleu. Jayce ne gagne qu'en fin de partie, avec 1 104 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin écrase l'invade. En Lee Sin, prends le buff bleu de Jayce ou son premier scuttle."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste favori (61 %). En Jayce, évite les escarmouches et farme."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. En Jayce, ton poke Q puis E use avant les objectifs, sers-t'en de loin."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin garde l'avantage en kills, mais Jayce est déjà 305 d'or devant à 15 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Jayce",
+      "text": "Jayce passe devant (58 %). Son avance de farm devient des duels gagnés."
+     }
+    ],
+    "tips": {
+     "Jayce": [
+      "Ne prends aucun combat avant le niveau 6.",
+      "Protège ton buff bleu, ton mana en dépend.",
+      "Une page Domination avec Impact soudain marche mieux contre lui."
+     ],
+     "LeeSin": [
+      "Envahis Jayce aux niveaux 1-3, c'est sa pire fenêtre.",
+      "Vole son scuttle et son buff bleu.",
+      "Ferme la partie avant 25 minutes, son farm te rattrape."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin lands 70% of the kills between you at levels 1-2 against a Jayce who is weak until level 3 and leans on his blue buff. Jayce only wins the late game, sitting 1,104 gold ahead at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin crushes the invade. As Lee, take Jayce's blue buff or his first scuttle."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 61%. As Jayce, skip skirmishes and farm."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. As Jayce, your Q into E poke softens targets before objectives, use it from range."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin keeps the kill lead, but Jayce is already 305 gold up at 15 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Jayce",
+      "text": "Jayce pulls ahead at 58%. His farm lead turns into won duels."
+     }
+    ],
+    "tips": {
+     "Jayce": [
+      "Take no fights before level 6.",
+      "Guard your blue buff, your mana depends on it.",
+      "A Domination page with Sudden Impact does better against him."
+     ],
+     "LeeSin": [
+      "Invade Jayce at levels 1-3, it is his worst window.",
+      "Steal his scuttle and his blue buff.",
+      "Close the game before 25 minutes, his farm catches up."
+     ]
+    }
+   }
+  },
+  "LeeSin|Nocturne": {
+   "fr": {
+    "lead": "Nocturne gagne les combats des niveaux 1-2 (61,5 % des kills entre vous), puis Lee Sin prend le dessus à partir du milieu de partie. L'or reste proche toute la partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne gagne. Il doit lancer l'attaque lui-même et poser tout son combo avant que Lee réagisse."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Lee Sin, son W bloque ton Q : fais-le sortir avant de lancer ta vague sonique."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Le R de Nocturne lui ouvre des ganks sur toute la carte, alors Lee couvre ses lanes."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin passe devant (55 % aux niveaux 9-10). Cherche Nocturne une fois son W utilisé."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste favori (58 %)."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Fais sortir son W avant ton Q.",
+      "Prends des Sandales de Mercure, Éclipse, Danse de la mort et Couperet noir.",
+      "Préviens tes lanes quand il atteint le 6."
+     ],
+     "Nocturne": [
+      "Ouvre le combat toi-même aux niveaux 1-2 et pose tout ton combo.",
+      "Garde ton W pour le Q de Lee Sin.",
+      "Joue ton R sur une lane basse en PV plutôt que contre Lee."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Nocturne wins the level 1-2 fights with 61.5% of the kills between you, then Lee Sin takes over from mid game on. Gold stays close the whole game.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne wins. He has to start the fight himself and land his full combo before Lee reacts."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Lee, his W blocks your Q, so bait it out before you throw Sonic Wave."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Nocturne's R opens ganks across the map, so Lee covers his lanes."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin pulls ahead with 55% at levels 9-10. Go for Nocturne once his W is down."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 58%."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Bait his W before your Q.",
+      "Build Mercury's Treads, Eclipse, Death's Dance and Black Cleaver.",
+      "Warn your lanes when he hits 6."
+     ],
+     "Nocturne": [
+      "Start the fight yourself at levels 1-2 and land your full combo.",
+      "Keep your W for Lee Sin's Q.",
+      "Use your R on a low lane rather than on Lee."
+     ]
+    }
+   }
+  },
+  "Graves|Khazix": {
+   "fr": {
+    "lead": "Kha'Zix gagne chaque combat jusqu'au milieu de partie, avec un sommet à 60 % des kills entre vous aux niveaux 6-8 quand sa première évolution arrive. Graves ne bascule qu'aux niveaux 14-18 (61 %).",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix gagne (60 %). En Graves, commence par le familier Scorchclaw avec une ward."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix reste devant. Il regarde tes charges d'armure du E avant d'attaquer : peu de charges, il frappe."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix au sommet. Avec l'invisibilité et l'isolement, Graves ne doit jamais se retrouver seul."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Khazix",
+      "text": "Toujours Kha'Zix (57 % aux niveaux 9-10). En Graves, farme près de tes alliés."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant et rattrape l'or à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Garde tes charges d'armure du E pleines quand tu es exposé.",
+      "Ne prends jamais le 1v1 après son niveau 6.",
+      "Prends des Bottes d'acier renforcées."
+     ],
+     "Khazix": [
+      "Compte les charges d'armure de Graves avant d'engager.",
+      "Joue ton niveau 6 pour l'isoler dans sa jungle.",
+      "Termine avant la fin de partie, Graves te dépasse."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kha'Zix wins every fight up to mid game, peaking at 60% of the kills between you at levels 6-8 when his first evolution lands. Graves only flips it at levels 14-18 with 61%.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix wins at 60%. As Graves, start Scorchclaw Pup with a ward."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix stays ahead. He checks your E armor stacks before attacking, and low stacks mean he goes in."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix peaks. With invisibility and isolation, Graves can never be caught alone."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Khazix",
+      "text": "Still Kha'Zix, 57% at levels 9-10. As Graves, farm near your allies."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead and catches up in gold by 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Keep your E armor stacks full when you are exposed.",
+      "Never take the 1v1 after his level 6.",
+      "Build Plated Steelcaps."
+     ],
+     "Khazix": [
+      "Count Graves's armor stacks before you engage.",
+      "Use your level 6 to isolate him in his jungle.",
+      "End before late game, Graves outscales you."
+     ]
+    }
+   }
+  },
+  "LeeSin|Nidalee": {
+   "fr": {
+    "lead": "Le plus serré des duels de Lee Sin : après des niveaux 1-2 qui penchent vers Nidalee (56 % des kills entre vous), chaque palier reste entre 48 et 51 %. La différence se fait au farm, où Nidalee mène de 215 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Nidalee",
+      "text": "Nidalee gagne. Ses pièges et sa lance marquent la cible pour des dégâts bonus, alors Lee évite d'être marqué avant d'engager."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Nidalee, pose tes pièges W dans la jungle de Lee pour suivre son chemin."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. En Nidalee, esquive son Q et kite-le à distance."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal en kills, Nidalee garde l'avance d'or. En Lee Sin, joue les objectifs à plusieurs."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Toujours égal. Le premier qui prend un drake ou le Nashor décide."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Ne laisse pas sa lance ou ses pièges te marquer avant d'engager.",
+      "Prends des Sandales de Mercure contre ses dégâts magiques.",
+      "Cherche-la quand elle vient de rater sa lance."
+     ],
+     "Nidalee": [
+      "Pose tes pièges dans sa jungle pour savoir où il est.",
+      "Esquive son Q et reste à distance.",
+      "Enchaîne les escarmouches et ferme la partie tôt."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin's tightest matchup: after levels 1-2 that lean Nidalee (56% of the kills between you), every bracket sits between 48 and 51%. The difference is farm, where Nidalee leads by 215 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Nidalee",
+      "text": "Nidalee wins. Her traps and spear mark targets for bonus damage, so Lee avoids getting marked before he engages."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Nidalee, place your W traps in Lee's jungle to track his path."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. As Nidalee, dodge his Q and kite him from range."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Kills are even and Nidalee keeps the gold lead. As Lee, play objectives as a group."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Still even. Whoever takes the next drake or Baron decides it."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Don't let her spear or traps mark you before you engage.",
+      "Build Mercury's Treads against her magic damage.",
+      "Jump on her right after she misses a spear."
+     ],
+     "Nidalee": [
+      "Trap his jungle to know where he is.",
+      "Dodge his Q and stay at range.",
+      "Chain skirmishes and close the game early."
+     ]
+    }
+   }
+  },
+  "Kayn|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin domine tant que Kayn n'est pas transformé, avec 64 % des kills entre vous aux niveaux 3-5. Vers 20 minutes, l'or bascule pour Kayn, qui fait ensuite 56 % des kills en fin de partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin gagne (57 %). En Kayn, farme proprement et ne prends pas de retard."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin au sommet. En Lee Sin, force les combats et vole des camps pour retarder la transformation."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. Le R de Kayn lui donne une immunité courte et un finisseur, ses plongées deviennent plus sûres."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant aux niveaux 9-10. En Kayn, passe par les murs pour ganker et évite Lee."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Kayn",
+      "text": "Kayn passe devant (56 %). Transformé, il gagne les combats."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Farme sans combattre Lee avant ta transformation.",
+      "Prends Conquérant plutôt que Moisson noire contre lui.",
+      "Choisis ta forme selon l'équipe adverse : Rhaast contre les mêlées, Ombre contre les distants."
+     ],
+     "LeeSin": [
+      "Envahis Kayn et vole ses camps pour retarder sa transformation.",
+      "Force les combats aux niveaux 3-5, c'est ton meilleur palier.",
+      "Prends les drakes avant 20 minutes, après il te rattrape."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin dominates while Kayn is untransformed, with 64% of the kills between you at levels 3-5. Around 20 minutes gold swings to Kayn, who then lands 56% of the late-game kills.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin wins at 57%. As Kayn, farm cleanly and don't fall behind."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin peaks. As Lee, force fights and steal camps to delay the transformation."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. Kayn's R gives him a short untargetable window and an execute, so his dives get safer."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at levels 9-10. As Kayn, gank through walls and avoid Lee."
+     },
+     {
+      "at": "Late game",
+      "fav": "Kayn",
+      "text": "Kayn pulls ahead at 56%. Once transformed he wins the fights."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Farm and stay away from Lee before you transform.",
+      "Take Conqueror over Dark Harvest in this matchup.",
+      "Pick your form from the enemy team: Rhaast against melees, Shadow Assassin against ranged."
+     ],
+     "LeeSin": [
+      "Invade Kayn and steal camps to delay his transformation.",
+      "Force fights at levels 3-5, it is your best bracket.",
+      "Take drakes before 20 minutes, he catches up after."
+     ]
+    }
+   }
+  },
+  "MasterYi|Viego": {
+   "fr": {
+    "lead": "Maître Yi gagne les escarmouches des niveaux 1-2 (57 %), mais Viego prend 63 % des kills entre vous aux niveaux 3-5 et garde l'avantage jusqu'à une fin de partie redevenue égale. Viego mène de 313 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "MasterYi",
+      "text": "Maître Yi gagne. Yi, cherche le premier sang tôt."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Viego",
+      "text": "Viego reprend la main. Yi, farme et évite les combats autour du scuttle."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Viego",
+      "text": "Toujours Viego (56 %). Yi, n'engage qu'une fois le combat commencé par ton équipe."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Viego reste devant. Yi, attends tes objets avant de chercher le duel."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. Avec Lame d'infini, Yi revient dans les combats."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Joue les niveaux 1-2, c'est ton seul palier gagnant tôt.",
+      "Prends des Jambières du berserker et une Lame d'infini.",
+      "N'ouvre jamais le combat, entre après ton équipe."
+     ],
+     "Viego": [
+      "Évite Yi aux niveaux 1-2, puis prends le combat à partir du niveau 3.",
+      "Cherche les combats à plusieurs où tu enchaînes les possessions.",
+      "Transforme ton avance d'or en drakes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Master Yi wins the level 1-2 skirmishes at 57%, but Viego takes 63% of the kills between you at levels 3-5 and holds the edge until a late game that evens out. Viego leads by 313 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "MasterYi",
+      "text": "Master Yi wins. As Yi, go for first blood early."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Viego",
+      "text": "Viego takes over. As Yi, farm and avoid fights around the scuttle."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Viego",
+      "text": "Still Viego at 56%. As Yi, only commit once your team has started the fight."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Viego stays ahead. As Yi, wait for your items before you look for the duel."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. With Infinity Edge, Yi gets back into fights."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Play levels 1-2, it is your only winning bracket early.",
+      "Build Berserker's Greaves and Infinity Edge.",
+      "Never open the fight, come in after your team."
+     ],
+     "Viego": [
+      "Avoid Yi at levels 1-2, then take the fight from level 3.",
+      "Look for group fights where you chain possessions.",
+      "Turn your gold lead into drakes."
+     ]
+    }
+   }
+  },
+  "LeeSin|XinZhao": {
+   "fr": {
+    "lead": "Lee Sin mène chaque palier jusqu'aux niveaux 11-13, avec un sommet à 58 % des kills entre vous aux niveaux 9-10 et 362 d'or d'avance à 15 minutes. Il gagne en faisant tourner les combats autour des ganks plutôt que du corps à corps.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin gagne (55 %). Évite quand même le troisième coup du Q de Xin Zhao, qui projette en l'air."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant. Xin est très fort aux niveaux 2 et 3 en duel, alors gank au lieu de te battre seul contre lui."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. Utilise ton W sur une ward pour reprendre de la distance quand Xin enchaîne ses Q."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin au sommet. Prends drakes et larves avec ton avance d'or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. En Xin Zhao, tes soins en combat long te ramènent dans la partie."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Gank plutôt que de prendre le duel au corps à corps.",
+      "Garde ton W pour sortir quand il enchaîne ses Q.",
+      "Prends des Bottes d'acier renforcées."
+     ],
+     "XinZhao": [
+      "Cherche le duel aux niveaux 2 et 3, ton troisième coup de Q fait la différence.",
+      "Joue les combats longs où tes soins comptent.",
+      "Ton R repousse tout le monde sauf la cible défiée, isole Lee avec."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin leads every bracket up to levels 11-13, peaking at 58% of the kills between you at levels 9-10 with 362 gold up at 15 minutes. He wins by making fights about ganks rather than straight melee duels.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin wins at 55%. Still dodge the third hit of Xin Zhao's Q, which knocks up."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead. Xin is very strong at levels 2 and 3 in a straight duel, so gank instead of fighting him alone."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. W to a ward to reset distance when Xin chains his Q."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin peaks. Take drakes and grubs off your gold lead."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. As Xin Zhao, your healing in long fights brings you back."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Gank instead of taking the melee duel.",
+      "Keep your W to get out when he chains his Q.",
+      "Build Plated Steelcaps."
+     ],
+     "XinZhao": [
+      "Look for the duel at levels 2 and 3, the third Q hit decides it.",
+      "Play long fights where your healing matters.",
+      "Your R pushes everyone away except the challenged target, use it to isolate Lee."
+     ]
+    }
+   }
+  },
+  "Graves|Nocturne": {
+   "fr": {
+    "lead": "Nocturne fait 64,5 % des kills entre vous aux niveaux 1-2, mais Graves gagne le farm dès le départ et finit avec 70,5 % des kills en fin de partie. À 25 minutes, Graves mène de 1 082 d'or.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne gagne. En Graves, n'envahis pas sans tes lanes."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne reste devant (57 %). En Graves, farme vite, tu mènes de 117 d'or à 10 minutes."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Garde ton E pour casser le lien de la peur de Nocturne."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant (57 % aux niveaux 11-13). Il kite Nocturne et cumule de l'armure avec son E."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Nocturne n'a plus de duel à prendre."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Garde ton E pour sortir du lien de sa peur.",
+      "Kite-le en cumulant tes charges d'armure.",
+      "Prends des Bottes d'acier renforcées et une Lame d'infini."
+     ],
+     "Nocturne": [
+      "Prends tes combats aux niveaux 1-5, après Graves te dépasse.",
+      "Utilise ton R pour ganker une lane plutôt que pour le duel contre Graves.",
+      "Ne poursuis pas Graves quand son E est prêt."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Nocturne lands 64.5% of the kills between you at levels 1-2, but Graves wins the farm from the start and finishes with 70.5% of the late-game kills. At 25 minutes Graves leads by 1,082 gold.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne wins. As Graves, don't invade without your lanes."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne stays ahead at 57%. As Graves, farm fast, you are 117 gold up at 10 minutes."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Keep your E to break the tether on Nocturne's fear."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead with 57% at levels 11-13. He kites Nocturne and stacks armor with his E."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates. Nocturne has no duel left to take."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Keep your E to break his fear tether.",
+      "Kite him while stacking your armor charges.",
+      "Build Plated Steelcaps and Infinity Edge."
+     ],
+     "Nocturne": [
+      "Take your fights at levels 1-5, Graves outscales you after.",
+      "Use your R to gank a lane rather than to duel Graves.",
+      "Don't chase Graves while his E is up."
+     ]
+    }
+   }
+  },
+  "Graves|Sylas": {
+   "fr": {
+    "lead": "Graves gagne l'invade, Sylas a une seule fenêtre au niveau 6 quand il vole le R de Graves (56 % des kills entre vous), puis Graves reprend tout. En fin de partie, il fait 69 % des kills et mène de 791 d'or.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Graves",
+      "text": "Graves gagne (54 %). Sylas peine à nettoyer sa jungle et à garder ses PV, alors envahis-le."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Sylas, gank les lanes poussées pour compenser ton retard au farm."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Sylas",
+      "text": "Sylas passe devant. Il peut voler le R de Graves et s'en servir comme burst à distance."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Graves",
+      "text": "Graves repasse devant (53 % aux niveaux 11-13)."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Ses dégâts dépassent les soins de Sylas."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Envahis Sylas tôt, son clear lui coûte trop de PV.",
+      "Prends un Rappel mortel contre ses soins.",
+      "Méfie-toi de ton propre R volé après son niveau 6."
+     ],
+     "Sylas": [
+      "Gank tôt les lanes poussées, c'est ainsi que tu gagnes.",
+      "Au 6, vole le R de Graves pour un burst à distance.",
+      "Termine la partie avant que Graves ait ses objets."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Graves wins the invade, Sylas gets one window at level 6 when he steals Graves's R (56% of the kills between you), then Graves takes it all back. In late game he lands 69% of the kills and leads by 791 gold.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Graves",
+      "text": "Graves wins at 54%. Sylas struggles to clear and keep his HP, so invade him."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Sylas, gank pushed lanes to make up for your farm deficit."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Sylas",
+      "text": "Sylas pulls ahead. He can steal Graves's R and use it as ranged burst."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Graves",
+      "text": "Graves takes the lead again with 53% at levels 11-13."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates. His damage outpaces Sylas's healing."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Invade Sylas early, his clear costs him too much HP.",
+      "Buy Mortal Reminder against his healing.",
+      "Watch out for your own stolen R after his level 6."
+     ],
+     "Sylas": [
+      "Gank pushed lanes early, that is how you win.",
+      "At 6, steal Graves's R for ranged burst.",
+      "End before Graves completes his items."
+     ]
+    }
+   }
+  },
+  "LeeSin|Talon": {
+   "fr": {
+    "lead": "Lee Sin gagne les duels des niveaux 1-5 (64,6 % des kills entre vous au départ), mais Talon gagne la carte. Dès 10 minutes, Talon est devant en or, et l'écart atteint 1 057 à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. Envahis et cherche le premier sang."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant (55,6 %). En Talon, farme vite, tu prends l'avance d'or vers 10 minutes."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Le E de Talon franchit les murs, alors Lee couvre de wards ses entrées de jungle."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Talon",
+      "text": "Talon passe devant (54,5 % aux niveaux 11-13). Il enchaîne les ganks par-dessus les murs."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reprend les duels (58 %), mais il est très loin en or."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Joue court et cherche les kills avant 10 minutes.",
+      "Ward les angles par où Talon franchit les murs.",
+      "Prends des Bottes d'acier renforcées, Éclipse, Danse de la mort et Couperet noir."
+     ],
+     "Talon": [
+      "Évite Lee Sin tôt et farme, ton avance arrive à 10 minutes.",
+      "Utilise ton E pour ganker par des angles inattendus.",
+      "Évite les longs combats à plusieurs."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin wins the duels at levels 1-5 (64.6% of the kills between you at the start), but Talon wins the map. From 10 minutes Talon is ahead in gold, and the gap reaches 1,057 at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. Invade and go for first blood."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 55.6%. As Talon, farm fast, your gold lead arrives around 10 minutes."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Talon's E vaults walls, so Lee wards his jungle entrances."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Talon",
+      "text": "Talon pulls ahead with 54.5% at levels 11-13. He chains ganks over walls."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin wins the duels again at 58%, but he is far behind in gold."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Play a short game and find kills before 10 minutes.",
+      "Ward the angles Talon uses to vault walls.",
+      "Build Plated Steelcaps, Eclipse, Death's Dance and Black Cleaver."
+     ],
+     "Talon": [
+      "Avoid Lee Sin early and farm, your lead arrives at 10 minutes.",
+      "Use your E to gank from unexpected angles.",
+      "Stay out of long group fights."
+     ]
+    }
+   }
+  },
+  "Hecarim|LeeSin": {
+   "fr": {
+    "lead": "Hecarim ne cherche pas Lee Sin, il le dépasse au farm : 312 d'or d'avance à 15 minutes, alors que Lee prend plus de kills du niveau 3 au milieu de partie. Hecarim reprend les combats en fin de partie (58 %).",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Hecarim, pars côté rouge et prépare ton gank niveau 3."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin prend l'avantage en kills (54,5 %). En Hecarim, gank une lane trop avancée au lieu de croiser Lee."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Le R d'Hecarim, une peur de zone, est son plus gros pic. Lee contre-gank ou se place à l'opposé de la carte."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant en kills (53 % aux niveaux 11-13). Méfie-toi quand Hecarim active Fantôme ou son E : son passif transforme la vitesse en dégâts."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Hecarim",
+      "text": "Hecarim passe devant (58 %) avec 498 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Hecarim": [
+      "Farme vite et gank, ne cherche pas le duel contre Lee.",
+      "Prends des Bottes de lucidité ionienne, une Lance de Shojin et un Couperet noir.",
+      "Garde ton R pour les combats autour des objectifs."
+     ],
+     "LeeSin": [
+      "Contre-gank systématiquement ses ganks ou joue à l'opposé.",
+      "Recule quand il active Fantôme ou son E.",
+      "Transforme tes kills en objectifs avant qu'il te dépasse au farm."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Hecarim doesn't chase Lee Sin, he outfarms him: 312 gold up at 15 minutes, while Lee takes more kills from level 3 through mid game. Hecarim wins the late-game fights at 58%.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Hecarim, start red side and set up a level 3 gank."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin takes the kill edge at 54.5%. As Hecarim, gank an overextended lane instead of running into Lee."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Hecarim's R, an area fear, is his biggest spike. Lee counter-ganks or plays the opposite side of the map."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead in kills, 53% at levels 11-13. Watch out when Hecarim pops Ghost or his E: his passive turns speed into damage."
+     },
+     {
+      "at": "Late game",
+      "fav": "Hecarim",
+      "text": "Hecarim pulls ahead at 58% with a 498 gold lead at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Hecarim": [
+      "Farm fast and gank, don't look for the duel with Lee.",
+      "Build Ionian Boots, Spear of Shojin and Black Cleaver.",
+      "Save your R for objective fights."
+     ],
+     "LeeSin": [
+      "Counter-gank every one of his ganks or play the other side.",
+      "Back off when he pops Ghost or his E.",
+      "Turn your kills into objectives before his farm lead takes over."
+     ]
+    }
+   }
+  },
+  "LeeSin|Shaco": {
+   "fr": {
+    "lead": "Shaco gagne plus de combats que Lee Sin presque à chaque palier, en commençant par 56,6 % des kills entre vous aux niveaux 1-2 grâce à ses boîtes. L'or, lui, reste proche (Lee mène de 86 à 15 minutes).",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Shaco",
+      "text": "Shaco gagne. Il pose ses boîtes avant le contact, alors Lee envahit dès l'ouverture pour les casser avant la mise en place."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Lee Sin, prends une lentille d'oracle pour repérer les boîtes pendant le combat."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Shaco",
+      "text": "Shaco passe devant (54 %). Ne cherche pas un duel pur, il esquive par son camouflage et ses boîtes coupent la poursuite."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Shaco",
+      "text": "Toujours Shaco aux niveaux 9-10. En Lee Sin, joue avec tes lanes plutôt que seul dans la jungle."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. Shaco joue les pick et la vision, Lee les combats groupés."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Envahis au niveau 1 pour casser ses boîtes.",
+      "Prends une lentille d'oracle pour voir ses boîtes.",
+      "Joue avec tes lanes, pas en duel."
+     ],
+     "Shaco": [
+      "Pose tes boîtes sur un camp avant l'apparition pour accélérer ton clear.",
+      "Combats dans tes boîtes, jamais à découvert.",
+      "Joue les pick et la vision plutôt que les combats de face."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Shaco wins more fights than Lee Sin in nearly every bracket, starting with 56.6% of the kills between you at levels 1-2 thanks to his boxes. Gold stays close though, with Lee 86 up at 15 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Shaco",
+      "text": "Shaco wins. He sets his boxes before contact, so Lee invades at the opening to clear them before the setup is done."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Lee, swap to Oracle Lens to spot boxes during the fight."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Shaco",
+      "text": "Shaco pulls ahead at 54%. Don't look for a straight duel: he escapes with stealth and his boxes stop the chase."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Shaco",
+      "text": "Still Shaco at levels 9-10. As Lee, play with your lanes rather than alone in the jungle."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. Shaco plays picks and vision, Lee plays grouped fights."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Invade at level 1 to break his boxes.",
+      "Use Oracle Lens to see his boxes.",
+      "Play with your lanes, not in duels."
+     ],
+     "Shaco": [
+      "Box a camp before it spawns to speed up your clear.",
+      "Fight inside your boxes, never in the open.",
+      "Play picks and vision rather than head-on fights."
+     ]
+    }
+   }
+  },
+  "JarvanIV|Viego": {
+   "fr": {
+    "lead": "Viego gagne ce duel presque partout et l'écart grandit avec le temps : 63 % des kills entre vous aux niveaux 14-18 et 930 d'or d'avance à 25 minutes. Le seul palier égal pour Jarvan IV est le niveau 3.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Viego",
+      "text": "Viego gagne (56 %). En Jarvan IV, ne force pas à égalité."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Jarvan IV, attends que Viego ait utilisé sa brume (E) avant ton E puis Q, engager dans la brume le favorise."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Viego",
+      "text": "Viego reprend la main (59 %), même si le R de Jarvan l'enferme et l'empêche de fuir. En Viego, évite les 2 contre 2 face à l'arène."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Toujours Viego. En Jarvan IV, survis et joue pour ton équipe."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Viego",
+      "text": "Viego domine. Jarvan ouvre les combats pour ses carrys."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Lance ton E puis Q après la brume de Viego, jamais dedans.",
+      "Garde ton R pour l'enfermer en escarmouche.",
+      "Prends des Bottes d'acier renforcées et un Cœur gelé."
+     ],
+     "Viego": [
+      "Évite les 2 contre 2, son arène isole ta cible.",
+      "Combats dans ta brume.",
+      "Ton avance d'or grandit, convertis-la en drakes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viego wins this almost everywhere and the gap grows over time: 63% of the kills between you at levels 14-18 and 930 gold up at 25 minutes. Jarvan IV's only even bracket is level 3.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Viego",
+      "text": "Viego wins at 56%. As Jarvan, don't force it on even terms."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Jarvan, wait for Viego to use his mist (E) before your E into Q, engaging inside the mist favors him."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Viego",
+      "text": "Viego takes over at 59%, even though Jarvan's R can trap him and stop his escape. As Viego, avoid 2v2s against the arena."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Still Viego. As Jarvan, survive and play for your team."
+     },
+     {
+      "at": "Late game",
+      "fav": "Viego",
+      "text": "Viego dominates. Jarvan opens fights for his carries."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Throw E into Q after Viego's mist, never inside it.",
+      "Save your R to trap him in skirmishes.",
+      "Build Plated Steelcaps and Frozen Heart."
+     ],
+     "Viego": [
+      "Avoid 2v2s, his arena isolates you.",
+      "Fight inside your mist.",
+      "Your gold lead keeps growing, turn it into drakes."
+     ]
+    }
+   }
+  },
+  "Kayn|MasterYi": {
+   "fr": {
+    "lead": "Deux junglers de farm, et c'est Maître Yi qui gagne les rares combats : 61,5 % des kills entre vous aux niveaux 1-2 et 60 % aux niveaux 6-8. Kayn revient à égalité ensuite, sans rattraper les 467 d'or de retard à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "MasterYi",
+      "text": "Maître Yi gagne. En Kayn, chacun pousse ses camps, ne cherche pas Yi."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. Peu de combats, Yi arrive en tête au farm."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "MasterYi",
+      "text": "Yi au sommet. En Kayn, ne prends jamais le duel : son Q esquive tes sorts et son W absorbe le burst, même un R mal placé."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal. En Kayn, garde ton R pour le moment où Yi lance son R et cache-toi dans un allié."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. La forme Rhaast tient mieux contre Yi que l'Ombre."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Ne prends jamais le duel contre Yi.",
+      "Garde ton R pour son R.",
+      "Choisis Rhaast, l'Ombre laisse ton équipe exposée."
+     ],
+     "MasterYi": [
+      "Clear vite, tu arrives en tête au farm.",
+      "Utilise ton Q pour esquiver ses sorts.",
+      "Attends que ton équipe engage, le contrôle de foule adverse te coupe."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Two farming junglers, and Master Yi wins the few fights there are: 61.5% of the kills between you at levels 1-2 and 60% at levels 6-8. Kayn evens it out afterwards without closing a 467 gold gap at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "MasterYi",
+      "text": "Master Yi wins. As Kayn, both of you farm your own camps, don't look for Yi."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. Few fights, and Yi comes out ahead in farm."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "MasterYi",
+      "text": "Yi peaks. As Kayn, never duel him: his Q dodges your spells and his W soaks your burst, even a badly placed R."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Even. As Kayn, hold your R for the moment Yi casts his and hide inside an ally."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. Rhaast holds up against Yi better than Shadow Assassin."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Never take the duel against Yi.",
+      "Save your R for his R.",
+      "Pick Rhaast, Shadow Assassin leaves your team exposed."
+     ],
+     "MasterYi": [
+      "Clear fast, you come out ahead in farm.",
+      "Use your Q to dodge his spells.",
+      "Wait for your team to engage, enemy crowd control shuts you down."
+     ]
+    }
+   }
+  },
+  "Graves|Kayn": {
+   "fr": {
+    "lead": "Les kills restent à égalité jusqu'au niveau 13, mais Graves construit son avance d'or minute après minute (203 à 15 minutes, 506 à 25), puis prend 63 % des kills en fin de partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Graves, envahis Kayn tôt : chaque camp volé repousse son orbe."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Graves, prends le premier kill (55 % du temps pour toi) et vole ses camps."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Ton E cumule de l'armure, ce qui rend difficile le one-shot de Kayn en forme Ombre."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Toujours égal. En Graves, transforme ton avance en objectifs avant la transformation."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Son or d'avance fait la différence."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Vole ses camps pour retarder sa transformation.",
+      "Garde tes charges d'armure du E pleines contre la forme Ombre.",
+      "Prends un Arc-bouclier immortel et des Bottes d'acier renforcées."
+     ],
+     "Kayn": [
+      "Protège tes camps avec des wards.",
+      "Évite le combat de près contre son fusil.",
+      "Choisis Rhaast si Graves est déjà devant."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kills stay level until level 13, but Graves builds his gold lead minute by minute (203 at 15 minutes, 506 at 25) and then takes 63% of the kills in late game.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Graves, invade Kayn early: every stolen camp delays his orb."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Graves, go for first kill (you get it 55% of the time) and steal his camps."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Your E stacks armor, which makes the Shadow Assassin one-shot hard."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Still even. As Graves, turn your lead into objectives before he transforms."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates. His gold lead decides it."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Steal his camps to delay his transformation.",
+      "Keep your E armor stacks full against Shadow Assassin.",
+      "Build Immortal Shieldbow and Plated Steelcaps."
+     ],
+     "Kayn": [
+      "Ward your camps.",
+      "Avoid close-range fights against his shotgun.",
+      "Go Rhaast if Graves is already ahead."
+     ]
+    }
+   }
+  },
+  "Kindred|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin fait 61 % des kills entre vous des niveaux 3 à 8, puis Kindred prend le relais avec ses marques et 62 % des kills en fin de partie. L'or bascule pour Kindred vers 20 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Kindred, n'envahis pas Lee Sin."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. En Kindred, esquive son Q avec ton Q pour couper sa poursuite et le finir."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. Son R peut éjecter Kindred ou un allié hors de la zone de son R. En Kindred, garde ton R tant que Lee a le sien."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant aux niveaux 9-10. En Kindred, choisis des marques atteignables."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Kindred",
+      "text": "Kindred passe devant (62 %). Les marques cumulées font la différence."
+     }
+    ],
+    "tips": {
+     "Kindred": [
+      "Esquive son Q avec ton Q.",
+      "Garde ton R tant que Lee Sin a le sien.",
+      "Prends des Bottes d'acier renforcées et un Rappel mortel."
+     ],
+     "LeeSin": [
+      "Envahis Kindred et vole ses marques.",
+      "Garde ton R pour sortir une cible de son R.",
+      "Ferme la partie avant 20 minutes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin lands 61% of the kills between you from level 3 to 8, then Kindred takes over with her marks and 62% of the late-game kills. Gold swings to Kindred around 20 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Kindred, don't invade Lee Sin."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. As Kindred, dodge his Q with your Q to cut his follow-up and finish him."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. His R can kick Kindred or an ally out of your R zone, so hold yours while Lee has his."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at levels 9-10. As Kindred, pick marks you can reach."
+     },
+     {
+      "at": "Late game",
+      "fav": "Kindred",
+      "text": "Kindred pulls ahead at 62%. Her stacked marks decide it."
+     }
+    ],
+    "tips": {
+     "Kindred": [
+      "Dodge his Q with your Q.",
+      "Hold your R while Lee Sin has his.",
+      "Build Plated Steelcaps and Mortal Reminder."
+     ],
+     "LeeSin": [
+      "Invade Kindred and steal her marks.",
+      "Save your R to kick a target out of her R.",
+      "Close the game before 20 minutes."
+     ]
+    }
+   }
+  },
+  "Khazix|MasterYi": {
+   "fr": {
+    "lead": "Kha'Zix mène chaque palier, du premier invade à la fin de partie, avec un sommet à 63,5 % des kills entre vous aux niveaux 6-8. Il prend aussi le premier kill dans 62 % des parties.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix gagne. Envahis Yi tôt, l'isolement et l'invisibilité font le travail."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix reste devant (62,6 %). Yi, protège tes camps profonds avec des wards et évite le 1v1."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix au sommet. Ne lance pas tes sorts pendant que Yi médite (W), attends la fin."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Khazix",
+      "text": "Toujours Kha'Zix, qui mène de 421 d'or à 15 minutes. Transforme ton avance en objectifs."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Khazix",
+      "text": "Kha'Zix reste favori (57 %)."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Envahis Yi avant son niveau 6.",
+      "Attends la fin de son W avant de frapper.",
+      "Moisson noire marche bien contre lui."
+     ],
+     "MasterYi": [
+      "Ward tes camps profonds dès le début.",
+      "Évite le 1v1 avant le 6.",
+      "Reste près de ton équipe, seul tu es une cible d'isolement."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kha'Zix leads every bracket from the first invade to late game, peaking at 63.5% of the kills between you at levels 6-8. He also gets first kill in 62% of games.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix wins. Invade Yi early, isolation and stealth do the work."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix stays ahead at 62.6%. As Yi, ward your deep camps and avoid the 1v1."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix peaks. Don't cast while Yi is meditating (W), wait for it to end."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Khazix",
+      "text": "Still Kha'Zix, 421 gold up at 15 minutes. Turn the lead into objectives."
+     },
+     {
+      "at": "Late game",
+      "fav": "Khazix",
+      "text": "Kha'Zix stays ahead at 57%."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Invade Yi before his level 6.",
+      "Wait for his W to end before you strike.",
+      "Dark Harvest and Hubris work well against him."
+     ],
+     "MasterYi": [
+      "Ward your deep camps from the start.",
+      "Avoid the 1v1 before 6.",
+      "Stay near your team, alone you are an isolation target."
+     ]
+    }
+   }
+  },
+  "Sylas|Viego": {
+   "fr": {
+    "lead": "Viego fait 64 % des kills entre vous à l'invade, Sylas n'égalise qu'au niveau 3 par les ganks, puis Viego s'envole : 61 % des kills aux niveaux 11-13 et 823 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Viego",
+      "text": "Viego gagne. Sylas a un clear faible et peu de PV au début, Viego l'envahit."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Sylas, cherche des ganks à trois plutôt que le duel."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Viego",
+      "text": "Viego reprend la main (57 %), même si Sylas peut voler son R et le retourner contre lui."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Viego domine. En Sylas, ne prends pas d'escarmouche sans ton équipe."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Viego",
+      "text": "Toujours Viego (59 %)."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Gank à plusieurs, ne prends pas le duel.",
+      "Vole le R de Viego et utilise-le contre lui en escarmouche.",
+      "Le Sablier de Zhonya marche bien contre lui."
+     ],
+     "Viego": [
+      "Envahis Sylas tôt, il a peu de PV.",
+      "Évite les combats quand Sylas a ton R volé.",
+      "Garde ton avance d'or pour les drakes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viego lands 64% of the kills between you at the invade, Sylas only evens it at level 3 through ganks, then Viego runs away with it: 61% of the kills at levels 11-13 and 823 gold up at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Viego",
+      "text": "Viego wins. Sylas has a weak clear and low HP early, so Viego invades him."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Sylas, look for three-man ganks rather than the duel."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Viego",
+      "text": "Viego takes over at 57%, even though Sylas can steal his R and turn it on him."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Viego dominates. As Sylas, skip skirmishes without your team."
+     },
+     {
+      "at": "Late game",
+      "fav": "Viego",
+      "text": "Still Viego at 59%."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Gank in groups, never take the duel.",
+      "Steal Viego's R and use it against him in skirmishes.",
+      "Zhonya's Hourglass works well against him."
+     ],
+     "Viego": [
+      "Invade Sylas early, he is low on HP.",
+      "Avoid fights while Sylas holds your stolen R.",
+      "Spend your gold lead on drakes."
+     ]
+    }
+   }
+  },
+  "MasterYi|Warwick": {
+   "fr": {
+    "lead": "Warwick tient ce duel des niveaux 3 à 13 avec 61 à 63 % des kills entre vous : son soin et sa peur cassent les échanges. Maître Yi le dépasse autour de trois objets et finit avec 57 % des kills en fin de partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Yi, n'accepte pas le 1v1 tôt."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Warwick",
+      "text": "Warwick prend la main. Yi, farme, tu as plus de sbires que lui malgré ses kills."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Warwick",
+      "text": "Toujours Warwick. Esquive son R ou son E avec ton Q, puis retourne-toi en attaques de base."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Warwick",
+      "text": "Warwick reste devant (63 % aux niveaux 9-10). Son W le rend rapide vers les cibles blessées."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "MasterYi",
+      "text": "Maître Yi passe devant. Avec trois objets, il gagne le duel."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Esquive son R avec ton Q ou purge-le avec une Écharpe de vif-argent.",
+      "Prends un Rappel mortel contre ses soins.",
+      "Évite le duel jusqu'à tes objets."
+     ],
+     "Warwick": [
+      "Gagne les duels tôt, ton soin casse ses échanges.",
+      "Utilise ton W pour traquer les cibles blessées.",
+      "Ferme la partie avant qu'il ait trois objets."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Warwick holds this from level 3 to 13 with 61 to 63% of the kills between you: his healing and fear break Master Yi's trades. Yi overtakes him around three items and finishes with 57% of the late-game kills.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Yi, turn down the early 1v1."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Warwick",
+      "text": "Warwick takes control. As Yi, farm, you have more CS than him despite his kills."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Warwick",
+      "text": "Still Warwick. Dodge his R or his E with your Q, then turn around with auto attacks."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Warwick",
+      "text": "Warwick stays ahead with 63% at levels 9-10. His W makes him fast toward wounded targets."
+     },
+     {
+      "at": "Late game",
+      "fav": "MasterYi",
+      "text": "Master Yi pulls ahead. With three items he wins the duel."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Dodge his R with your Q or cleanse it with Quicksilver Sash.",
+      "Buy Mortal Reminder against his healing.",
+      "Avoid the duel until your items are in."
+     ],
+     "Warwick": [
+      "Win the early duels, your healing breaks his trades.",
+      "Use your W to hunt wounded targets.",
+      "End the game before he has three items."
+     ]
+    }
+   }
+  },
+  "MasterYi|Nocturne": {
+   "fr": {
+    "lead": "Le plus grand retournement de ces duels : Nocturne fait 67 % des kills entre vous aux niveaux 3-5, Maître Yi fait 67 % aux niveaux 14-18. L'or bascule pour Yi vers 15 minutes et il mène de 508 à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne gagne (60 %). Yi, farme et ne conteste pas ses camps."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne au sommet. Yi, évite les combats, il est devant en XP et tu meurs plus souvent."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Nocturne",
+      "text": "Toujours Nocturne. Son R le fait plonger sur un Yi isolé avant ses objets. Lance ton Q au moment de sa peur (E) pour l'esquiver."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "MasterYi",
+      "text": "Maître Yi passe devant (53,5 % aux niveaux 11-13). Ton DPS prend le dessus."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "MasterYi",
+      "text": "Yi domine. Il nettoie les combats avec ses remises à zéro."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Farme à égalité et évite ses ganks autour du niveau 6.",
+      "Inflige tes dégâts, puis Q au moment de sa peur.",
+      "Un peu de ténacité réduit la durée de sa peur."
+     ],
+     "Nocturne": [
+      "Prends tes kills sur Yi avant ses objets.",
+      "Utilise ton R sur Yi isolé dès le 6.",
+      "Ferme la partie avant 25 minutes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "The biggest swing of these matchups: Nocturne lands 67% of the kills between you at levels 3-5, Master Yi lands 67% at levels 14-18. Gold flips to Yi around 15 minutes and he leads by 508 at 25.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne wins at 60%. As Yi, farm and don't contest his camps."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne peaks. As Yi, avoid fights, he is ahead in XP and you die more often."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Nocturne",
+      "text": "Still Nocturne. His R dives an isolated Yi before he has items. Time your Q with his fear (E) to dodge it."
+     },
+     {
+      "at": "Mid game",
+      "fav": "MasterYi",
+      "text": "Master Yi pulls ahead with 53.5% at levels 11-13. Your DPS takes over."
+     },
+     {
+      "at": "Late game",
+      "fav": "MasterYi",
+      "text": "Yi dominates and cleans up fights with his resets."
+     }
+    ],
+    "tips": {
+     "MasterYi": [
+      "Farm evenly and avoid his ganks around level 6.",
+      "Deal your damage, then Q as his fear lands.",
+      "A bit of tenacity shortens his fear."
+     ],
+     "Nocturne": [
+      "Take your kills on Yi before he has items.",
+      "Use your R on an isolated Yi from level 6.",
+      "Close the game before 25 minutes."
+     ]
+    }
+   }
+  },
+  "Khazix|Viego": {
+   "fr": {
+    "lead": "Kha'Zix fait 62 % des kills entre vous aux niveaux 1-2 et reste devant à chaque palier jusqu'aux niveaux 9-10. Viego seul dans sa jungle est une cible d'isolement, et la fin de partie revient à égalité.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix domine. Envahis Viego, il est dur à rattraper pour lui."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix reste devant (56 %). En Viego, ne prends le 1v1 que si tu es nettement devant."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Khazix",
+      "text": "Toujours Kha'Zix (57 %). Esquive le R de Viego pour gagner le duel."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Khazix",
+      "text": "Kha'Zix garde l'avantage aux niveaux 9-10 et mène de 307 d'or à 15 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. En Viego, joue les combats à plusieurs."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Envahis Viego quand il est seul dans sa jungle.",
+      "Esquive son R dans le duel.",
+      "Prends un Glaive ombral."
+     ],
+     "Viego": [
+      "Ne combats pas seul, joue avec tes alliés.",
+      "Prends le 1v1 seulement si tu es loin devant.",
+      "Attends la fin de partie, elle est équilibrée."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kha'Zix lands 62% of the kills between you at levels 1-2 and stays ahead in every bracket through levels 9-10. A lone Viego in his jungle is an isolation target, and late game evens out.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix dominates. Invade Viego, he struggles to catch you."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix stays ahead at 56%. As Viego, only take the 1v1 when you are clearly ahead."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Khazix",
+      "text": "Still Kha'Zix at 57%. Dodge Viego's R to win the duel."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Khazix",
+      "text": "Kha'Zix keeps the edge at levels 9-10 and leads by 307 gold at 15 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. As Viego, play group fights."
+     }
+    ],
+    "tips": {
+     "Khazix": [
+      "Invade Viego when he is alone in his jungle.",
+      "Dodge his R in the duel.",
+      "Build Umbral Glaive."
+     ],
+     "Viego": [
+      "Don't fight alone, play with your allies.",
+      "Only take the 1v1 when you are far ahead.",
+      "Wait for late game, it is even."
+     ]
+    }
+   }
+  },
+  "Kayn|Viego": {
+   "fr": {
+    "lead": "Kayn gagne l'invade (59 %), puis Viego prend le relais dès le niveau 3 et ne le lâche plus, avec un sommet à 63 % des kills entre vous aux niveaux 6-8. À 25 minutes, Viego mène de 577 d'or.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Kayn",
+      "text": "Kayn gagne. Prends ton kill tôt si Viego conteste."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Viego",
+      "text": "Viego reprend la main (60,5 %). En Kayn, farme, gank et ne meurs pas avant ta transformation."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Viego",
+      "text": "Viego au sommet. En Kayn, contre son R avec ton R et empêche-le de fuir avec E et R."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Toujours Viego (54,5 % aux niveaux 11-13)."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Viego",
+      "text": "Viego reste favori (53,5 %). En Kayn, joue pour ton équipe."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Farme et évite Viego entre les niveaux 3 et 8.",
+      "Contre son R avec le tien.",
+      "Prends des Bottes d'acier renforcées."
+     ],
+     "Viego": [
+      "Envahis Kayn à partir du niveau 3.",
+      "Joue les combats à plusieurs pour enchaîner les possessions.",
+      "Ton or d'avance doit devenir des drakes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kayn wins the invade at 59%, then Viego takes over from level 3 and never lets go, peaking at 63% of the kills between you at levels 6-8. At 25 minutes Viego leads by 577 gold.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Kayn",
+      "text": "Kayn wins. Take your kill early if Viego contests."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Viego",
+      "text": "Viego takes over at 60.5%. As Kayn, farm, gank and don't die before you transform."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Viego",
+      "text": "Viego peaks. As Kayn, answer his R with yours and stop him from escaping with E and R."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Still Viego, 54.5% at levels 11-13."
+     },
+     {
+      "at": "Late game",
+      "fav": "Viego",
+      "text": "Viego stays ahead at 53.5%. As Kayn, play for your team."
+     }
+    ],
+    "tips": {
+     "Kayn": [
+      "Farm and avoid Viego between levels 3 and 8.",
+      "Answer his R with yours.",
+      "Build Plated Steelcaps."
+     ],
+     "Viego": [
+      "Invade Kayn from level 3.",
+      "Play group fights to chain possessions.",
+      "Turn your gold lead into drakes."
+     ]
+    }
+   }
+  },
+  "JarvanIV|MasterYi": {
+   "fr": {
+    "lead": "Jarvan IV doit gagner avant le niveau 6 : il fait 54 % des kills entre vous aux niveaux 1-2, puis Maître Yi prend environ 61 % des kills jusqu'à la fin et mène de 881 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "JarvanIV",
+      "text": "Jarvan IV gagne. Force le combat tôt, ces niveaux sont à toi."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. Le Q de Yi esquive ton combo E puis Q : lance-le seulement après son Q."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "MasterYi",
+      "text": "Maître Yi prend la main (58 %). Il garde son Q pour sortir de ton arène, alors enchaîne ton R après son Q."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "MasterYi",
+      "text": "Yi domine. En Jarvan IV, joue les escarmouches et l'engage pour ton équipe, pas le 1v1."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "MasterYi",
+      "text": "Toujours Yi (61 %)."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Lance ton E puis Q après le Q de Yi.",
+      "Ton R suit son Q, sinon il s'échappe et prend une remise à zéro.",
+      "Prends des Bottes d'acier renforcées et un Cœur gelé."
+     ],
+     "MasterYi": [
+      "Garde ton Q pour sortir de son arène.",
+      "Évite les combats avant le niveau 6.",
+      "Après le 6, cherche le duel, tu le gagnes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Jarvan IV has to win before level 6: he lands 54% of the kills between you at levels 1-2, then Master Yi takes about 61% of the kills to the end and leads by 881 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "JarvanIV",
+      "text": "Jarvan IV wins. Force the fight early, these levels are yours."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. Yi's Q dodges your E into Q combo, so only throw it after his Q."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "MasterYi",
+      "text": "Master Yi takes over at 58%. He keeps his Q to escape your arena, so chain your R right after his Q."
+     },
+     {
+      "at": "Mid game",
+      "fav": "MasterYi",
+      "text": "Yi dominates. As Jarvan, play skirmishes and engage for your team, not the 1v1."
+     },
+     {
+      "at": "Late game",
+      "fav": "MasterYi",
+      "text": "Still Yi at 61%."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Throw E into Q after Yi's Q.",
+      "Your R follows his Q, or he escapes and gets a reset.",
+      "Build Plated Steelcaps and Frozen Heart."
+     ],
+     "MasterYi": [
+      "Keep your Q to escape his arena.",
+      "Avoid fights before level 6.",
+      "After 6, look for the duel, you win it."
+     ]
+    }
+   }
+  },
+  "Nocturne|Viego": {
+   "fr": {
+    "lead": "Nocturne écrase les niveaux 1-2 (68 % des kills entre vous) en bloquant l'étourdissement de Viego avec son W. Le duel s'équilibre au niveau 6, puis Viego prend le milieu de partie (60 %) et mène de 490 d'or à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne domine. Garde ton W pour la charge (W) de Viego, bloquer son étourdissement retourne le duel."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne reste devant (55 %). Cherche un kill isolé avant les grosses escarmouches."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Après le 6, le duel devient plus dur pour Nocturne. Choisis tes cibles avec ton R."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Viego",
+      "text": "Viego passe devant. Il enchaîne les possessions dans les escarmouches."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Viego",
+      "text": "Toujours Viego (55,5 %). Un Viego nourri est difficile à arrêter."
+     }
+    ],
+    "tips": {
+     "Nocturne": [
+      "Garde ton W pour sa charge.",
+      "Prends tes kills isolés avant les combats à plusieurs.",
+      "Les Rappels de Lord Dominik marchent bien contre lui."
+     ],
+     "Viego": [
+      "Évite Nocturne aux niveaux 1-2.",
+      "Lance ta charge après son W.",
+      "Joue les combats à plusieurs à partir du milieu de partie."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Nocturne crushes levels 1-2 with 68% of the kills between you by blocking Viego's stun with his W. It evens out at level 6, then Viego takes mid game at 60% and leads by 490 gold at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Nocturne",
+      "text": "Nocturne dominates. Hold your W for Viego's charge (W), blocking his stun flips the duel."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Nocturne",
+      "text": "Nocturne stays ahead at 55%. Look for an isolated kill before the big skirmishes start."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. After 6 the duel gets harder for Nocturne. Pick your targets with your R."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Viego",
+      "text": "Viego pulls ahead. He chains possessions in skirmishes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Viego",
+      "text": "Still Viego at 55.5%. A fed Viego is hard to stop."
+     }
+    ],
+    "tips": {
+     "Nocturne": [
+      "Hold your W for his charge.",
+      "Take your isolated kills before group fights.",
+      "Lord Dominik's Regards works well against him."
+     ],
+     "Viego": [
+      "Avoid Nocturne at levels 1-2.",
+      "Throw your charge after his W.",
+      "Play group fights from mid game on."
+     ]
+    }
+   }
+  },
+  "JarvanIV|Sylas": {
+   "fr": {
+    "lead": "Jarvan IV gagne l'invade (61 % des kills entre vous) en contre-junglant un Sylas qui gère mal sa vie. Sylas répond dès le niveau 6 en volant Cataclysme, et l'or reste à égalité jusqu'à 20 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "JarvanIV",
+      "text": "Jarvan domine. Contre-jungle Sylas et force les combats tôt."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": null,
+      "text": "Égal. En Sylas, gank une lane poussée plutôt que de croiser Jarvan."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Sylas",
+      "text": "Sylas passe devant (56 %). Il peut voler ton R et enfermer ton équipe. En Jarvan IV, engage quand son R est en recharge."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Sylas",
+      "text": "Toujours Sylas (55 % aux niveaux 11-13). En Jarvan IV, joue l'engage pour ton équipe."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. Les deux reviennent à leur rôle d'engage."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Envahis Sylas tôt, il gère mal ses PV.",
+      "Engage quand son R est en recharge.",
+      "Prends des Sandales de Mercure contre ses dégâts magiques et son étourdissement."
+     ],
+     "Sylas": [
+      "Évite Jarvan au niveau 1-2.",
+      "Vole Cataclysme au 6 pour enfermer son équipe.",
+      "Gank les lanes poussées pour rattraper ton retard."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Jarvan IV wins the invade with 61% of the kills between you by counter-jungling a Sylas who handles his HP poorly. Sylas answers from level 6 by stealing Cataclysm, and gold stays level until 20 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "JarvanIV",
+      "text": "Jarvan dominates. Counter-jungle Sylas and force early fights."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": null,
+      "text": "Even. As Sylas, gank a pushed lane rather than running into Jarvan."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Sylas",
+      "text": "Sylas pulls ahead at 56%. He can steal your R and trap your team. As Jarvan, engage while his R is on cooldown."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Sylas",
+      "text": "Still Sylas, 55% at levels 11-13. As Jarvan, play engage for your team."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. Both go back to their engage role."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Invade Sylas early, he manages his HP poorly.",
+      "Engage while his R is on cooldown.",
+      "Build Mercury's Treads against his magic damage and stun."
+     ],
+     "Sylas": [
+      "Avoid Jarvan at levels 1-2.",
+      "Steal Cataclysm at 6 to trap his team.",
+      "Gank pushed lanes to make up the gap."
+     ]
+    }
+   }
+  },
+  "LeeSin|Lillia": {
+   "fr": {
+    "lead": "Lee Sin fait 60 % des kills entre vous aux deux premiers paliers en envahissant Lillia, puis revient à égalité dès le niveau 6. Lillia farme plus vite et passe devant en or vers 20 minutes (221 d'avance à 25).",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. Conteste la jungle de Lillia dès l'ouverture."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant. Touche Lillia avec ton Q avant qu'elle cumule ses charges de vitesse, après elle est très dure à suivre."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. Lillia devient forte en farm et en combat."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin repasse devant aux niveaux 9-10 (54 %). Ferme la partie avant 25 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. En Lillia, joue les combats longs et ton R de sommeil."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Envahis Lillia avant le niveau 6.",
+      "Lance ton Q avant qu'elle ait ses charges de vitesse.",
+      "Prends des Sandales de Mercure et une Gueule de Malmortius."
+     ],
+     "Lillia": [
+      "Ward ta jungle, il t'envahit tôt.",
+      "Gank en sortant d'un camp avec tes charges pleines.",
+      "Cherche les combats longs après le niveau 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin lands 60% of the kills between you in the first two brackets by invading Lillia, then drops back to even at level 6. Lillia farms faster and pulls ahead in gold around 20 minutes (221 up at 25).",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. Contest Lillia's jungle from the opening."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead. Land your Q on Lillia before she stacks her speed, after that she is very hard to catch."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. Lillia grows strong in farm and fights."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin edges ahead again at levels 9-10 with 54%. Close the game before 25 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. As Lillia, play long fights and your sleep R."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Invade Lillia before level 6.",
+      "Throw your Q before she has her speed stacks.",
+      "Build Mercury's Treads and Maw of Malmortius."
+     ],
+     "Lillia": [
+      "Ward your jungle, he invades early.",
+      "Gank out of a camp with full passive stacks.",
+      "Look for long fights after level 6."
+     ]
+    }
+   }
+  },
+  "Chogath|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin a l'or toute la partie (449 d'avance à 20 minutes) mais Cho'Gath gagne les combats tardifs entre vous : 58 % des kills aux niveaux 11-13, 67 % aux niveaux 14-18. Le seul palier de Lee en kills est le niveau 3.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": null,
+      "text": "Égal. En Cho'Gath, commence par le familier Gustwalker avec une potion."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine (62 %). Cho'Gath n'a aucune mobilité, mais son silence et sa projection punissent un Q raté."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": null,
+      "text": "Égal. En Cho'Gath, farme et empile ton R sans combat risqué."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Chogath",
+      "text": "Cho'Gath passe devant. Il devient trop solide pour les dégâts de Lee."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Chogath",
+      "text": "Cho'Gath domine et gagne les objectifs de fin de partie."
+     }
+    ],
+    "tips": {
+     "Chogath": [
+      "Survis au niveau 3, garde ton Q et ton W pour un Q raté de Lee.",
+      "Empile ton R sur les camps et les sbires.",
+      "Une page Grêle de lames réussit bien contre lui."
+     ],
+     "LeeSin": [
+      "Envahis-le aux niveaux 3-5, il n'a pas de mobilité.",
+      "Ne rate pas ton Q, sinon son silence te punit.",
+      "Ferme la partie avant qu'il devienne trop solide."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin holds the gold all game (449 up at 20 minutes), but Cho'Gath wins the late fights between you: 58% of the kills at levels 11-13 and 67% at levels 14-18. Lee's only winning kill bracket is level 3.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": null,
+      "text": "Even. As Cho'Gath, start Gustwalker Hatchling with a potion."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates at 62%. Cho'Gath has no mobility, but his silence and knock-up punish a missed Q."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": null,
+      "text": "Even. As Cho'Gath, farm and stack your R without risky fights."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Chogath",
+      "text": "Cho'Gath pulls ahead. He gets too tanky for Lee's damage."
+     },
+     {
+      "at": "Late game",
+      "fav": "Chogath",
+      "text": "Cho'Gath dominates and wins the late objectives."
+     }
+    ],
+    "tips": {
+     "Chogath": [
+      "Survive level 3, keep Q and W for a missed Lee Q.",
+      "Stack your R on camps and minions.",
+      "A Hail of Blades page does well against him."
+     ],
+     "LeeSin": [
+      "Invade him at levels 3-5, he has no mobility.",
+      "Don't miss your Q, his silence punishes it.",
+      "End before he gets too tanky."
+     ]
+    }
+   }
+  },
+  "Graves|MonkeyKing": {
+   "fr": {
+    "lead": "Graves gagne le farm (306 d'or d'avance à 15 minutes) mais Wukong gagne les combats entre vous : 62 % des kills des niveaux 3 à 10. Graves ne reprend les combats qu'en fin de partie (67 %).",
+    "steps": [
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "MonkeyKing",
+      "text": "Wukong prend la main. En Graves, il nettoie plus lentement que toi : creuse l'écart de farm au lieu de combattre."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "MonkeyKing",
+      "text": "Wukong au sommet. Son R annule ton E et te colle au corps à corps, tu ne peux plus le kiter."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "MonkeyKing",
+      "text": "Toujours Wukong aux niveaux 9-10. En Graves, évite les combats où il engage."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine. Ton avance d'or finit par compter."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Ne tombe pas dans son leurre (W), il peut aussi bloquer tes tirs.",
+      "Garde l'écart de farm et évite les combats proches.",
+      "Prends un Glaive ombral, des Bottes d'acier renforcées et Jeu de jambes."
+     ],
+     "MonkeyKing": [
+      "Combats Graves de près, ton R annule son E.",
+      "Garde ton R pour les combats d'objectifs.",
+      "Ton équipe doit suivre pour finir la cible."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Graves wins the farm (306 gold up at 15 minutes) but Wukong wins the fights between you: 62% of the kills from level 3 to 10. Graves only takes the fights back in late game at 67%.",
+    "steps": [
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "MonkeyKing",
+      "text": "Wukong takes control. As Graves, he clears slower than you, so build the farm gap instead of fighting."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "MonkeyKing",
+      "text": "Wukong peaks. His R cancels your E and glues you into melee range, so you can't kite him."
+     },
+     {
+      "at": "Mid game",
+      "fav": "MonkeyKing",
+      "text": "Still Wukong at levels 9-10. As Graves, avoid fights he gets to start."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates. Your gold lead finally pays off."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Don't fall for his decoy (W), it can also block your shots.",
+      "Keep the farm gap and avoid close fights.",
+      "Build Umbral Glaive and Plated Steelcaps with Fleet Footwork."
+     ],
+     "MonkeyKing": [
+      "Fight Graves up close, your R cancels his E.",
+      "Save your R for objective fights.",
+      "Your team needs to follow up to finish the target."
+     ]
+    }
+   }
+  },
+  "LeeSin|Rengar": {
+   "fr": {
+    "lead": "Rengar prend les kills des niveaux 1-2 (54,5 %), puis Lee Sin mène tous les paliers suivants jusqu'à 62 % aux niveaux 14-18. L'or reste proche toute la partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Rengar",
+      "text": "Rengar gagne. En Lee Sin, combats loin des buissons, Rengar bondit depuis l'herbe."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin passe devant (55,6 %). Envahis Rengar et gagne les combats avant le 6."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin, même si le R de Rengar lui donne camouflage et saut à longue portée. Ward les buissons autour de tes lanes."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant (56 %). Joue les combats en terrain ouvert."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine les duels (62 %)."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Combats loin des buissons.",
+      "Envahis Rengar à partir du niveau 3.",
+      "Prends des Bottes d'acier renforcées et une Danse de la mort."
+     ],
+     "Rengar": [
+      "Prends tes kills aux niveaux 1-2 depuis les buissons.",
+      "Évite les combats à pile ou face si tu es en retard.",
+      "Utilise ton R pour ganker une lane plutôt que pour chasser Lee."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Rengar takes the level 1-2 kills at 54.5%, then Lee Sin leads every bracket after that, up to 62% at levels 14-18. Gold stays close all game.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Rengar",
+      "text": "Rengar wins. As Lee, fight away from bushes, Rengar leaps out of grass."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin pulls ahead at 55.6%. Invade Rengar and win the fights before 6."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin, even though Rengar's R gives him camouflage and a long leap. Ward the bushes around your lanes."
+     },
+     {
+      "at": "Mid game",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 56%. Fight in open terrain."
+     },
+     {
+      "at": "Late game",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates the duels at 62%."
+     }
+    ],
+    "tips": {
+     "LeeSin": [
+      "Fight away from bushes.",
+      "Invade Rengar from level 3.",
+      "Build Plated Steelcaps and Death's Dance."
+     ],
+     "Rengar": [
+      "Take your level 1-2 kills from bushes.",
+      "Skip coin-flip fights when you are behind.",
+      "Use your R to gank a lane rather than to chase Lee."
+     ]
+    }
+   }
+  },
+  "Graves|Hecarim": {
+   "fr": {
+    "lead": "Graves gagne l'invade (56 %), Hecarim prend les niveaux 3 à 10 avec 56 à 60 % des kills entre vous, puis Graves domine la fin de partie (69 %). Si Graves laisse Hecarim farmer librement, il perd le tempo.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Graves",
+      "text": "Graves gagne. Envahis et harcèle Hecarim tôt."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Hecarim",
+      "text": "Hecarim reprend la main. En Graves, lance ton W sur Hecarim quand il charge (E) pour l'aveugler, et combats dans la fumée."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Hecarim",
+      "text": "Hecarim au sommet (60 %). Son R, une peur de zone, est son plus gros pic."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Hecarim",
+      "text": "Toujours Hecarim aux niveaux 9-10. Il mène de 189 d'or à 15 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine et reprend 235 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Envahis Hecarim tôt, ne le laisse pas farmer.",
+      "Ton W sur sa charge l'aveugle.",
+      "Moisson noire marche bien contre lui."
+     ],
+     "Hecarim": [
+      "Gank niveau 3 au lieu de croiser Graves.",
+      "Joue ton R autour des objectifs.",
+      "Ferme la partie avant la fin de partie."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Graves wins the invade at 56%, Hecarim takes levels 3 to 10 with 56 to 60% of the kills between you, then Graves owns the late game at 69%. If Graves lets Hecarim farm freely, he loses the tempo.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Graves",
+      "text": "Graves wins. Invade and harass Hecarim early."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Hecarim",
+      "text": "Hecarim takes over. As Graves, throw your W on Hecarim as he charges (E) to blind him, and fight inside the smoke."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Hecarim",
+      "text": "Hecarim peaks at 60%. His R, an area fear, is his biggest spike."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Hecarim",
+      "text": "Still Hecarim at levels 9-10. He leads by 189 gold at 15 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates and is back to a 235 gold lead at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Invade Hecarim early, don't let him farm.",
+      "Your W on his charge blinds him.",
+      "Dark Harvest works well against him."
+     ],
+     "Hecarim": [
+      "Gank at level 3 instead of running into Graves.",
+      "Play your R around objectives.",
+      "Close the game before late game."
+     ]
+    }
+   }
+  },
+  "Graves|Jayce": {
+   "fr": {
+    "lead": "Graves gagne chaque palier de kills, de 55 % au départ à 66 % en fin de partie, pourtant l'or reste à égalité (Jayce mène de 66 à 20 minutes). Jayce farme, Graves combat.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Graves",
+      "text": "Graves gagne. Jayce est faible aux niveaux 1-3 et dépend de son buff bleu, envahis-le."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Graves",
+      "text": "Graves reste devant (56 %). Il prend le premier kill dans 58 % des parties."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Graves",
+      "text": "Graves au sommet (58 %). Jayce en forme canon tire plus loin, alors colle la distance avec ton E."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Graves",
+      "text": "Toujours Graves (56,5 %). En Jayce, use avec ton Q puis E avant les objectifs."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves domine (66 %)."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Envahis Jayce tôt et vole son buff bleu.",
+      "Colle la distance avec ton E pour placer tes tirs.",
+      "Prends des Bottes d'acier renforcées et une Lame fantôme de Youmuu."
+     ],
+     "Jayce": [
+      "Protège ton buff bleu aux niveaux 1-3.",
+      "Reste à distance en forme canon.",
+      "Farme, ton or reste au niveau du sien."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Graves wins every kill bracket, from 55% at the start to 66% in late game, yet gold stays level (Jayce is 66 up at 20 minutes). Jayce farms, Graves fights.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Graves",
+      "text": "Graves wins. Jayce is weak at levels 1-3 and leans on his blue buff, so invade him."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Graves",
+      "text": "Graves stays ahead at 56%. He gets first kill in 58% of games."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Graves",
+      "text": "Graves peaks at 58%. Jayce in cannon form outranges you, so close the gap with your E."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Graves",
+      "text": "Still Graves at 56.5%. As Jayce, poke with Q into E before objectives."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves dominates at 66%."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Invade Jayce early and steal his blue buff.",
+      "Close the gap with your E to land your shots.",
+      "Build Plated Steelcaps and Youmuu's Ghostblade."
+     ],
+     "Jayce": [
+      "Guard your blue buff at levels 1-3.",
+      "Stay at range in cannon form.",
+      "Farm, your gold keeps pace with his."
+     ]
+    }
+   }
+  },
+  "JarvanIV|Khazix": {
+   "fr": {
+    "lead": "Kha'Zix mène chaque palier jusqu'aux niveaux 11-13, avec un sommet à 65 % des kills entre vous aux niveaux 6-8. Jarvan IV ne revient à égalité qu'en fin de partie, alors que l'écart d'or atteint 942 à 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix gagne (59 %). Il doit abuser de Jarvan tôt."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix reste devant. En Jarvan IV, combats près de sbires ou d'alliés pour réduire ses dégâts d'isolement."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix au sommet. Son invisibilité le rend dur à attraper avec ton E puis Q. En Kha'Zix, ne le poursuis pas trop loin."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Khazix",
+      "text": "Toujours Kha'Zix (54 % aux niveaux 11-13)."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal. Jarvan IV ouvre les combats pour son équipe."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Ne combats jamais seul contre lui.",
+      "Garde ton E puis Q pour quand il sort d'invisibilité.",
+      "Joue les combats d'équipe, ta fin de partie est égale."
+     ],
+     "Khazix": [
+      "Envahis Jarvan tôt.",
+      "Au 6, prends le 1v1 sans le poursuivre trop loin.",
+      "Transforme ton or d'avance en objectifs."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Kha'Zix leads every bracket up to levels 11-13, peaking at 65% of the kills between you at levels 6-8. Jarvan IV only gets back to even in late game, while the gold gap reaches 942 at 25 minutes.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Khazix",
+      "text": "Kha'Zix wins at 59%. He has to bully Jarvan early."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Khazix",
+      "text": "Kha'Zix stays ahead. As Jarvan, fight near minions or allies to cut his isolation damage."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Khazix",
+      "text": "Kha'Zix peaks. His stealth makes him hard to catch with your E into Q. As Kha'Zix, don't chase too far."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Khazix",
+      "text": "Still Kha'Zix, 54% at levels 11-13."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even. Jarvan IV opens fights for his team."
+     }
+    ],
+    "tips": {
+     "JarvanIV": [
+      "Never fight him alone.",
+      "Save E into Q for when he comes out of stealth.",
+      "Play teamfights, your late game is even."
+     ],
+     "Khazix": [
+      "Invade Jarvan early.",
+      "At 6, take the 1v1 without chasing too far.",
+      "Turn your gold lead into objectives."
+     ]
+    }
+   }
+  },
+  "Graves|Naafiri": {
+   "fr": {
+    "lead": "Naafiri gagne les combats jusqu'au niveau 10, avec un sommet à 64 % des kills entre vous aux niveaux 3-5. Graves gagne le farm, passe devant en or à 15 minutes et prend la fin de partie (55,6 %).",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "Naafiri",
+      "text": "Naafiri gagne (62 %). En Graves, ne conteste pas tes camps seul."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "Naafiri",
+      "text": "Naafiri au sommet. En Graves, un seul tir peut tuer toute sa meute, puis elle."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "Naafiri",
+      "text": "Toujours Naafiri (57 %). Sa meute bloque tes tirs, et son W lancé dans ta fumée l'oriente quand même sur toi."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": "Naafiri",
+      "text": "Naafiri reste devant aux niveaux 9-10. En Graves, farme, l'or est déjà à toi."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Graves",
+      "text": "Graves passe devant avec 364 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Tire sur sa meute groupée pour tout tuer d'un coup.",
+      "Jeu de jambes réussit mieux que Moisson noire contre elle.",
+      "Farme jusqu'à tes objets."
+     ],
+     "Naafiri": [
+      "Prends les combats tôt, tu les gagnes.",
+      "Lance ton W même dans sa fumée.",
+      "Ferme la partie avant la fin de partie."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Naafiri wins the fights up to level 10, peaking at 64% of the kills between you at levels 3-5. Graves wins the farm, pulls ahead in gold at 15 minutes and takes the late game at 55.6%.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "Naafiri",
+      "text": "Naafiri wins at 62%. As Graves, don't contest your camps alone."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "Naafiri",
+      "text": "Naafiri peaks. As Graves, one shot can wipe her whole pack, then her."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "Naafiri",
+      "text": "Still Naafiri at 57%. Her pack blocks your shots, and her W still finds you inside your smoke."
+     },
+     {
+      "at": "Mid game",
+      "fav": "Naafiri",
+      "text": "Naafiri stays ahead at levels 9-10. As Graves, farm, the gold is already yours."
+     },
+     {
+      "at": "Late game",
+      "fav": "Graves",
+      "text": "Graves pulls ahead with a 364 gold lead at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Graves": [
+      "Shoot her pack while it is bunched up to clear it in one go.",
+      "Fleet Footwork does better than Dark Harvest here.",
+      "Farm up to your items."
+     ],
+     "Naafiri": [
+      "Take early fights, you win them.",
+      "Throw your W even into his smoke.",
+      "Close the game before late game."
+     ]
+    }
+   }
+  },
+  "Ekko|LeeSin": {
+   "fr": {
+    "lead": "Lee Sin fait 64,5 % des kills entre vous aux niveaux 1-2 et garde la main jusqu'au niveau 8. Ekko l'évite, rattrape l'or à 15 minutes et prend 61 % des kills en fin de partie.",
+    "steps": [
+     {
+      "at": "Invade, niveaux 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin domine. En Ekko, concentre-toi sur tes camps."
+     },
+     {
+      "at": "Niveau 3 et scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin reste devant (56 %). En Ekko, esquive son Q avec ton E."
+     },
+     {
+      "at": "Niveau 6, larves et drake",
+      "fav": "LeeSin",
+      "text": "Toujours Lee Sin. Il peut tuer Ekko avec Q puis R avant son R, alors ne garde pas ton R trop longtemps."
+     },
+     {
+      "at": "Milieu de partie",
+      "fav": null,
+      "text": "Égal. Ekko passe devant en or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ekko",
+      "text": "Ekko domine (61 %) avec 447 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ekko": [
+      "Farme tes camps et évite Lee jusqu'au niveau 8.",
+      "Esquive son Q avec ton E.",
+      "Utilise ton R tôt quand Lee a le sien."
+     ],
+     "LeeSin": [
+      "Envahis Ekko aux niveaux 1-2.",
+      "Q puis R sur Ekko avant qu'il lance son R.",
+      "Prends drakes et larves avant 15 minutes, après il rattrape l'or."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lee Sin lands 64.5% of the kills between you at levels 1-2 and keeps control until level 8. Ekko avoids him, catches up in gold by 15 minutes and takes 61% of the late-game kills.",
+    "steps": [
+     {
+      "at": "Invade, levels 1-2",
+      "fav": "LeeSin",
+      "text": "Lee Sin dominates. As Ekko, focus on your camps."
+     },
+     {
+      "at": "Level 3 and scuttle",
+      "fav": "LeeSin",
+      "text": "Lee Sin stays ahead at 56%. As Ekko, dodge his Q with your E."
+     },
+     {
+      "at": "Level 6, grubs and drake",
+      "fav": "LeeSin",
+      "text": "Still Lee Sin. He can kill Ekko with Q into R before Ekko uses his R, so don't sit on your R too long."
+     },
+     {
+      "at": "Mid game",
+      "fav": null,
+      "text": "Even. Ekko pulls ahead in gold."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ekko",
+      "text": "Ekko dominates at 61% with a 447 gold lead at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ekko": [
+      "Farm your camps and avoid Lee until level 8.",
+      "Dodge his Q with your E.",
+      "Use your R early when Lee has his."
+     ],
+     "LeeSin": [
+      "Invade Ekko at levels 1-2.",
+      "Q into R on Ekko before he can use his R.",
+      "Take drakes and grubs before 15 minutes, he catches up in gold after."
+     ]
+    }
+   }
+  }
+ }
+}

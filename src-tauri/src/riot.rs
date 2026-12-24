@@ -1,4 +1,5 @@
-// Profils des joueurs via l'API officielle Riot (cle dans donnees/riotkey.txt).
+// Profils des joueurs. ATMapp passe par le serveur ATMapp (https://atmapp.lol, ou ATM_SERVER) : aucune cle Riot
+// sur le PC du joueur. Collector (sur le serveur) appelle l'API Riot directement avec donnees/riotkey.txt.
 // Fournit : rang, winrate, KDA, meilleurs champions, MVP/ACE et place moyenne (estimes) sur les dernieres parties classees.
 use crate::collector::Collector;
 use crate::util::*;
@@ -46,12 +47,6 @@ pub fn regional(p: &str) -> &'static str {
     }
 }
 
-/// Ecrit l'heure dans donnees/site-busy : Collector fait une pause de 90 s pour laisser la cle a ATMapp.
-pub fn mark_shared_busy() {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let _ = std::fs::write(path("site-busy"), now.to_string());
-}
-
 pub struct Resp {
     pub status: u16,
     pub json: Value,
@@ -90,7 +85,8 @@ struct CacheFile {
 struct RS {
     profiles: Map<String, Value>, // "nom#tag" (minuscules) -> profil
     game_id: String,
-    used_key: String,
+    /// profils de la partie incomplets : nouvel essai permis a partir de cette heure
+    retry_at: Option<Instant>,
     cache: IndexMap<String, Trim>,
     my_puuid: String,
     lobby_id: String,
@@ -98,7 +94,11 @@ struct RS {
 
 pub struct Riot {
     app: AppHandle,
+    #[cfg(feature = "collector")]
     key_file: PathBuf,
+    /// ATMapp : adresse du serveur ATMapp, qui fait les appels Riot (aucune cle sur le PC du joueur).
+    /// Collector (None) : appelle Riot directement avec la cle du serveur.
+    server: Option<String>,
     cache_file: PathBuf,
     platform: String,
     region: String,
@@ -112,6 +112,9 @@ pub struct Riot {
     lobby_run: AtomicU64,
     st: Mutex<RS>,
     pub collector: OnceLock<Arc<Collector>>,
+    /// serveur ATMapp injoignable a la derniere requete (overlay : « serveur injoignable » + Reessayer)
+    down: AtomicBool,
+    ladder_c: Mutex<Option<(Instant, Value)>>,
 }
 
 pub fn pk(p: &Value) -> String {
@@ -357,12 +360,45 @@ pub(crate) fn arena_stats(cache: &IndexMap<String, Trim>, puuid: &str, ids: &[St
     })
 }
 
+/// Partie reduite du serveur ATMapp (matches::CMatch) remise au format de l'API Riot (champs lus par trim et scoreboard)
+pub fn info_of(m: &Value) -> Value {
+    let ps: Vec<Value> = arr(&m["p"])
+        .iter()
+        .map(|x| {
+            let mut o = json!({
+                "puuid": x["puuid"], "riotIdGameName": x["name"], "riotIdTagline": x["tag"], "teamId": x["team"], "teamPosition": x["pos"],
+                "championName": x["champ"], "champLevel": x["level"], "win": vb(x, "win"), "placement": x["pl"], "kills": x["k"], "deaths": x["d"],
+                "assists": x["a"], "totalMinionsKilled": x["cs"], "neutralMinionsKilled": 0, "goldEarned": x["gold"],
+                "totalDamageDealtToChampions": x["dmg"], "totalDamageTaken": x["taken"], "visionScore": x["vision"],
+            });
+            for (n, it) in arr(&x["items"]).iter().enumerate() {
+                o[format!("item{n}")] = it.clone();
+            }
+            o
+        })
+        .collect();
+    json!({ "gameDuration": m["dur"], "queueId": m["queue"], "participants": ps })
+}
+
+/// Rang Solo/Duo du serveur ({tier, div, lp, w, l} ou null = non classe) dans un profil de l'overlay
+fn solo_into(prof: &mut Value, solo: &Value) {
+    if solo.is_object() {
+        prof["tier"] = solo["tier"].clone();
+        prof["div"] = solo["div"].clone();
+        prof["lp"] = solo["lp"].clone();
+        prof["wins"] = solo["w"].clone();
+        prof["losses"] = solo["l"].clone();
+    } else {
+        prof["tier"] = json!("UNRANKED");
+    }
+}
+
 fn ids_of(v: &Value) -> Vec<String> {
     arr(v).iter().filter_map(|x| x.as_str().map(String::from)).collect()
 }
 
 impl Riot {
-    pub fn new(app: AppHandle, platform: &str) -> Arc<Self> {
+    pub fn new(app: AppHandle, platform: &str, server: Option<String>) -> Arc<Self> {
         let cache_file = path("riot-cache.json");
         let cache = std::fs::read_to_string(&cache_file)
             .ok()
@@ -372,7 +408,9 @@ impl Riot {
         let http = reqwest::Client::builder().timeout(Duration::from_secs(8)).build().expect("client http");
         Arc::new(Riot {
             app,
+            #[cfg(feature = "collector")]
             key_file: path("riotkey.txt"),
+            server,
             cache_file,
             platform: platform.to_string(),
             region: regional(platform).to_string(),
@@ -385,25 +423,71 @@ impl Riot {
             st: Mutex::new(RS {
                 profiles: Map::new(),
                 game_id: String::new(),
-                used_key: String::new(),
+                retry_at: None,
                 cache,
                 my_puuid: String::new(),
                 lobby_id: String::new(),
             }),
             collector: OnceLock::new(),
+            down: AtomicBool::new(false),
+            ladder_c: Mutex::new(None),
         })
     }
 
+    /// Cle Riot : lue seulement par Collector (sur le serveur). L'appli n'en lit jamais.
     pub fn key(&self) -> String {
-        if let Ok(k) = std::env::var("RIOT_API_KEY") {
-            if !k.trim().is_empty() {
-                return k.trim().to_string();
+        if self.server.is_some() {
+            return String::new();
+        }
+        #[cfg(feature = "collector")]
+        {
+            if let Ok(k) = std::env::var("RIOT_API_KEY") {
+                if !k.trim().is_empty() {
+                    return k.trim().to_string();
+                }
+            }
+            std::fs::read_to_string(&self.key_file).map(|s| s.trim().to_string()).unwrap_or_default()
+        }
+        #[cfg(not(feature = "collector"))]
+        String::new() // version distribuee : aucune cle
+    }
+    /// Adresse du serveur ATMapp (appli) ; None pour Collector
+    pub fn server(&self) -> Option<String> {
+        self.server.clone()
+    }
+    /// « Reessayer » (serveur injoignable) : les profils de la partie et de la selection se rechargent tout de suite
+    pub fn retry(&self) {
+        let mut st = self.st.lock().unwrap();
+        st.retry_at = Some(Instant::now());
+        st.lobby_id.clear();
+        drop(st);
+        self.down.store(false, Ordering::SeqCst);
+        self.emit();
+    }
+    /// Classement Challenger / Grand maitre de la region du joueur, via le serveur (garde 10 min). None : serveur injoignable.
+    pub async fn ladder(&self) -> Option<Value> {
+        if let Some((at, v)) = self.ladder_c.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(600) {
+                return Some(v.clone());
             }
         }
-        std::fs::read_to_string(&self.key_file).map(|s| s.trim().to_string()).unwrap_or_default()
+        let r = self.srv(&format!("/api/ladder?region={}", self.platform)).await?;
+        let rows: Vec<Value> = arr(&r["rows"])
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let (w, l) = (vi(e, "w"), vi(e, "l"));
+                let wr = if w + l > 0 { (w as f64 * 1000.0 / (w + l) as f64).round() / 10.0 } else { 0.0 };
+                json!({ "rank": i + 1, "lp": vi(e, "lp"), "w": w, "l": l, "wr": wr, "name": vs(e, "name"), "tag": vs(e, "tag"), "tier": vs(e, "tier"), "champs": [] })
+            })
+            .collect();
+        let v = Value::Array(rows);
+        *self.ladder_c.lock().unwrap() = Some((Instant::now(), v.clone()));
+        Some(v)
     }
+    /// Donnees Riot disponibles : via le serveur ATMapp (appli) ou la cle (Collector)
     pub fn has_key(&self) -> bool {
-        !self.key().is_empty()
+        self.server.is_some() || !self.key().is_empty()
     }
     pub fn plat(&self) -> String {
         format!("{}.api.riotgames.com", self.platform)
@@ -485,7 +569,7 @@ impl Riot {
 
     fn emit(&self) {
         let profiles = self.st.lock().unwrap().profiles.clone();
-        let _ = self.app.emit("profiles", json!({ "hasKey": self.has_key(), "profiles": profiles }));
+        let _ = self.app.emit("profiles", json!({ "down": self.down.load(Ordering::SeqCst), "profiles": profiles }));
     }
     fn set_profile(&self, k: &str, v: Value) {
         self.st.lock().unwrap().profiles.insert(k.to_string(), v);
@@ -503,13 +587,36 @@ impl Riot {
         }
     }
 
-    fn on_info(&self, id: &str, info: &Value) {
-        if let Some(c) = self.collector.get() {
-            c.add_info(id, info);
+    /// Appel au serveur ATMapp (il detient la cle Riot ; l'appli n'en a pas). None en cas d'erreur.
+    async fn srv(&self, path_q: &str) -> Option<Value> {
+        let base = self.server.as_deref()?;
+        // le serveur peut attendre la cle Riot (limite de debit) : delai long
+        let r = self.http.get(format!("{base}{path_q}")).timeout(Duration::from_secs(150)).send().await;
+        let r = match r {
+            Ok(r) => r,
+            Err(_) => {
+                log("Serveur ATMapp injoignable.");
+                if !self.down.swap(true, Ordering::SeqCst) {
+                    self.emit();
+                }
+                return None;
+            }
+        };
+        if self.down.swap(false, Ordering::SeqCst) {
+            self.emit();
+        }
+        let status = r.status().as_u16();
+        let v = r.json::<Value>().await.unwrap_or(Value::Null);
+        if status == 200 {
+            Some(v)
+        } else {
+            log(&format!("Serveur ATMapp : erreur {status} ({})", vs(&v, "error")));
+            None
         }
     }
 
-    /// Appele a chaque mise a jour de la partie : ne lance le travail qu'une fois par partie.
+    /// Appele a chaque mise a jour de la partie : ne lance le travail qu'une fois par partie
+    /// (nouvel essai 45 s apres un echec, jamais plus vite : le serveur limite les requetes par adresse).
     pub fn ensure(self: &Arc<Self>, game: &Value) {
         if !game["allPlayers"].is_array() || !self.has_key() {
             return;
@@ -517,26 +624,24 @@ impl Riot {
         let mut keys: Vec<String> = arr(&game["allPlayers"]).iter().map(pk).filter(|k| !k.is_empty()).collect();
         keys.sort();
         let id = keys.join(",");
-        let k = self.key();
         let run = {
             let mut st = self.st.lock().unwrap();
-            if k != st.used_key {
-                st.used_key = k; // nouvelle cle : on relance sans redemarrer l'app
-                st.game_id.clear();
-            }
-            if id.is_empty() || id == st.game_id {
+            let retry = st.retry_at.map(|t| Instant::now() >= t).unwrap_or(false);
+            if id.is_empty() || (id == st.game_id && !retry) {
                 return;
             }
             st.game_id = id;
+            st.retry_at = None;
             st.profiles.clear();
             self.run_id.fetch_add(1, Ordering::SeqCst) + 1
         };
         self.busy.store(true, Ordering::SeqCst);
-        mark_shared_busy(); // Collector (autre programme) se met en pause pendant ce chargement
         let me = self.clone();
         let game = game.clone();
         tauri::async_runtime::spawn(async move {
-            me.run(&game, run).await;
+            if !me.run(&game, run).await && !me.cancelled(run) {
+                me.st.lock().unwrap().retry_at = Some(Instant::now() + Duration::from_secs(45));
+            }
             me.busy.store(false, Ordering::SeqCst);
         });
     }
@@ -545,7 +650,18 @@ impl Riot {
         run != self.run_id.load(Ordering::SeqCst)
     }
 
-    async fn run(&self, game: &Value, run: u64) {
+    /// Parties recues du serveur (format reduit) : gardees dans le cache local, rend la liste des identifiants
+    fn keep(&self, r: &Value) -> Vec<String> {
+        let mut st = self.st.lock().unwrap();
+        for m in arr(&r["matches"]) {
+            st.cache.insert(vs(m, "id").to_string(), trim(&info_of(m)));
+        }
+        ids_of(&r["ids"])
+    }
+
+    /// Profils des 10 joueurs via le serveur ATMapp : partie en direct (puuid, rangs, Perspicacite cosmique),
+    /// puis les dernieres parties de chacun. Rend false si une partie des profils n'a pas pu etre chargee.
+    async fn run(&self, game: &Value, run: u64) -> bool {
         let players = arr(&game["allPlayers"]);
         let me = &game["activePlayer"];
         let my_rid = if !vs(me, "riotId").is_empty() {
@@ -558,194 +674,129 @@ impl Riot {
             self.set_profile(&pk(p), json!({ "loading": true, "name": or(vs(p, "riotIdGameName"), vs(p, "summonerName")) }));
         }
         self.emit();
-
-        let mut puuids: HashMap<String, String> = HashMap::new();
-        let mut perks: HashMap<String, bool> = HashMap::new();
-        // 1) mon puuid, puis la partie en cours (donne les 10 puuid d'un coup)
-        let mut parts = my_rid.split('#');
-        let (mn, mt) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        if !mn.is_empty() && !mt.is_empty() {
-            let a = self
-                .get(
-                    &self.reg(),
-                    &format!("/riot/account/v1/accounts/by-riot-id/{}/{}", urlencoding::encode(mn), urlencoding::encode(mt)),
-                )
-                .await;
-            if a.status == 200 {
-                puuids.insert(my_key.clone(), vs(&a.json, "puuid").to_string());
-            } else if a.status == 401 || a.status == 403 {
-                self.fail(&format!("cle Riot refusee ({}) : regenere-la", a.status));
-                return;
-            } else {
-                log(&format!("Riot : compte introuvable ({})", a.status));
-            }
-        }
-        if self.cancelled(run) {
-            return;
-        }
-        if let Some(mp) = puuids.get(&my_key).cloned() {
-            let s = self.get(&self.plat(), &format!("/lol/spectator/v5/active-games/by-summoner/{mp}")).await;
-            if s.status == 200 && s.json["participants"].is_array() {
-                for q in arr(&s.json["participants"]) {
-                    let rid = vs(q, "riotId").to_lowercase();
-                    if rid.is_empty() {
-                        continue;
-                    }
-                    puuids.insert(rid.clone(), vs(q, "puuid").to_string());
-                    let has = arr(&q["perks"]["perkIds"]).iter().any(|x| num(x) as i64 == 8347); // Perspicacite cosmique
-                    perks.insert(rid, has);
-                }
-            } else {
-                log(&format!("Riot : spectateur indisponible ({})", s.status));
-            }
-        }
-        // 2) les joueurs manquants, un par un
-        for p in players {
-            let k = pk(p);
-            if puuids.contains_key(&k) || vs(p, "riotIdGameName").is_empty() || vs(p, "riotIdTagLine").is_empty() {
-                continue;
-            }
-            if self.cancelled(run) {
-                return;
-            }
-            let a = self
-                .get(
-                    &self.reg(),
-                    &format!(
-                        "/riot/account/v1/accounts/by-riot-id/{}/{}",
-                        urlencoding::encode(vs(p, "riotIdGameName")),
-                        urlencoding::encode(vs(p, "riotIdTagLine"))
-                    ),
-                )
-                .await;
-            if a.status == 200 {
-                puuids.insert(k, vs(&a.json, "puuid").to_string());
-            }
-        }
-        // 3) rang + liste des parties (tous les joueurs d'abord, moi en premier), puis le detail des parties
+        let plat = self.platform.clone();
         let gm = vs(&game["gameData"], "gameMode");
         let special: i64 = match gm {
             "CHERRY" => 1700,
             "KIWI" => 2400,
             _ => 0,
-        }; // Arena / ARAM Mayhem : historique du mode
-        if let Some(mp) = puuids.get(&my_key) {
-            self.st.lock().unwrap().my_puuid = mp.clone();
+        }; // Arena / ARAM Mayhem : historique du mode (pas de rang, et le spectateur de Riot ne les montre pas)
+        let mut ok = true;
+        let mut puuids: HashMap<String, String> = HashMap::new();
+        let mut perks: HashMap<String, bool> = HashMap::new();
+        let mut ranks: HashMap<String, Value> = HashMap::new();
+        // 1) la partie en direct : les 10 puuid et rangs en une requete
+        if special == 0 && my_rid.contains('#') {
+            match self.srv(&format!("/api/live?region={plat}&id={}", urlencoding::encode(&my_rid))).await {
+                Some(lv) => {
+                    for q in arr(&lv["players"]) {
+                        let pu = vs(q, "puuid");
+                        if pu.is_empty() {
+                            continue;
+                        }
+                        let rid = format!("{}#{}", vs(q, "name"), vs(q, "tag")).to_lowercase();
+                        puuids.insert(rid.clone(), pu.to_string());
+                        perks.insert(rid.clone(), vb(q, "cosmic"));
+                        let solo = arr(&q["ranks"]).iter().find(|r| vs(r, "queue") == "Solo/Duo").cloned().unwrap_or(Value::Null);
+                        ranks.insert(rid, solo);
+                    }
+                }
+                None => ok = false,
+            }
         }
+        if self.cancelled(run) {
+            return true;
+        }
+        // 2) dernieres parties de chaque joueur (moi en premier)
         let mut order: Vec<&Value> = players.iter().collect();
         order.sort_by_key(|p| if pk(p) == my_key { 0 } else { 1 });
-        let mut ids: HashMap<String, Vec<String>> = HashMap::new();
+        let (q, cnt) = if special != 0 { (special, ARENA_N) } else { (420, MATCHES) };
         for p in &order {
             let k = pk(p);
             if self.cancelled(run) {
-                return;
+                return true;
             }
-            let Some(pu) = puuids.get(&k).cloned() else {
-                self.set_profile(&k, json!({ "error": "joueur introuvable" }));
+            let who = match puuids.get(&k) {
+                Some(pu) => format!("puuid={pu}"),
+                None if !vs(p, "riotIdGameName").is_empty() && !vs(p, "riotIdTagLine").is_empty() => {
+                    format!("id={}", urlencoding::encode(&format!("{}#{}", vs(p, "riotIdGameName"), vs(p, "riotIdTagLine"))))
+                }
+                None => {
+                    self.set_profile(&k, json!({ "error": "notfound" }));
+                    continue;
+                }
+            };
+            let Some(r) = self.srv(&format!("/api/recent?region={plat}&{who}&queue={q}&count={cnt}")).await else {
+                ok = false;
+                self.set_profile(&k, json!({ "error": "down" }));
+                self.emit();
                 continue;
             };
-            let mut prof = json!({ "loading": true, "name": vs(p, "riotIdGameName") });
+            let pu = vs(&r, "puuid").to_string();
+            puuids.insert(k.clone(), pu.clone());
+            if k == my_key {
+                self.st.lock().unwrap().my_puuid = pu.clone();
+            }
+            let list = self.keep(&r);
+            let mut prof = {
+                let s = self.st.lock().unwrap();
+                if special != 0 {
+                    json!({ "n": 0, "arena": arena_stats(&s.cache, &pu, &list, special), "special": special })
+                } else {
+                    stats(&s.cache, &pu, &list)
+                }
+            };
+            prof["loading"] = json!(false);
+            prof["name"] = json!(vs(p, "riotIdGameName"));
             if let Some(c) = perks.get(&k) {
                 prof["cosmic"] = json!(c);
             }
-            if special != 0 {
-                prof["special"] = json!(special);
-            } else {
-                let lg = self.get(&self.plat(), &format!("/lol/league/v4/entries/by-puuid/{pu}")).await;
-                if lg.status == 200 {
-                    if let Some(solo) = arr(&lg.json).iter().find(|e| vs(e, "queueType") == "RANKED_SOLO_5x5") {
-                        prof["tier"] = solo["tier"].clone();
-                        prof["div"] = solo["rank"].clone();
-                        prof["lp"] = solo["leaguePoints"].clone();
-                        prof["wins"] = solo["wins"].clone();
-                        prof["losses"] = solo["losses"].clone();
-                    } else {
-                        prof["tier"] = json!("UNRANKED");
-                    }
-                }
+            if let Some(solo) = ranks.get(&k) {
+                solo_into(&mut prof, solo);
             }
             self.set_profile(&k, prof);
-            let q = if special != 0 { special } else { 420 };
-            let cnt = if special != 0 { ARENA_N } else { MATCHES };
-            let ml = self
-                .get(&self.reg(), &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue={q}&count={cnt}"))
-                .await;
-            ids.insert(k, if ml.status == 200 { ids_of(&ml.json) } else { vec![] });
             self.emit();
         }
-        for p in &order {
-            let k = pk(p);
-            let Some(pu) = puuids.get(&k) else { continue };
-            let list = ids.get(&k).cloned().unwrap_or_default();
-            for id in &list {
-                if self.cancelled(run) {
-                    return;
-                }
-                if !self.st.lock().unwrap().cache.contains_key(id) {
-                    let m = self.get(&self.reg(), &format!("/lol/match/v5/matches/{id}")).await;
-                    if m.status == 200 && m.json["info"].is_object() {
-                        self.st.lock().unwrap().cache.insert(id.clone(), trim(&m.json["info"]));
-                        self.on_info(id, &m.json["info"]); // nourrit aussi la base de statistiques
+        // 3) rangs manquants (partie absente du spectateur) : une requete pour tous
+        if special == 0 {
+            let miss: Vec<(String, String)> = order.iter().map(|p| pk(p)).filter(|k| !ranks.contains_key(k)).filter_map(|k| puuids.get(&k).map(|pu| (k, pu.clone()))).collect();
+            if !miss.is_empty() && !self.cancelled(run) {
+                let list: Vec<&str> = miss.iter().map(|(_, pu)| pu.as_str()).collect();
+                if let Some(rk) = self.srv(&format!("/api/ranks?region={plat}&puuids={}", list.join(","))).await {
+                    for (k, pu) in &miss {
+                        let mut add = json!({});
+                        solo_into(&mut add, &rk[pu.as_str()]);
+                        self.patch_profile(k, &add);
                     }
+                    self.emit();
                 }
             }
-            let st = {
-                let s = self.st.lock().unwrap();
-                if special != 0 {
-                    json!({ "n": 0, "arena": arena_stats(&s.cache, pu, &list, special) })
-                } else {
-                    stats(&s.cache, pu, &list)
-                }
-            };
-            let mut add = st;
-            add["loading"] = json!(false);
-            self.patch_profile(&k, &add);
-            self.emit();
         }
         self.save_cache();
-        if special != 0 {
-            if let Some(c) = self.collector.get() {
-                c.seed_arena(puuids.values().cloned().collect(), special);
-            }
-        }
         let label = match special {
             1700 => " (Arena)",
             2400 => " (Mayhem)",
             _ => "",
         };
-        log(&format!("Riot : profils de la partie charges{label}."));
+        log(&format!("Profils de la partie charges via le serveur{label}{}.", if ok { "" } else { " (incomplets, nouvel essai dans 45 s)" }));
+        ok
     }
 
     /// Derniere partie d'un joueur (resultat, KDA, degats...) : sert a l'historique de fin de partie
     pub async fn latest_match(&self, puuid: &str) -> Option<Value> {
-        let ml = self.get(&self.reg(), &format!("/lol/match/v5/matches/by-puuid/{puuid}/ids?count=1")).await;
-        let id = ml.json[0].as_str()?.to_string();
-        if ml.status != 200 {
-            return None;
-        }
-        let m = self.get(&self.reg(), &format!("/lol/match/v5/matches/{id}")).await;
-        if m.status != 200 || !m.json["info"].is_object() {
-            return None;
-        }
-        let info = &m.json["info"];
+        let r = self.srv(&format!("/api/recent?region={}&puuid={puuid}&count=1", self.platform)).await?;
+        let m = arr(&r["matches"]).first()?.clone();
+        let id = vs(&m, "id").to_string();
+        let info = info_of(&m);
         let me = arr(&info["participants"]).iter().find(|x| vs(x, "puuid") == puuid)?;
-        self.on_info(&id, info);
-        let pl = {
-            let p = vi(me, "placement");
-            if p != 0 {
-                p
-            } else {
-                vi(me, "subteamPlacement")
-            }
-        };
         Some(json!({
-            "id": id, "q": info["queueId"], "win": vb(me, "win"), "pl": pl, "k": me["kills"], "d": me["deaths"], "a": me["assists"], "c": me["championName"],
+            "id": id, "q": info["queueId"], "win": vb(me, "win"), "pl": me["placement"], "k": me["kills"], "d": me["deaths"], "a": me["assists"], "c": me["championName"],
             "cs": vi(me, "totalMinionsKilled") + vi(me, "neutralMinionsKilled"), "dm": me["totalDamageDealtToChampions"], "v": me["visionScore"],
-            "g": me["goldEarned"], "mins": vf(info, "gameDuration") / 60.0, "players": scoreboard(info), "me": puuid
+            "g": me["goldEarned"], "mins": vf(&info, "gameDuration") / 60.0, "players": scoreboard(&info), "me": puuid
         }))
     }
 
-    /// Selection des champions : rang et stats des allies (puuid fournis par le client)
+    /// Selection des champions : rang et stats des allies (puuid fournis par le client), via le serveur ATMapp
     pub async fn lobby(&self, list: Vec<Value>) {
         if !self.has_key() || list.is_empty() {
             return;
@@ -775,53 +826,36 @@ impl Riot {
             let _ = self.app.emit("lobby", v);
         };
         emit(&list, &out);
+        let plat = self.platform.clone();
+        // joueur anonyme (pseudo cache par le client) : aucune recherche, on affiche seulement son champion
+        let shown: Vec<String> = list.iter().filter(|x| x["visible"] != json!(false)).map(|x| vs(x, "puuid").to_string()).filter(|p| !p.is_empty()).collect();
+        let ranks = if shown.is_empty() { Value::Null } else { self.srv(&format!("/api/ranks?region={plat}&puuids={}", shown.join(","))).await.unwrap_or(Value::Null) };
         for i in 0..list.len() {
             if self.lobby_run.load(Ordering::SeqCst) != run {
                 return;
             }
             let pu = vs(&list[i], "puuid").to_string();
-            // joueur anonyme (pseudo cache par le client) : aucune recherche, on affiche seulement son champion
-            if pu.is_empty() || list[i]["visible"] == json!(false) {
+            if !shown.contains(&pu) {
                 list[i]["hidden"] = json!(true);
                 continue;
             }
             let mut prof = json!({ "loading": true });
-            out.insert(pu.clone(), prof.clone());
-            let ac = self.get(&self.reg(), &format!("/riot/account/v1/accounts/by-puuid/{pu}")).await;
-            if ac.status == 200 {
-                list[i]["name"] = ac.json["gameName"].clone();
-                list[i]["tag"] = ac.json["tagLine"].clone();
-            }
-            let lg = self.get(&self.plat(), &format!("/lol/league/v4/entries/by-puuid/{pu}")).await;
-            if lg.status == 200 {
-                if let Some(solo) = arr(&lg.json).iter().find(|e| vs(e, "queueType") == "RANKED_SOLO_5x5") {
-                    prof["tier"] = solo["tier"].clone();
-                    prof["div"] = solo["rank"].clone();
-                    prof["lp"] = solo["leaguePoints"].clone();
-                    prof["wins"] = solo["wins"].clone();
-                    prof["losses"] = solo["losses"].clone();
-                } else {
-                    prof["tier"] = json!("UNRANKED");
-                }
+            if ranks.is_object() {
+                solo_into(&mut prof, &ranks[pu.as_str()]);
             }
             out.insert(pu.clone(), prof.clone());
             emit(&list, &out);
-            let ml = self
-                .get(&self.reg(), &format!("/lol/match/v5/matches/by-puuid/{pu}/ids?queue=420&count={MATCHES}"))
-                .await;
-            let mids = if ml.status == 200 { ids_of(&ml.json) } else { vec![] };
-            for mid in &mids {
-                if self.lobby_run.load(Ordering::SeqCst) != run {
-                    return;
-                }
-                if !self.st.lock().unwrap().cache.contains_key(mid) {
-                    let m = self.get(&self.reg(), &format!("/lol/match/v5/matches/{mid}")).await;
-                    if m.status == 200 && m.json["info"].is_object() {
-                        self.st.lock().unwrap().cache.insert(mid.clone(), trim(&m.json["info"]));
-                        self.on_info(mid, &m.json["info"]);
-                    }
-                }
+            let Some(r) = self.srv(&format!("/api/recent?region={plat}&puuid={pu}&queue=420&count={MATCHES}&name=1")).await else {
+                prof["loading"] = json!(false);
+                out.insert(pu, prof);
+                emit(&list, &out);
+                continue;
+            };
+            if !vs(&r, "gameName").is_empty() {
+                list[i]["name"] = r["gameName"].clone();
+                list[i]["tag"] = r["tagLine"].clone();
             }
+            let mids = self.keep(&r);
             let s = {
                 let st = self.st.lock().unwrap();
                 stats(&st.cache, &pu, &mids)
@@ -836,17 +870,6 @@ impl Riot {
             emit(&list, &out);
         }
         self.save_cache();
-    }
-
-    fn fail(&self, msg: &str) {
-        log(&format!("Riot : {msg}"));
-        {
-            let mut st = self.st.lock().unwrap();
-            for v in st.profiles.values_mut() {
-                *v = json!({ "error": msg });
-            }
-        }
-        self.emit();
     }
 
     pub fn save_cache(&self) {
@@ -876,5 +899,22 @@ mod score_test {
         for p in super::scoreboard(&info) {
             println!("{} {} {}/{}/{} score {} {}{}", p["name"], if p["win"].as_bool().unwrap() { "V" } else { "D" }, p["k"], p["d"], p["a"], p["score"], if p["mvp"].as_bool().unwrap() { "MVP" } else { "" }, if p["ace"].as_bool().unwrap() { "ACE" } else { "" });
         }
+    }
+
+    /// Partie reduite du serveur (/api/recent) -> format Riot -> trim, stats et tableau de fin de partie
+    #[test]
+    fn partie_du_serveur() {
+        let p = |u: &str, team: i64, win: bool, k: i64, pl: i64| serde_json::json!({ "puuid": u, "name": u, "tag": "EUW", "team": team, "pos": "MIDDLE", "champ": "Ahri",
+            "k": k, "d": 2, "a": 3, "cs": 180, "gold": 9000, "dmg": 20000, "vision": 20, "win": win, "level": 15, "items": [3089, 0, 0, 0, 0, 0, 3340], "pl": pl, "taken": 15000 });
+        let m = serde_json::json!({ "id": "EUW1_1", "queue": 1700, "dur": 1200.0, "p": [p("a", 100, true, 8, 1), p("b", 200, false, 2, 4)] });
+        let info = super::info_of(&m);
+        let t = super::trim(&info);
+        assert_eq!((t.mins, t.p[0].u.as_str(), t.p[0].k, t.p[0].pl, t.p[0].q, t.p[0].cs), (20.0, "a", 8, 1, 1700, 180));
+        let mut cache = indexmap::IndexMap::new();
+        cache.insert("EUW1_1".to_string(), t);
+        let a = super::arena_stats(&cache, "a", &["EUW1_1".into()], 1700);
+        assert_eq!((a["n"].as_i64(), a["pl"].as_f64()), (Some(1), Some(1.0)));
+        let sb = super::scoreboard(&info);
+        assert_eq!((sb[0]["items"][0].as_i64(), sb[0]["dt"].as_i64(), sb[0]["mvp"].as_bool()), (Some(3089), Some(15000), Some(true)));
     }
 }

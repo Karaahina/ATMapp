@@ -34,7 +34,7 @@ const APP_ONLY = EN ? {
 function appOnly(page) {
   const [h, p] = APP_ONLY[page] || [TX('Appli Windows', 'Windows app'), ''];
   document.title = h + ' | ATMapp';
-  view.innerHTML = `<div class="problem app-only"><h2>${h}</h2><p>${p}</p><p>${TX('<b>L\'appli ATMapp pour Windows arrive prochainement.</b> En attendant, le site te donne les profils, la tierlist, les builds, les matchups et la partie en direct de n\'importe quel joueur.', '<b>The ATMapp Windows app is on its way.</b> Meanwhile, the site gives you profiles, the tier list, builds, matchups and the live game of any player.')}</p>
+  view.innerHTML = `<div class="problem app-only"><h2>${h}</h2><p>${p}</p><p>${TX('<b>Appli ATMapp pour Windows : bientôt disponible.</b> En attendant, le site te donne les profils, la tierlist, les builds, les matchups et la partie en direct de n\'importe quel joueur.', '<b>ATMapp Windows app: coming soon.</b> Meanwhile, the site gives you profiles, the tier list, builds, matchups and the live game of any player.')}</p>
     <p>${page === 'live' ? `<a class="btn" href="/live">${TX('Chercher une partie', 'Find a game')}</a> ` : ''}<a class="btn${page === 'live' ? ' ghost' : ''}" href="/tierlist">Tier list & builds</a> <a class="btn ghost" href="/search">${TX('Chercher un joueur', 'Find a player')}</a></p></div>`;
 }
 
@@ -250,7 +250,7 @@ async function dashboard() {
   const reg = d.region;
   const links = [
     publicSite ? [`/live/${m.region}/${idPath(m.name + '#' + m.tag)}`, TX('Ma partie en direct', 'My live game'), TX('si tu es en jeu en ce moment', 'if you\'re in a game right now')] : ['/live/local', TX('Ma partie en direct', 'My live game'), TX('lue depuis le client League de ce PC', 'read from the League client on this PC')],
-    ['/tierlist', TX('Tier list et builds', 'Tier list and builds'), status.version ? `patch ${esc(status.version)}` : ''],
+    ['/tierlist', TX('Tier list et builds', 'Tier list and builds'), status.version ? `patch ${esc(patchLbl(status.version))}` : ''],
     publicSite ? ['/matchups', 'Matchups', TX('conseils et build contre un champion', 'tips and build against a champion')] : ['/overlays', 'Overlays', TX("ce qui s'affiche en jeu", 'what shows in game')],
   ];
   const ng = plur(games.length, TX('partie', 'game'));
@@ -470,7 +470,7 @@ function gRunes(t, g, me) {
 }
 
 // ---------------------------------------------------------------- classements
-async function ladderPage(reg, queue) {
+async function ladderPage(reg, queue, retried) {
   reg = REG[reg] ? reg : region;
   queue = queue === 'flex' ? 'flex' : 'solo';
   document.title = TX('Classement LoL : meilleurs joueurs | ATMapp', 'LoL leaderboard: top players | ATMapp');
@@ -494,31 +494,51 @@ async function ladderPage(reg, queue) {
     <div class="a-panel-b"><table class="a-tbl a-lad"><caption>${TX(`Classement ${qn} ${REG[reg]}`, `${REG[reg]} ${qn} leaderboard`)}</caption><thead><tr><th scope="col" class="a-rk">#</th><th scope="col">${TX('Joueur', 'Player')}</th><th scope="col" data-pri="2">${TX('Rang', 'Rank')}</th><th scope="col" class="n">LP</th><th scope="col">${TX('Victoires, défaites et winrate', 'Wins, losses and win rate')}</th></tr></thead><tbody>
     ${d.rows.map((r, i) => `<tr${isMe(r) ? ' class="me"' : ''}><td class="a-rk">${i + 1}</td><th scope="row">${name(r)}</th><td data-pri="2"><span class="a-lv-r"><img src="/ranks/${r.tier}.png" alt="" width="20" height="20">${esc(TIER[r.tier] || r.tier)}</span></td><td class="n a-lp"><img src="/ranks/mini/${r.tier}.svg" alt="" width="20" height="18">${nf(r.lp)} LP</td><td class="a-lad-wl"><div class="a-wl2" style="--p:${pct1(r.w, r.l).toFixed(1)}%"><span>${nf(r.w)} ${V} – ${nf(r.l)} ${D}</span><b class="a-wrchip ${wrClass(pct1(r.w, r.l), r.w + r.l)}">${pctTxt(pct1(r.w, r.l))}</b></div></td></tr>`).join('')}</tbody></table></div>
     <footer class="a-panel-f"><p>${TX('Les Riot ID viennent de l\'annuaire d\'ATMapp ; ceux des 25 premiers sont demandés à Riot (la clé limite le nombre de requêtes).', 'Riot IDs come from the ATMapp directory. For the top 25 we ask Riot directly (the API key limits how many requests we can make).')}</p></footer></section>`;
+  // 1re visite d'un serveur : les noms du top 25 arrivent en arriere-plan, on relit le classement une fois
+  const here = location.pathname;
+  if (!retried && d.rows.slice(0, 25).some((r) => !r.name)) setTimeout(() => { if (location.pathname === here) ladderPage(reg, queue, true); }, 60000);
 }
 // ---------------------------------------------------------------- regarder (parties en cours du haut du classement)
+// Refonte /watch (maquette validee par Edwin, 2026-12-15) : styles dans refonte-watch.css (classes .rw-*).
 // Bibliotheque de videos de Challengers : toutes les videos des chaines de donnees/chaines-youtube.txt
+let rwVidTotal = null;
+const rwKpiVid = () => (rwVidTotal ? `<li id="rw-kv"><span>${TX('Vidéos dans la bibliothèque', 'Videos in the library')}</span><b class="num">${nf(rwVidTotal)}</b></li>` : '');
+// carte compacte : art du champion en haut, champion et adversaire, puis serveur, rang, poste et patch ; clic = lecteur YouTube (bindVideos)
+function rwVidCard(v) {
+  const cn = (id) => (DDN && DDN.champs[id] ? DDN.champs[id].n : id);
+  const art = v.champ ? `/api/splash/${encodeURIComponent(v.champ)}` : `https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg`;
+  const meta = [[(v.reg || '').toUpperCase(), v.tier ? TIER[v.tier] || v.tier : ''].filter(Boolean).join(' '), ROLE_FR[v.role] || '', v.patch ? `patch ${v.patch}` : ''].filter(Boolean).join(' · ');
+  const who = v.champ ? `${portrait(v.champ, 28)}<b>${esc(cn(v.champ))}</b>${v.vs ? `<small>${TX('contre', 'vs')} ${esc(cn(v.vs))}</small>` : ''}` : `<b>${esc(v.title)}</b>`;
+  return `<button class="vid rw-vid" type="button" data-yt="${esc(v.id)}" title="${esc(v.title)}"><img class="rw-vid-art" src="${art}" alt="" loading="lazy"><span class="rw-vid-ch">${who}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</button>`;
+}
 async function vidHub(q) {
   const el = $('#vhub'); if (!el) return;
   let r; try { r = await api(`/api/videos?limit=12${q ? '&champ=' + encodeURIComponent(q) : ''}`); } catch (e) { return; }
   if (!$('#vhub')) return;
-  // bibliotheque vide : pas de panneau (elle se remplit seule depuis les chaines choisies)
+  // bibliotheque vide : pas de section (elle se remplit seule depuis les chaines choisies)
   if (!r.total) { el.innerHTML = ''; return; }
+  if (!q) { rwVidTotal = r.total; const k = $('#rw-kpi'); if (k && !$('#rw-kv')) k.insertAdjacentHTML('beforeend', rwKpiVid()); }
   const champs = Object.entries(DDN ? DDN.champs : {}).sort((a, b) => a[1].n.localeCompare(b[1].n));
   const cn = q && DDN && DDN.champs[q] ? DDN.champs[q].n : q;
-  el.innerHTML = `<section class="a-panel vids" aria-labelledby="vh-t"><header class="a-panel-h"><div><h2 class="a-panel-t" id="vh-t">${TX(`Vidéos de Challengers${q ? ' sur ' + esc(cn) : ''}`, `Challenger videos${q ? ' on ' + esc(cn) : ''}`)}</h2><p class="a-panel-s">${TX(`${plur(r.total, 'vidéo')} dans la bibliothèque${r.running ? ' · mise à jour en cours' : ''}`, `${plur(r.total, 'video')} in the library${r.running ? ' · updating' : ''}`)}</p></div>
-      <div class="a-panel-c"><label class="sr-only" for="vq">Champion</label><select class="a-select" id="vq"><option value="">${TX('Les plus récentes', 'Most recent')}</option>${champs.map(([id, c]) => `<option value="${esc(id)}"${id === q ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
-      ${inApp ? `<button class="a-btn" id="vre" type="button">${TX('Mettre à jour', 'Update')}</button>` : ''}</div></header>
-    <div class="a-panel-b">${r.videos.length ? `<div class="vgrid">${r.videos.map(videoCard).join('')}</div>` : `<p>${TX(`Aucune vidéo de ${esc(cn)} dans la bibliothèque.`, `No ${esc(cn)} videos in the library.`)}</p>`}</div></section>`;
+  el.innerHTML = `<section class="rw-sec" aria-labelledby="vh-t"><div class="rw-sec-h"><div><h2 id="vh-t">${TX(`Vidéos de Challengers${q ? ' sur ' + esc(cn) : ''}`, `Challenger videos${q ? ' on ' + esc(cn) : ''}`)}</h2><p>${TX(`${plur(r.total, 'vidéo')} dans la bibliothèque${r.running ? ' · mise à jour en cours' : ''}`, `${plur(r.total, 'video')} in the library${r.running ? ' · updating' : ''}`)}</p></div>
+      <div class="rw-ctl"><label class="sr-only" for="vq">Champion</label><select class="a-select" id="vq"><option value="">${TX('Les plus récentes', 'Most recent')}</option>${champs.map(([id, c]) => `<option value="${esc(id)}"${id === q ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select>
+      ${inApp ? `<button class="a-btn" id="vre" type="button">${TX('Mettre à jour', 'Update')}</button>` : ''}</div></div>
+    ${r.videos.length ? `<div class="rw-vids">${r.videos.map(rwVidCard).join('')}</div>` : `<p>${TX(`Aucune vidéo de ${esc(cn)} dans la bibliothèque.`, `No ${esc(cn)} videos in the library.`)}</p>`}</section>`;
   bindVideos(el);
   $('#vq').addEventListener('change', (e) => vidHub(e.target.value));
   const re = $('#vre'); if (re) re.addEventListener('click', async () => { re.disabled = true; re.textContent = TX('Mise à jour…', 'Updating…'); await api('/api/videos/refresh'); setTimeout(() => vidHub(q), 8000); });
 }
+// duree d'une partie : bornee a 0 (horloge Riot en avance ou partie pas encore chargee), « moins d'1 min » sous 60 s
+const rwDur = (g) => {
+  const s = Math.max(0, g.start ? (Date.now() - g.start) / 1000 : g.length || 0);
+  return s < 60 ? TX('moins d\'1 min', 'under 1 min') : `${Math.floor(s / 60)} min`;
+};
 async function watchPage(reg) {
   reg = REG[reg] ? reg : region;
   document.title = TX('Regarder | ATMapp', 'Watch | ATMapp');
-  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX(`Parties en cours du top ${REG[reg]}`, `Live games from the ${REG[reg]} top`)}</h1><p>${TX('Les parties en cours des 20 meilleurs joueurs du serveur.', 'Games in progress for the server\'s top 20 players.')}</p></div></header>
-    <div class="a-controls"><label class="sr-only" for="wreg">${TX('Serveur', 'Server')}</label><select class="a-select" id="wreg">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select>
-      <button class="a-btn" id="wre" type="button">${TX('Actualiser', 'Refresh')}</button></div>
+  view.innerHTML = `<section class="rw-hero"><div class="rw-hero-id"><h1 tabindex="-1">${TX(`Parties en cours du top ${REG[reg]}`, `Live games from the ${REG[reg]} top`)}</h1><p>${TX('Les parties en cours des 20 meilleurs joueurs du serveur, puis des 30 suivants sur demande. Plus bas : la bibliothèque de vidéos de Challengers.', 'Games in progress for the server\'s top 20 players, then the next 30 on request. Further down: the Challenger video library.')}</p></div>
+      <div class="rw-ctl"><label class="sr-only" for="wreg">${TX('Serveur', 'Server')}</label><select class="a-select" id="wreg">${Object.keys(REG).map((r) => `<option value="${r}"${r === reg ? ' selected' : ''}>${REG[r]}</option>`).join('')}</select>
+      <button class="a-btn" id="wre" type="button">${TX('Actualiser', 'Refresh')}</button></div></section>
     <div id="wl">${skelPanel(TX('Parties en cours', 'Live games'), TX('Recherche des parties en cours.', 'Looking for live games.'), 4)}</div><div id="vhub"></div>`;
   $('#wreg').addEventListener('change', (e) => go(`/watch/${e.target.value}`));
   $('#wre').addEventListener('click', () => watchPage(reg));
@@ -527,21 +547,51 @@ async function watchPage(reg) {
   const msg = (title, text) => `<section class="a-panel a-msg" role="status"><header class="a-panel-h"><h2 class="a-panel-t">${title}</h2></header><div class="a-panel-b"><p>${text}</p></div></section>`;
   let d;
   try { d = await api(`/api/watch?region=${reg}`); } catch (e) { $('#wl').innerHTML = msg(TX('Parties indisponibles', 'Games unavailable'), esc(e.message)); return; }
-  if (!d.games.length) { $('#wl').innerHTML = msg(TX('Aucune partie en cours', 'No live games'), TX(`Aucun des ${d.checked} premiers joueurs ${REG[reg]} n'est en partie en ce moment.`, `None of the top ${d.checked} ${REG[reg]} players are in a game right now.`)); return; }
-  const side = (g, t) => `<ul class="a-wg-t">${g.participants.filter((p) => p.team === t).map((p) => `<li${p.top ? ' class="top"' : ''}>${portrait(p.champ, 28)}<span>${esc(p.name || TX('Joueur', 'Player'))}${p.top ? `<small class="num">${nf(p.top.lp)} LP</small>` : ''}</span></li>`).join('')}</ul>`;
-  $('#wl').innerHTML = `<section class="a-panel" aria-labelledby="wl-t"><header class="a-panel-h"><div><h2 class="a-panel-t" id="wl-t">${TX(`${plur(d.games.length, 'partie')} en cours`, `${plur(d.games.length, 'live game')}`)}</h2><p class="a-panel-s">${TX(`sur les ${d.checked} premiers joueurs ${REG[reg]}`, `among the top ${d.checked} ${REG[reg]} players`)}</p></div></header>
-    <ol class="a-wg">${d.games.map((g) => {
-      const star = g.participants.find((p) => p.top) || g.participants[0];
-      const mins = Math.max(0, Math.round(g.start ? (Date.now() - g.start) / 60000 : (g.length || 0) / 60));
-      return `<li><div class="a-wg-i"><b class="num">${mins} min</b><small>${esc(QUEUE_FR[g.queue] || g.mode || '')}</small>${g.avgLp ? `<small class="num">${TX(`${nf(g.avgLp)} LP en moyenne`, `${nf(g.avgLp)} LP average`)}</small>` : ''}<small>${TX(`${plur(g.known, 'joueur')} du top`, `${plur(g.known, 'top player')}`)}</small></div>
-        ${side(g, 100)}${side(g, 200)}
-        <div class="a-wg-a">${inApp ? `<button class="a-btn primary" type="button" data-pu="${esc(star.puuid)}" data-n="${esc(star.name + '#' + star.tag)}">${TX('Regarder', 'Spectate')}</button>` : ''}<a class="a-btn" href="/live/${reg}/${idPath(star.name + '#' + star.tag)}">${TX('Détails', 'Details')}</a></div></li>`;
-    }).join('')}</ol></section>`;
-  view.querySelectorAll('[data-pu]').forEach((b) => b.addEventListener('click', async () => {
+  // bandeau : art du champion de la 1re partie
+  const c0 = d.games[0] && d.games[0].participants[0];
+  const hero = $('.rw-hero'); if (hero && c0 && c0.champ) hero.style.setProperty('--rw-img', `url("/api/splash/${encodeURIComponent(c0.champ)}")`);
+  // joueur masque (nom vide) : jamais de nom ni de LP qui permettrait de le retrouver (regles Riot)
+  // variante B (choix d'Edwin) : les 10 portraits de l'ecran de chargement, bleus au-dessus, rouges en dessous
+  const cn = (id) => (DDN && DDN.champs[id] ? DDN.champs[id].n : id);
+  // Arena et autres modes sans 2 equipes de 5 : une seule grille, sans VS
+  const is5v5 = (g) => g.participants.filter((p) => p.team === 100).length === 5 && g.participants.filter((p) => p.team === 200).length === 5;
+  const side = (g, t) => `<ol class="rw-ls ${t === 100 ? 'blue' : t === 200 ? 'red' : 'all'}"${t ? ` aria-label="${t === 100 ? TX('Équipe bleue', 'Blue team') : TX('Équipe rouge', 'Red team')}"` : ''}>${g.participants.filter((p) => t == null || p.team === t).map((p) => `<li${p.champ ? ` style="--rw-ld:url('/api/loading/${encodeURIComponent(p.champ)}')"` : ''}><span>${p.name ? `<b>${esc(p.name)}</b>` : `<i>${TX('Joueur masqué', 'Hidden player')}</i>`}<small>${esc(cn(p.champ || ''))}</small>${p.name && p.top ? `<small class="rw-chal num">${esc(TIER[p.top.tier] || p.top.tier || '')} ${nf(p.top.lp)} LP</small>` : ''}</span></li>`).join('')}</ol>`;
+  const row = (g) => {
+    const star = g.participants.find((p) => p.top && p.name) || g.participants.find((p) => p.name) || g.participants[0];
+    return `<li class="rw-gm"><div class="rw-gi"><b class="num">${rwDur(g)}</b><small>${esc(QUEUE_FR[g.queue] || g.mode || '')}</small>${g.avgLp ? `<small class="num">${TX(`${nf(g.avgLp)} LP en moyenne`, `${nf(g.avgLp)} LP average`)}</small>` : ''}<small>${TX(`${plur(g.known, 'joueur')} du top`, `${plur(g.known, 'top player')}`)}</small>
+        <div class="rw-ga">${inApp ? `<button class="a-btn primary" type="button" data-pu="${esc(star.puuid)}" data-n="${esc(star.name + '#' + star.tag)}">${TX('Regarder', 'Spectate')}</button>` : ''}<a class="a-btn" href="/live/${reg}/${idPath(star.name + '#' + star.tag)}">${TX('Détails', 'Details')}</a></div></div>
+        ${is5v5(g) ? `${side(g, 100)}<div class="rw-vs" aria-hidden="true"><span>VS</span></div>${side(g, 200)}` : side(g, null)}</li>`;
+  };
+  // 20 premiers joueurs, puis « Voir plus » : les 30 suivants ne sont demandes qu'au clic (serveur : basse priorite, 5 min)
+  let games = d.games.slice(), checked = d.checked;
+  const draw = (more) => {
+    const lps = games.map((g) => g.avgLp).filter(Boolean);
+    const avg = lps.length ? Math.round(lps.reduce((a, b) => a + b, 0) / lps.length) : 0;
+    $('#wl').innerHTML = `<ul class="rw-kpi" id="rw-kpi"><li><span>${TX('Parties en cours', 'Live games')}</span><b class="num">${nf(games.length)}</b></li><li><span>${TX('Joueurs suivis', 'Players tracked')}</span><b class="num">${nf(checked)}</b></li>${avg ? `<li><span>${TX('LP moyen', 'Average LP')}</span><b class="num">${nf(avg)}</b></li>` : ''}${rwKpiVid()}</ul>
+    <section class="rw-sec" aria-labelledby="wl-t"><h2 id="wl-t">${games.length ? TX(`${plur(games.length, 'partie')} en cours parmi le top ${checked} ${REG[reg]}`, `${plur(games.length, 'live game')} among the ${REG[reg]} top ${checked}`) : TX('Aucune partie en cours', 'No live games')}</h2>
+    <p>${games.length ? TX('Les joueurs qui masquent leur nom restent masqués.', 'Players who hide their name stay hidden.') : TX(`Aucun des ${checked} premiers joueurs ${REG[reg]} n'est en partie en ce moment.`, `None of the top ${checked} ${REG[reg]} players are in a game right now.`)}</p>
+    ${games.length ? `<ol class="rw-games">${games.map(row).join('')}</ol>` : ''}
+    ${more ? `<button class="a-btn rw-more" id="wmore" type="button">${TX('Voir plus (joueurs 21 à 50)', 'Show more (players 21 to 50)')}</button>` : ''}</section>`;
+    bindSpec();
+    const mb = $('#wmore');
+    if (mb) mb.addEventListener('click', async () => {
+      mb.disabled = true; mb.textContent = TX('Recherche…', 'Searching…');
+      let m;
+      try { m = await api(`/api/watch?region=${reg}&more=1`); } catch (e) { mb.disabled = false; mb.textContent = e.message; return; }
+      const ids = new Set(games.map((g) => g.id));
+      games = games.concat(m.games.filter((g) => !ids.has(g.id)));
+      checked += m.checked;
+      draw(false);
+    });
+    // aucun des 20 premiers en partie : on cherche tout de suite parmi les 30 suivants plutot qu'une page vide
+    if (mb && !games.length) mb.click();
+  };
+  const bindSpec = () => view.querySelectorAll('[data-pu]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true; b.textContent = TX('Lancement…', 'Launching…');
     const ok = await appCall('spectate', { puuid: b.dataset.pu, name: b.dataset.n });
     b.textContent = ok ? TX('Lancé dans League', 'Opened in League') : TX('Client League fermé ?', 'League client closed?'); b.disabled = false;
   }));
+  draw(d.more);
 }
 
 // ---------------------------------------------------------------- equipes et joueurs pros
@@ -1067,7 +1117,7 @@ function csDraw() {
       <h3>${TX('Objets', 'Items')}</h3><div class="its big">${items.map((x) => itemImg(x)).join('')}</div><p class="imp-msg">${esc(csMsg)}</p></div>`
     : `<div class="card2 csb">${TX('<b>Choisis ton champion</b><p class="muted">Le build complet (runes, sorts, objets) s\'affiche ici, prêt à être importé.</p>', '<b>Pick your champion</b><p class="muted">The full build (runes, spells, items) shows up here, ready to import.</p>')}</div>`;
   const dp = csDraft && csDraft.draft;
-  const side = `<div class="card2 css">${dp ? `<h3>Draft</h3><div class="dpb"><b class="${dp.p >= 50 ? 'win-t' : 'loss-t'}">${nf(dp.p, 1)}${TX(' %', '%')}</b><small>${TX('de victoire estimée pour ton équipe', 'estimated win chance for your team')}</small></div>` : ''}
+  const side = `<div class="card2 css">
       ${draftAnalysis((csState.players || []).map((p) => champOfKey(p.championId)).filter(Boolean).map((c) => c[0]), (csState.enemies || []).map(champOfKey).filter(Boolean).map((c) => c[0]), b && b.champ, csDraft && csDraft.suggestions)}</div>`;
   // etat en direct (champions) + profils charges (meme ordre) ; un joueur anonyme garde son anonymat
   const live = (s.players || []).length ? s.players : csList;
@@ -1153,42 +1203,94 @@ function sideActive() {
 
 // ---------------------------------------------------------------- recherche multiple (salon, équipe Clash)
 // Colle les messages du salon (« Pseudo#TAG a rejoint le salon ») ou une liste de Riot ID.
+// Texte du client nettoye (caracteres invisibles, # pleine chasse), lu ligne par ligne : { ok: Riot ID reconnus
+// (10 au plus), noTag: noms sans #tag (jamais devines), ignored: lignes sans joueur }. Teste par scratchpad/multi-test.js.
+function parseLobby(t) {
+  const clean = String(t || '').replace(/[​-‏‪-‮⁠-⁩﻿]/g, '').replace(/[  ]/g, ' ').replace(/＃/g, '#');
+  const LOBBY = /\s*(?:joined the lobby|has joined the lobby|left the lobby|has left the lobby|a rejoint le salon|a quitté le salon|joined|left)\.?\s*$/i;
+  const LEFT = /(?:left the lobby|a quitté le salon)\.?\s*$/i;
+  const tidy = (s) => s.replace(/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/, '').replace(/^[\s:>•*\-–]+/, '').trim();
+  const ok = [], noTag = [], ignored = [];
+  const key = (id) => id.toLowerCase();
+  const nameLike = (s) => s.length >= 2 && s.length <= 16 && !/[#:]/.test(s) && s.split(/\s+/).length <= 3;
+  for (const raw of clean.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    // message du chat « Pseudo#TAG: texte » : une seule entree, le texte apres « : » n'est pas decoupe
+    const chat = /^(.*?#\s*[\p{L}\p{N}]{2,5})\s*:/u.exec(line);
+    const left = LEFT.test(line);
+    // liste « A#EUW, B, C#KR » : decoupee aux virgules ; une phrase avec une virgule reste une seule ligne
+    const parts = line.split(/[,;]/);
+    const segs = chat ? [chat[1]] : parts.some((p) => p.includes('#')) || parts.every((p) => nameLike(tidy(p.replace(LOBBY, '')))) ? parts : [line];
+    for (const seg0 of segs) {
+      const seg = tidy(seg0), whole = chat || segs.length === 1 ? line : seg0.trim();
+      if (!seg) continue;
+      const m = /^(.+?)\s*#\s*([\p{L}\p{N}]{2,5})(?![\p{L}\p{N}])/u.exec(seg.replace(LOBBY, ''));
+      if (m) {
+        const name = tidy(m[1]);
+        if (name.length < 2 || name.length > 16) { ignored.push(whole); continue; }
+        const id = `${name}#${m[2]}`;
+        const i = ok.findIndex((x) => key(x) === key(id));
+        if (left) { if (i >= 0) ok.splice(i, 1); ignored.push(whole); } else if (i < 0) ok.push(id);
+        continue;
+      }
+      // pas de #tag : un nom (ligne du salon ou element d'une liste) est signale, une phrase est ignoree
+      const name = tidy(seg.replace(LOBBY, ''));
+      if (!left && nameLike(name)) { if (!noTag.some((x) => key(x) === key(name))) noTag.push(name); } else ignored.push(whole);
+    }
+  }
+  return { ok: ok.slice(0, 10), noTag, ignored: [...new Set(ignored)], extra: ok.slice(10) };
+}
+let multiLast = null; // dernier texte analyse : lignes ignorees et noms sans #tag, affiches apres la navigation
 async function multiPage(reg, list) {
   document.title = TX('Recherche multiple : analyse ton salon | ATMapp', 'Multi-search: scout your lobby | ATMapp');
   const ids = (list || '').split('|').filter(Boolean);
-  view.innerHTML = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX('Recherche multiple', 'Multi-search')}</h1><p>${TX('Coller les messages du salon (« Pseudo#TAG a rejoint le salon ») ou des Riot ID séparés par des virgules. Jusqu\'à 10 joueurs.', 'Paste the lobby chat ("Name#TAG joined the lobby") or comma-separated Riot IDs. Up to 10 players.')}</p></div></header>
-    <form class="a-mform" id="mf"><label class="sr-only" for="mft">${TX('Riot ID ou messages du salon', 'Riot IDs or lobby chat')}</label><textarea class="a-input" id="mft" name="t" rows="4" placeholder="${TX('Pseudo#EUW a rejoint le salon&#10;Autre joueur#1234 a rejoint le salon', 'Name#EUW joined the lobby&#10;Other player#1234 joined the lobby')}">${esc(ids.join('\n'))}</textarea>
-      <div><label class="sr-only" for="mfr">${TX('Serveur', 'Server')}</label><select class="a-select" id="mfr" name="region">${regionOptions()}</select><button class="a-btn primary" type="submit">${TX('Analyser', 'Analyze')}</button></div><p class="a-mform-e" id="mfe" role="status"></p></form>
-    <div id="mg"></div>`;
+  const form = `<form class="rf-form" id="mf"><label class="sr-only" for="mft">${TX('Riot ID ou messages du salon', 'Riot IDs or lobby chat')}</label><textarea class="a-input" id="mft" name="t" rows="4" placeholder="${TX('Pseudo#EUW a rejoint le salon&#10;Autre joueur#1234 a rejoint le salon', 'Name#EUW joined the lobby&#10;Other player#1234 joined the lobby')}">${esc(ids.join('\n'))}</textarea>
+      <label class="sr-only" for="mfr">${TX('Serveur', 'Server')}</label><select class="a-select" id="mfr" name="region">${regionOptions()}</select><button class="a-btn primary" type="submit">${TX('Analyser', 'Analyze')}</button><p class="rf-form-e" id="mfe" role="status"></p></form>`;
+  view.innerHTML = `<article class="seo">${toolHero('Kaisa', TX('Recherche multiple', 'Multi-search'), TX('Coller les messages du salon (« Pseudo#TAG a rejoint le salon ») ou des Riot ID séparés par des virgules. Jusqu\'à 10 joueurs.', 'Paste the lobby chat ("Name#TAG joined the lobby") or comma-separated Riot IDs. Up to 10 players.'), form)}
+    <div class="a-mnotes" id="mfn"></div><div id="mg"></div><div class="a-mnotes" id="mnf"></div></article>`;
   const f = $('#mf');
   f.region.value = REG[reg] ? reg : region;
+  // noms sans #tag, lignes ignorees, joueurs au-dela de 10 : listes sous le formulaire (meme texte apres la navigation)
+  const notes = (p) => {
+    const li = (l) => l.map((x) => `<li>${esc(x)}</li>`).join('');
+    $('#mfn').innerHTML = (p.noTag.length ? `<h2 class="a-sub">${TX('Sans #tag', 'Missing #tag')}</h2><p>${TX('Ajoute le #tag de ces joueurs (Pseudo#EUW) : on ne le devine pas, pour ne pas afficher quelqu\'un d\'autre.', 'Add the #tag for these players (Name#EUW): we don\'t guess it, so we never show someone else.')}</p><ul>${li(p.noTag)}</ul>` : '')
+      + (p.extra.length ? `<h2 class="a-sub">${TX('Au-delà de 10 joueurs', 'Over 10 players')}</h2><ul>${li(p.extra)}</ul>` : '')
+      + (p.ignored.length ? `<details><summary>${TX(`Lignes ignorées (${p.ignored.length})`, `Ignored lines (${p.ignored.length})`)}</summary><ul>${li(p.ignored)}</ul></details>` : '');
+  };
   f.addEventListener('submit', (e) => {
     e.preventDefault();
-    const found = [...f.t.value.matchAll(/([^\n,#]{2,16}?)\s*#\s*([\p{L}\p{N}]{2,5})/gu)].map((m) => `${m[1].replace(/^[\s:>-]+/, '').trim()}#${m[2]}`);
-    const uniq = [...new Set(found)].slice(0, 10);
-    if (!uniq.length) { $('#mfe').textContent = TX('Aucun Riot ID trouvé : il faut le pseudo et le #tag.', 'No Riot ID found: you need the name and the #tag.'); return; }
-    go(`/multi/${f.region.value}/${uniq.map(encodeURIComponent).join('|')}`);
+    const p = parseLobby(f.t.value);
+    multiLast = p;
+    notes(p);
+    if (!p.ok.length) { $('#mfe').textContent = TX('Aucun Riot ID trouvé : il faut le pseudo et le #tag.', 'No Riot ID found: you need the name and the #tag.'); return; }
+    go(`/multi/${f.region.value}/${p.ok.map(encodeURIComponent).join('|')}`);
   });
+  if (multiLast && multiLast.ok.join('|') === ids.join('|')) notes(multiLast);
   if (!ids.length) return;
-  $('#mg').innerHTML = `<section class="a-panel" aria-labelledby="p-multi"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-multi">${plur(ids.length, TX('joueur', 'player'))}</h2><p class="a-panel-s">${REG[reg] || reg} · ${TX('rang Solo/Duo, saison, dernières parties classées', 'Solo/Duo rank, season, recent ranked games')}</p></div></header>
-    <div class="a-panel-b"><table class="a-tbl a-multi"><caption>${TX('Joueurs du salon', 'Lobby players')}</caption><thead><tr><th scope="col">${TX('Joueur', 'Player')}</th><th scope="col" data-pri="2">${TX('Rang', 'Rank')}</th><th scope="col" data-pri="2">${TX('Saison', 'Season')}</th><th scope="col" data-pri="3">${TX('Maîtrise', 'Mastery')}</th><th scope="col">${TX('Récemment', 'Recent')}</th></tr></thead><tbody>
-    ${ids.map((id, i) => `<tr id="mc${i}"><th scope="row"><b>${esc(id.split('#')[0])}</b> <small class="a-g">#${esc(id.split('#')[1] || '')}</small></th><td colspan="4"><div class="a-skel-row"></div></td></tr>`).join('')}</tbody></table></div></section>`;
+  const missing = [];
+  const notFound = (id) => { missing.push(id); $('#mnf').innerHTML = `<h2 class="a-sub">${TX('Comptes introuvables', 'Accounts not found')}</h2><p>${TX('Vérifie le pseudo, le #tag et le serveur.', 'Check the name, the #tag and the server.')}</p><ul>${missing.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; };
+  // grille de /ladder (refonte-pages.css .rf-t) : joueur, rang Solo/Duo, saison, forme sur les dernieres parties, poste
+  $('#mg').innerHTML = `<section class="rf-sec" aria-labelledby="p-multi"><h2 id="p-multi">${EN ? `${plur(ids.length, 'joueur')} in the lobby` : `${plur(ids.length, 'joueur')} dans le salon`}</h2><p>${REG[reg] || reg} · ${TX('rang Solo/Duo, saison, dernières parties classées. Les joueurs masqués restent masqués.', 'Solo/Duo rank, season, recent ranked games. Hidden players stay hidden.')}</p>
+    <ol class="rf-t"><li class="h"><span>${TX('Joueur', 'Player')}</span><span class="p2">${TX('Rang Solo/Duo', 'Solo/Duo rank')}</span><span class="n p2">${TX('Saison', 'Season')}</span><span>${TX('Récemment', 'Recent')}</span><span class="n">${TX('Poste', 'Role')}</span></li>
+    ${ids.map((id, i) => `<li id="mc${i}"><span class="nm"><span><b>${esc(id.split('#')[0])}</b><small>#${esc(id.split('#')[1] || '')}</small></span></span><div class="a-skel-row"></div></li>`).join('')}</ol></section>`;
   const one = async (id, i) => {
-    const tr = $(`#mc${i}`);
+    const li = $(`#mc${i}`);
     let h;
-    try { h = await api(`/api/profile?region=${reg}&id=${encodeURIComponent(id)}&count=10&head=1`); } catch (e) { if (tr) tr.lastElementChild.innerHTML = `<span class="a-g">${esc(e.message)}</span>`; return; }
-    if (!tr) return;
+    try { h = await api(`/api/profile?region=${reg}&id=${encodeURIComponent(id)}&count=10&head=1`); } catch (e) { if (li) li.lastElementChild.outerHTML = `<span class="mu" style="grid-column:2/-1">${esc(e.message)}</span>`; if (e.status === 404 || /introuvable|not found/i.test(e.message)) notFound(id); return; }
+    if (!li) return;
     const solo = (h.ranks || []).find((r) => r.queue === 'Solo/Duo');
-    tr.innerHTML = `<th scope="row"><a class="a-champ" href="/p/${reg}/${idPath(id)}"><img class="a-av" src="${img('profileicon', h.icon)}" alt="" width="28" height="28">${esc(h.name)} <small>#${esc(h.tag)}</small></a>${solo ? `<small class="a-g a-mob">${esc(rankShort(solo.tier, solo.div))} · ${nf(solo.lp)} LP</small>` : ''}</th>
-      <td data-pri="2">${solo ? `<span class="a-lv-r"><img src="/ranks/${solo.tier}.png" alt="" width="20" height="20">${esc(rankShort(solo.tier, solo.div))}</span><small class="a-g num">${nf(solo.lp)} LP</small>` : `<span class="a-g">${TX('Non classé', 'Unranked')}</span>`}</td>
-      <td data-pri="2" class="a-lv-wl">${solo ? `${wlBar(solo.w, solo.l)}${wrB(solo.w, solo.w + solo.l, 'a-lv-wr')}` : ''}</td>
-      <td data-pri="3"><span class="a-mast">${(h.mastery || []).slice(0, 3).map((m) => portrait(m.champ, 24)).join('')}</span></td>
-      <td data-f="form"><div class="a-skel-row"></div></td>`;
+    li.innerHTML = `<a class="nm" href="/p/${reg}/${idPath(id)}"><img src="${img('profileicon', h.icon)}" alt="" width="28" height="28"><span><b>${esc(h.name)}</b><small>#${esc(h.tag)}</small></span></a>
+      <span class="p2">${solo ? `${esc(rankShort(solo.tier, solo.div))} · <b class="num">${nf(solo.lp)} LP</b>` : `<span class="mu">${TX('Non classé', 'Unranked')}</span>`}</span>
+      <span class="n num p2">${solo ? `${nf((solo.w / Math.max(1, solo.w + solo.l)) * 100, 1)}${PC}<br><small class="mu">${plur(solo.w + solo.l, 'partie')}</small>` : ''}</span>
+      <span data-f="form"><div class="a-skel-row"></div></span><span class="n" data-f="role"></span>`;
     let c; try { c = await api(`/api/pcard?region=${reg}&puuid=${encodeURIComponent(h.puuid)}`); } catch (e) { c = null; }
-    const fb = tr.querySelector('[data-f="form"]');
+    const fb = li.querySelector('[data-f="form"]');
     if (!fb) return;
-    fb.innerHTML = !c || !c.n ? `<span class="a-g">${TX('Aucune partie classée récente', 'No recent ranked games')}</span>`
-      : `<span class="a-form sm" role="img" aria-label="${TX(`${c.form.filter(Boolean).length} V sur les ${c.form.length} dernières`, `${c.form.filter(Boolean).length} W in the last ${c.form.length}`)}">${c.form.slice().reverse().map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span>${wrB(c.w, c.n)} <small class="a-g">${TX('sur', 'over')} ${c.n}${c.role ? ' · ' + (ROLE_FR[c.role] || '') : ''} · KDA ${nf((c.kda[0] + c.kda[2]) / Math.max(1, c.kda[1]), 2)}</small>${c.tags.length ? `<span class="a-lv-tags">${c.tags.map((t) => `<span class="a-chip ${t.c === 'good' ? 'good' : t.c === 'bad' ? 'bad' : ''}">${esc(t.t)}</span>`).join('')}</span>` : ''}`;
+    if (!c || !c.n) { fb.innerHTML = `<span class="mu">${TX('Aucune partie classée récente', 'No recent ranked games')}</span>`; return; }
+    fb.className = 'rf-wb';
+    fb.innerHTML = `<b class="num" aria-label="${TX(`${c.w} victoires sur les ${c.n} dernières`, `${c.w} wins in the last ${c.n}`)}">${c.w}/${c.n}</b><span class="rf-bar" aria-hidden="true"><i style="width:${Math.round((c.w / c.n) * 100)}%"></i></span>`;
+    li.querySelector('[data-f="role"]').textContent = c.role ? (ROLE_FR[c.role] || '') : '';
   };
   for (let i = 0; i < ids.length; i += 2) await Promise.all([one(ids[i], i), ids[i + 1] ? one(ids[i + 1], i + 1) : null]);
 }

@@ -19,8 +19,8 @@ pub enum RErr {
 impl RErr {
     pub fn message(&self) -> String {
         match self {
-            RErr::NoKey => crate::i18n::t("Aucune clé Riot : lance cle-riot.bat (dans le dossier ATM App) avec ta clé du jour copiée.", "No Riot API key: copy today's key, then run cle-riot.bat (in the ATM App folder).").into(),
-            RErr::BadKey => crate::i18n::t("Clé Riot refusée ou expirée : récupère la clé du jour sur developer.riotgames.com puis lance cle-riot.bat.", "Riot API key rejected or expired: get today's key from developer.riotgames.com, then run cle-riot.bat.").into(),
+            // lu par tous les visiteurs : ni nom de fichier ni consigne pour l'exploitant (cle du jour : cle-riot.bat)
+            RErr::NoKey | RErr::BadKey => crate::i18n::t("Profils, classements et parties en direct indisponibles pour le moment : notre accès à l'API de Riot Games est coupé. Les builds, la tier list et les matchups restent consultables.", "Profiles, ladders and live games are unavailable for now: our access to the Riot Games API is down. Builds, the tier list and matchups still work.").into(),
             RErr::NotFound => crate::i18n::t("Introuvable chez Riot : vérifie le pseudo, le #tag et la région.", "Riot couldn't find it: check the name, the #tag and the region.").into(),
             RErr::Net(e) => l!("Impossible de joindre les serveurs Riot ({e}).", "Can't reach Riot's servers ({e})."),
             RErr::Http(c) => l!("Les serveurs Riot ont répondu une erreur {c}. Réessaie dans un instant.", "Riot's servers returned error {c}. Try again in a moment."),
@@ -82,6 +82,7 @@ impl Riot {
 
     pub fn key(&self) -> String {
         // sur un serveur : la cle peut venir de la variable d'environnement RIOT_API_KEY (jamais dans le code)
+        #[cfg(feature = "keyfile")]
         if let Ok(k) = std::env::var("RIOT_API_KEY") {
             if !k.trim().is_empty() {
                 return k.trim().to_string();

@@ -288,8 +288,27 @@ async fn import_build(st: S<'_>, champ_key: i64, champ_name: String, page: Optio
     Ok(st.lcu.import(champ_key, &champ_name, page, spells, blocks).await)
 }
 #[tauri::command]
-fn ladder(st: S) -> Value {
-    st.collector.ladder()
+async fn ladder(st: S<'_>) -> Result<Value, ()> {
+    if collector::REMOTE.load(Ordering::Relaxed) {
+        // joueur : classement de sa region lu sur le serveur (null = serveur injoignable)
+        return Ok(st.riot.ladder().await.unwrap_or(Value::Null));
+    }
+    Ok(st.collector.ladder())
+}
+/// « Reessayer » dans l'overlay (serveur ATMapp injoignable) : profils, selection et statistiques
+#[tauri::command]
+fn retry_server(st: S) {
+    st.riot.retry();
+    collector::WAKE.notify_one();
+}
+/// Langue du client League ("fr" / "en"), None si le client n'est pas ouvert
+#[tauri::command]
+async fn client_lang(st: S<'_>) -> Result<Option<&'static str>, ()> {
+    let (code, v) = st.lcu.send("GET", "/riotclient/region-locale", None).await;
+    if code != 200 {
+        return Ok(None);
+    }
+    Ok(vs(&v, "locale").get(..2).map(|l| if l.eq_ignore_ascii_case("fr") { "fr" } else { "en" }))
 }
 #[tauri::command]
 fn js_log(m: String) {
@@ -777,13 +796,18 @@ fn send_builds(app: &AppHandle, st: &St, g: &Value) {
     let players = arr(&g["allPlayers"]);
     let names: Vec<String> = players.iter().map(champ_key).collect();
     let gm = vs(&g["gameData"], "gameMode");
-    let id = format!("{}|{}", names.join(","), gm);
+    let id = format!("{}|{}|{}", names.join(","), gm, st.collector.matches());
     {
         let mut k = st.builds_key.lock().unwrap();
         if *k == id {
             return;
         }
         *k = id;
+    }
+    if collector::REMOTE.load(Ordering::Relaxed) && st.collector.matches() == 0 {
+        // statistiques du serveur pas encore recues : l'overlay montre « serveur injoignable » (renvoye des leur arrivee)
+        let _ = app.emit("builds", json!({ "down": collector::DOWN.load(Ordering::Relaxed) }));
+        return;
     }
     let mut out = st.collector.digest(&names, &names);
     let mode = match gm {
@@ -858,7 +882,7 @@ fn collector_main() {
         .setup(|app| {
             let handle = app.handle().clone();
             let platform = load_config().get("region").and_then(|v| v.as_str()).unwrap_or("euw1").to_lowercase();
-            let riot = riot::Riot::new(handle.clone(), &platform);
+            let riot = riot::Riot::new(handle.clone(), &platform, None); // Collector : sur le serveur, avec la cle
             let collector = collector::Collector::new(riot.clone(), handle.clone());
             let _ = riot.collector.set(collector.clone());
             collector.start();
@@ -927,6 +951,11 @@ fn collector_main() {
         });
 }
 
+/// Serveur ATMapp qui detient la cle Riot : https://atmapp.lol, ou la variable ATM_SERVER (tests : http://lvh.me:7820)
+fn server_base() -> String {
+    std::env::var("ATM_SERVER").ok().map(|s| s.trim().trim_end_matches('/').to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "https://atmapp.lol".into())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--collector") {
@@ -984,12 +1013,14 @@ fn main() {
             rec_open_dir,
             autostart,
             collection,
-            overlay_cmd
+            overlay_cmd,
+            retry_server,
+            client_lang
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
             let platform = load_config().get("region").and_then(|v| v.as_str()).unwrap_or("euw1").to_lowercase();
-            let riot = riot::Riot::new(handle.clone(), &platform);
+            let riot = riot::Riot::new(handle.clone(), &platform, Some(server_base())); // aucune cle : tout passe par le serveur ATMapp
             // ATMapp ne collecte pas : il lit les statistiques ecrites par Collector
             collector::READONLY.store(true, std::sync::atomic::Ordering::Relaxed);
             let collector = collector::Collector::new(riot.clone(), handle.clone());
@@ -1052,7 +1083,7 @@ fn main() {
                 let h = handle.clone();
                 let demo_site = !demo.is_empty();
                 tauri::async_runtime::spawn(async move {
-                    let srv = tauri::async_runtime::spawn(atm_site::serve(atm_site::Opts { port: 7777, demo: demo_site, open_browser: false, quiet: true }));
+                    let srv = tauri::async_runtime::spawn(atm_site::serve(atm_site::Opts { port: 7777, demo: demo_site, open_browser: false, quiet: true, upstream: if demo_site { None } else { Some(server_base()) }, dir: if demo_site { None } else { Some(dir().clone()) } }));
                     // attend que le serveur reponde (ou qu'un autre ATM l'ait deja lance)
                     for _ in 0..50 {
                         if tokio::net::TcpStream::connect(("127.0.0.1", 7777)).await.is_ok() {
@@ -1245,11 +1276,7 @@ fn main() {
 
             if demo.is_empty() {
                 collector.start();
-                log(if riot.has_key() {
-                    "Cle Riot trouvee."
-                } else {
-                    "Pas de riotkey.txt : fenetre au survol desactivee."
-                });
+                log(&format!("Donnees Riot via le serveur {}", server_base()));
 
                 // partie en cours
                 let app2 = handle.clone();
@@ -1309,7 +1336,7 @@ fn main() {
                                         tauri::async_runtime::spawn_blocking(move || match rec.start(t, fps, meta) {
                                             Ok(f) => { let _ = a3.emit("rec", json!({ "on": true, "file": f })); }
                                             Err(e) if e.is_empty() => {}
-                                            Err(e) => { log(&format!("Enregistrement impossible : {e}")); let _ = a3.emit("rec", json!({ "on": false, "error": e })); }
+                                            Err(e) => { log(&format!("Enregistrement impossible : {e}")); let code = if e.starts_with("FFmpeg introuvable") { "noffmpeg" } else { "capture" }; let _ = a3.emit("rec", json!({ "on": false, "error": code })); }
                                         });
                                     }
                                 }

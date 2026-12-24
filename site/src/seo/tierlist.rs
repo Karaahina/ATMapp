@@ -41,20 +41,33 @@ pub(crate) fn indexable_mode(app: &App, mode: &str) -> bool {
 
 // ---------------------------------------------------------------- textes
 
-fn t_title_all() -> String {
-    t("Tier list LoL : meilleurs champions par poste | ATMapp", "LoL tier list: best champions for every role | ATMapp").into()
+fn t_title_all(p: &str) -> String {
+    l!("Tier list LoL {p} : meilleurs champions par poste | ATMapp", "LoL tier list {p}: best champions for every role | ATMapp")
 }
-fn t_title_role(rt: &str) -> String {
-    l!("Tier list {rt} LoL : meilleurs picks en classé | ATMapp", "LoL {rt} tier list: best ranked picks | ATMapp")
+/// « best top laners », « meilleurs champions top » : les mots des recherches par poste (rapport du 16/12/2026)
+fn t_title_role(r: &str, p: &str) -> String {
+    if crate::i18n::en() {
+        return match r {
+            "TOP" => format!("Best top laners: LoL top tier list (patch {p}) | ATMapp"),
+            "JUNGLE" => format!("Best jungle champions: LoL tier list (patch {p}) | ATMapp"),
+            "MIDDLE" => format!("Best mid laners: LoL mid tier list (patch {p}) | ATMapp"),
+            "BOTTOM" => format!("Best ADC: LoL ADC tier list (patch {p}) | ATMapp"),
+            _ => format!("Best supports: LoL support tier list (patch {p}) | ATMapp"),
+        };
+    }
+    match r {
+        "BOTTOM" => format!("Meilleurs ADC : tier list LoL {p} | ATMapp"),
+        _ => format!("Meilleurs champions {} : tier list LoL {p} | ATMapp", role_fr(r).to_lowercase()),
+    }
 }
 fn t_title_mode(mf: &str) -> String {
     l!("Tier list {mf} LoL : meilleurs champions | ATMapp", "LoL {mf} tier list: best champions | ATMapp")
 }
-fn t_desc_all(games: f64, n: usize) -> String {
-    l!("{} parties classées : {n} champions classés de S+ à D sur les 5 postes, avec winrate, pickrate et taux de ban.", "{} ranked games: {n} champions rated S+ to D across all 5 roles, with win rate, pick rate and ban rate.", int(games))
+fn t_desc_all(games: f64, n: usize, sc: &str) -> String {
+    l!("{} parties classées {sc} : {n} champions classés de S+ à D sur les 5 postes, avec winrate, pickrate et taux de ban.", "{} ranked games {sc}: {n} champions rated S+ to D across all 5 roles, with win rate, pick rate and ban rate.", int(games))
 }
-fn t_desc_role(rl: &str, games: f64, top: &[String]) -> String {
-    l!("{} parties classées : {} en tête de la tier list {rl}. Winrate, pickrate et bans de chaque pick.", "{} ranked games: {} top the {rl} tier list. Win rate, pick rate and bans for every pick.", int(games), top.join(", "))
+fn t_desc_role(rl: &str, games: f64, top: &[String], sc: &str) -> String {
+    l!("{} parties classées {sc} : {} en tête de la tier list {rl}. Winrate, pickrate et bans de chaque pick.", "{} ranked games {sc}: {} top the {rl} tier list. Win rate, pick rate and bans for every pick.", int(games), top.join(", "))
 }
 fn t_desc_mode(mf: &str, games: f64, n: usize) -> String {
     l!("{} parties d'{mf} : {n} champions à au moins {} parties, avec leur tier, leur taux de victoire et leur nombre de parties.", "{} {mf} games: {n} champions with at least {} games each, with their tier, win rate and games played.", int(games), int(MODE_MIN_G))
@@ -117,6 +130,17 @@ fn t_answer_mode(mf: &str, top: &[String], n: usize, games: f64, arena: bool) ->
 fn h_role_table(rl: &str) -> String {
     l!("Classement complet des champions {rl}", "Every {rl} champion, ranked")
 }
+/// maquette refs/target_tierlist.jpeg (Edwin, 2026-12-16) : dix champions par poste, un tableau par poste
+fn h_role_top(rl: &str) -> String {
+    l!("Les 10 meilleurs champions {rl}", "The 10 best {rl} champions")
+}
+fn t_role_more(r: &str, rl: &str, n: usize) -> String {
+    l!(
+        "<a href=\"/tierlist/ranked/{r}\">Les {n} champions {rl} classés</a> avec leur taux de ban · mis à jour en continu",
+        "<a href=\"/tierlist/ranked/{r}\">All {n} ranked {rl} champions</a> with their ban rate · updated continuously"
+    )
+}
+#[allow(dead_code)]
 fn h_all_table() -> &'static str {
     t("Classement de tous les champions, tous postes", "Every champion in every role, ranked")
 }
@@ -152,9 +176,9 @@ fn h_method() -> &'static str {
 fn t_method(min_g: f64) -> String {
     l!(
         "<p>Le score part du taux de victoire, lissé : chaque champion reçoit 150 parties fictives à 50 %, ce qui ramène vers la moyenne un pick peu joué. S'y ajoute un bonus de popularité, proportionnel au logarithme du pickrate.</p>\
-         <p>Un champion n'est cité en tête d'un poste (réponse, questions fréquentes, accueil) qu'avec au moins {} % de pickrate et {} parties. Il entre dans un poste avec au moins 0,2 % des parties collectées à ce poste ({} parties aujourd'hui) et 10 % de ses propres parties. Les champions sont ensuite rangés dans leur poste, et leur place donne le tier :</p>",
+         <p>Un champion n'est cité en tête d'un poste (réponse, accueil) qu'avec au moins {} % de pickrate et {} parties. Il entre dans un poste avec au moins 0,2 % des parties collectées à ce poste ({} parties aujourd'hui) et 10 % de ses propres parties. Les champions sont ensuite rangés dans leur poste, et leur place donne le tier :</p>",
         "<p>The score starts from win rate, smoothed: each champion gets 150 virtual games at 50%, which pulls a rarely played pick back toward the average. A popularity bonus is added on top, proportional to the log of pick rate.</p>\
-         <p>A champion is only listed at the top of a role (answer, FAQ, home page) with at least {}% pick rate and {} games. It enters a role with at least 0.2% of the games collected in that role ({} games today) and 10% of its own games. Champions are then ranked within their role, and their position sets the tier:</p>",
+         <p>A champion is only listed at the top of a role (answer, home page) with at least {}% pick rate and {} games. It enters a role with at least 0.2% of the games collected in that role ({} games today) and 10% of its own games. Champions are then ranked within their role, and their position sets the tier:</p>",
         HEAD_PR,
         int(HEAD_G),
         int(min_g)
@@ -162,6 +186,21 @@ fn t_method(min_g: f64) -> String {
 }
 const TIER_BANDS: [(&str, &str); 6] = [("S+", "6 % premiers du poste"), ("S", "de 6 à 18 %"), ("A", "de 18 à 40 %"), ("B", "de 40 à 70 %"), ("C", "de 70 à 90 %"), ("D", "10 % derniers")];
 const TIER_BANDS_EN: [(&str, &str); 6] = [("S+", "Top 6% of the role"), ("S", "6 to 18%"), ("A", "18 to 40%"), ("B", "40 to 70%"), ("C", "70 to 90%"), ("D", "Bottom 10%")];
+/// rangs comptes par la vue par defaut, et pourquoi un champion a deux lignes
+fn t_method_scope(emerald_plus: bool) -> String {
+    let ranks = if emerald_plus {
+        t(
+            "Par défaut, la tier list compte les parties Émeraude, Diamant, Maître, Grand Maître et Challenger. Le filtre de rang passe à tous les rangs ou recalcule le classement sur les seules parties du rang choisi, de Fer à Maître et plus.",
+            "By default, the tier list counts Emerald, Diamond, Master, Grandmaster and Challenger games. The rank filter switches to all ranks, or recalculates the ranking using only games from the rank you pick, from Iron to Master and above.",
+        )
+    } else {
+        t("La tier list compte tous les rangs, de Fer à Challenger. Le filtre de rang recalcule le classement sur les seules parties du rang choisi.", "The tier list counts every rank, from Iron to Challenger. The rank filter recalculates the ranking using only games from the rank you pick.")
+    };
+    l!(
+        "<p>{ranks}</p><p>Un champion joué à plusieurs postes a une ligne par poste : son tier dépend des autres champions du même poste.</p>",
+        "<p>{ranks}</p><p>A champion played in several roles gets one row per role: its tier depends on the other champions in the same role.</p>"
+    )
+}
 fn t_other_roles(links: &[String]) -> String {
     l!(
         "<h2>Tier list des autres postes</h2><p>{}. Méthode et seuils sur la <a href=\"/tierlist\">tier list de tous les postes</a>.</p>",
@@ -196,48 +235,13 @@ fn t_mode_method(arena: bool) -> String {
 fn t_mode_back() -> &'static str {
     t("<p>Retour à la <a href=\"/tierlist\">tier list classée</a>, poste par poste.</p>", "<p>Back to the <a href=\"/tierlist\">ranked tier list</a>, role by role.</p>")
 }
-fn faq_role(rl: &str, at: &str, best: &str, best_wr: f64, best_g: f64, others: &[String], climb: Option<(&str, f64, f64)>, min_g: f64, n: usize, date: &str) -> Vec<(String, String)> {
-    let mut v = vec![];
-    if !best.is_empty() {
-        let next = if others.is_empty() { String::new() } else { l!(" Suivent {}.", " Next come {}.", et(others)) };
-        v.push((
-            l!("Quel est le meilleur champion {at} en ce moment ?", "Who is the best champion {at} right now?"),
-            l!(
-                "{best}, avec {} de victoires sur {} parties : le mieux classé des champions joués dans au moins {} % des parties du poste.{next}",
-                "{best}, with a {} win rate over {} games: the highest-rated champion among those played in at least {}% of the role's games.{next}",
-                pct(best_wr),
-                int(best_g),
-                HEAD_PR
-            ),
-        ));
-    }
-    if let Some((c, wr, g)) = climb {
-        v.push((
-            l!("Quel champion {at} pour monter en soloQ ?", "Which champion should I play {at} to climb solo queue?"),
-            l!(
-                "{c} : {} de victoires sur {} parties, le meilleur résultat parmi les champions {rl} les plus joués. Un pick fréquent et gagnant tient mieux face aux contres qu'un champion rare.",
-                "{c}: a {} win rate over {} games, the best result among the most-played {rl} champions. A common pick that wins holds up better against counters than a rare one.",
-                pct(wr),
-                int(g)
-            ),
-        ));
-    }
-    v.push((
-        l!("Comment est calculée la tier list {rl} ?", "How is the {rl} tier list calculated?"),
-        l!(
-            "Les {n} champions joués {at} dans au moins {} parties reçoivent un score : taux de victoire lissé plus un bonus de popularité. Leur place dans le poste donne le tier, de S+ à D.",
-            "The {n} champions played {at} in at least {} games get a score: smoothed win rate plus a popularity bonus. Their position within the role sets the tier, from S+ to D.",
-            int(min_g)
-        ),
-    ));
-    v.push((
-        t("La tier list change-t-elle à chaque patch ?", "Does the tier list change every patch?").into(),
-        l!(
-            "Elle se recalcule dès que la collecte ajoute des parties, et la ligne de mise à jour sous le titre indique les patchs couverts. Dernier calcul le {date}.",
-            "It's recalculated as soon as new games are collected, and the update line under the title shows which patches are covered. Last calculated on {date}."
-        ),
-    ));
-    v
+/// calcul du tier d'un poste, sur sa page (la methode complete est sur /tierlist)
+fn t_role_method(at: &str, n: usize, min_g: f64) -> String {
+    l!(
+        "<p>Les {n} champions joués {at} dans au moins {} parties reçoivent un score : taux de victoire lissé plus un bonus de popularité. Leur place dans le poste donne le tier, de S+ à D.</p>",
+        "<p>The {n} champions played {at} in at least {} games get a score: smoothed win rate plus a popularity bonus. Their position within the role sets the tier, from S+ to D.</p>",
+        int(min_g)
+    )
 }
 
 // ---------------------------------------------------------------- page
@@ -249,7 +253,11 @@ pub(crate) struct Extra {
     items: std::collections::HashMap<String, Vec<(i64, String)>>,
 }
 pub(crate) fn extra(app: &App, l: &[&Value]) -> Extra {
-    let items = l.iter().map(|c| (format!("{}|{}", s(&c["key"]), s(&c["role"])), app.tier.core_items(s(&c["key"]), s(&c["role"]), 5, &app.dd))).collect();
+    extra_n(app, l, 5)
+}
+/// `n` objets recommandes par ligne (accueil : 10, en deux rangees de 5 comme la maquette)
+pub(crate) fn extra_n(app: &App, l: &[&Value], n: usize) -> Extra {
+    let items = l.iter().map(|c| (format!("{}|{}", s(&c["key"]), s(&c["role"])), app.tier.core_items(s(&c["key"]), s(&c["role"]), n, &app.dd))).collect();
     Extra { snaps: app.tier.snaps(), items }
 }
 /// courbe du winrate jour par jour (14 photos au plus) : ambre si elle monte, bleue si elle baisse
@@ -348,59 +356,97 @@ fn panel(id: &str, title: &str, table: &str, foot: &str) -> String {
 }
 /// barre de controles : modes et postes sont des liens (pages du serveur) ; rang, patch et filtre sont rendus
 /// desactives et actives par le script (ils recalculent la vue interactive), pour que rien ne bouge au chargement.
-fn controls(app: &App, mode: &str, role: Option<&str>, sc: &Value, patch: &str) -> String {
+fn controls(app: &App, mode: &str, role: Option<&str>, sc: &Value, _patch: &str, rank: Option<&str>, exact: bool) -> String {
     let cur = |b: bool| if b { " aria-current=\"page\"" } else { "" };
     let mut c = format!("<div class=\"a-controls\" data-tl-controls><nav class=\"a-tabs\" aria-label=\"{}\">", t("Mode de jeu", "Game mode"));
+    // maquette : un seul groupe « Classé | Tous les postes » (ARAM et Arena sont dans la barre du haut)
     for m in ["ranked", "aram", "arena", "mayhem"] {
-        if m == "ranked" || m == mode || indexable_mode(app, m) {
+        if m == mode || (m == "ranked" && mode != "ranked" && indexable_mode(app, mode)) {
             let href = if m == "ranked" { "/tierlist".to_string() } else { format!("/tierlist/{m}") };
             c.push_str(&format!("<a href=\"{href}\"{}>{}</a>", cur(m == mode), if m == "ranked" { t("Classé", "Ranked") } else { mode_fr(m) }));
         }
     }
+    let rq = rank.map(|r| format!("?rank={r}")).unwrap_or_default();
+    if mode == "ranked" {
+        c.push_str(&format!("<a href=\"/tierlist{rq}\"{}>{}</a>", cur(role.is_none()), t("Tous les postes", "All roles")));
+    }
     c.push_str("</nav>");
     if mode == "ranked" {
         c.push_str(&format!("<nav class=\"a-seg\" aria-label=\"{}\">", t("Poste", "Role")));
-        c.push_str(&format!("<a href=\"/tierlist\"{}>{}</a>", cur(role.is_none()), t("Tous", "All")));
         for (r, rn) in ROLES {
             // icone seule (design d'origine), le poste en texte accessible et en bulle
             let l = if r == "BOTTOM" { "ADC" } else { rn };
-            c.push_str(&format!("<a class=\"a-rb\" href=\"/tierlist/ranked/{r}\" data-l=\"{l}\"{}>{}</a>", cur(role == Some(r)), role_btn_inner(r, l)));
+            c.push_str(&format!("<a class=\"a-rb\" href=\"/tierlist/ranked/{r}{rq}\" data-l=\"{l}\"{}>{}</a>", cur(role == Some(r)), role_btn_inner(r, l)));
         }
         c.push_str("</nav>");
     }
     c.push_str("<div class=\"a-push\">");
     if mode == "ranked" {
-        let p = if sc["legacy"] == true { l!("Patchs {} à {}", "Patches {} to {}", esc(s(&sc["from"])), esc(s(&sc["patch"]))) } else { format!("Patch {}", esc(patch)) };
-        // filtre de rang en pastilles avec l'embleme (le script les rend actives) ; ancien agregat : une pastille « tous rangs »
-        let chips: Vec<(&str, &str, &[&str], bool)> = if sc["legacy"] == true {
-            vec![("", t("Tous rangs", "All ranks"), &["IRON", "GOLD", "CHALLENGER"], true)]
-        } else {
-            let em = s(&sc["band"]) == "emerald_plus";
-            vec![("", t("Émeraude+", "Emerald+"), &["EMERALD"], em), ("platine", t("Platine et moins", "Platinum and below"), &["PLATINUM"], !em), ("tous", t("Tout", "All"), &["IRON", "GOLD", "CHALLENGER"], false)]
-        };
-        let chips: String = chips.iter().map(|(k, l, ic, on)| format!("<button type=\"button\" class=\"a-rkc\" data-v=\"{k}\" aria-pressed=\"{on}\" title=\"{l}\" disabled>{}<span>{l}</span></button>", ic.iter().map(|r| format!("<img src=\"/ranks/mini/{r}.svg\" alt=\"\" width=\"20\" height=\"18\">")).collect::<String>())).collect();
-        c.push_str(&format!("<div class=\"a-rankf\" id=\"tlrank\" role=\"group\" aria-label=\"{}\">{chips}</div><select class=\"a-select\" id=\"tlpatch\" aria-label=\"Patch\" disabled><option>{p}</option></select>", t("Rang", "Rank")));
+        let p = scope_title(sc);
+        // filtre de rang : pastilles avec l'embleme, vrais liens (?rank=) vers la page du serveur
+        let base = match role { Some(r) => format!("/tierlist/ranked/{r}"), None => "/tierlist".to_string() };
+        let first = if sc["legacy"] == true { t("Tous rangs", "All ranks") } else { t("Émeraude+", "Emerald+") };
+        let mut groups: Vec<(&str, &str, &[&str])> = vec![("", first, if sc["legacy"] == true { &["IRON", "GOLD", "CHALLENGER"] } else { &["EMERALD"] })];
+        groups.extend([
+            ("fer-bronze", t("Fer-Bronze", "Iron-Bronze"), &["IRON"][..]),
+            ("argent", t("Argent", "Silver"), &["SILVER"][..]),
+            ("or", t("Or", "Gold"), &["GOLD"][..]),
+            ("platine", t("Platine", "Platinum"), &["PLATINUM"][..]),
+            ("emeraude", t("Émeraude", "Emerald"), &["EMERALD"][..]),
+            ("diamant", t("Diamant", "Diamond"), &["DIAMOND"][..]),
+            ("master", t("Master+", "Master+"), &["MASTER"][..]),
+        ]);
+        if sc["legacy"] != true {
+            groups.push(("tous", t("Tous rangs", "All ranks"), &["IRON", "GOLD", "CHALLENGER"]));
+        }
+        let cur_r = rank.unwrap_or("");
+        let chips: String = groups
+            .iter()
+            .map(|(k, l, ic)| {
+                let href = if k.is_empty() { base.clone() } else { format!("{base}?rank={k}") };
+                let on = *k == cur_r;
+                format!(
+                    "<a class=\"a-rkc\" href=\"{href}\" rel=\"nofollow\"{} title=\"{l}\">{}<span>{l}</span></a>",
+                    if on { " aria-current=\"page\"" } else { "" },
+                    ic.iter().map(|r| format!("<img src=\"/ranks/mini/{r}.svg\" alt=\"\" width=\"20\" height=\"18\">")).collect::<String>()
+                )
+            })
+            .collect();
+        let cur_l = groups.iter().find(|g| g.0 == cur_r).map(|g| g.1).unwrap_or(first);
+        c.push_str(&format!(
+            "<details class=\"a-pill a-pill-rk\"><summary>{} <b>{cur_l}</b></summary><div class=\"a-rankf\" id=\"tlrank\" role=\"group\" aria-label=\"{}\">{chips}</div></details><label class=\"a-pill\"><span>{}</span><select class=\"a-select\" id=\"tlpatch\" aria-label=\"Patch\" disabled><option>{p}</option></select></label>",
+            t("Rang :", "Rank:"),
+            t("Rang", "Rank"),
+            t("Patch :", "Patch:")
+        ));
     }
     let fq = t("Filtrer un champion", "Filter champions");
     c.push_str(&format!("<input type=\"search\" class=\"a-input\" id=\"tlq\" placeholder=\"{fq}\" aria-label=\"{fq}\" disabled></div></div>"));
+    if rank.is_some() && !exact {
+        c.push_str(&format!("<p class=\"a-rknote\">{}</p>", t(
+            "Winrate du champion dans ce rang, tous postes confondus ; le pickrate par poste et les bans sont ceux de tous les rangs. Le détail par rang et par poste arrive avec les prochaines parties collectées.",
+            "Champion win rate in this rank, all roles combined; pick rate by role and bans are from all ranks. The per-rank, per-role detail arrives with the next games we collect."
+        )));
+    }
     c
 }
 
-pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, String)>>>) -> Response {
+pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, String)>>>, q: axum::extract::Query<std::collections::HashMap<String, String>>) -> Response {
     let p = p.map(|x| x.0).unwrap_or_default();
     let get = |k: &str| p.iter().find(|x| x.0 == k).map(|x| x.1.clone());
     let mode = mode_of(&get("mode").unwrap_or_default());
     let role = get("role").filter(|r| ROLES.iter().any(|x| x.0 == r) && mode == "ranked");
-    let t = app.tier.tierlist(mode, None, &app.dd);
+    // filtre de rang (?rank=or ...) : page du serveur, meme mise en page, pas indexee (canonique = sans filtre)
+    let rank: Option<String> = q.get("rank").filter(|r| mode == "ranked" && (crate::tier::rank_tiers(r).is_some() || r.as_str() == "tous")).cloned();
+    let t = app.tier.tierlist(mode, rank.as_deref(), &app.dd);
     let patch = s(&t["patch"]).to_string();
     let games = f(&t["matches"]);
     let sc = scope_in(&t["scope"]);
     let champs: Vec<&Value> = arr(&t["champs"]).iter().collect();
-    let date = t["updated"].as_i64().map(date_fr).unwrap_or_default();
     let names = |l: &[&Value]| -> Vec<String> { l.iter().take(3).map(|c| esc(s(&c["name"]))).collect() };
     let min_g = (games * 0.002).max(30.0);
     let mut b = String::new();
-    let (path, title, desc, h1, answer, faq);
+    let (path, title, desc, h1, answer);
     match &role {
         Some(r) => {
             let rn = role_fr(r);
@@ -420,7 +466,7 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
             climb.sort_by(|a, b| f(&b["wr"]).partial_cmp(&f(&a["wr"])).unwrap());
             climb.truncate(5);
             answer = t_answer_role(at, &heads, l.len(), splus, games, &sc);
-            b.push_str(&controls(&app, mode, Some(r), &t["scope"], &patch));
+            b.push_str(&controls(&app, mode, Some(r), &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
             b.push_str(&panel("tl-role", &h_role_table(&rl), &tl_table(&h_role_table(&rl), &l, false, Some(&extra(&app, &l))), ""));
             if !rare.is_empty() {
                 b.push_str(&t_rare(at, &rare));
@@ -439,22 +485,10 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
             }
             let links: Vec<String> = ROLES.iter().filter(|x| x.0 != r).map(|x| l!("<a href=\"/tierlist/ranked/{}\">tier list {}</a>", "<a href=\"/tierlist/ranked/{}\">{} tier list</a>", x.0, if crate::i18n::en() { x.1.to_string() } else { x.1.to_lowercase() })).collect();
             b.push_str(&t_other_roles(&links));
-            let c1 = heads.first();
-            faq = faq_role(
-                &rl,
-                at,
-                &c1.map(|c| champ_a(s(&c["key"]), s(&c["name"]))).unwrap_or_default(),
-                c1.map(|c| f(&c["wr"])).unwrap_or(0.0),
-                c1.map(|c| f(&c["g"])).unwrap_or(0.0),
-                &heads.iter().skip(1).map(|c| esc(s(&c["name"]))).collect::<Vec<_>>(),
-                climb.first().map(|c| (s(&c["name"]), f(&c["wr"]), f(&c["g"]))),
-                min_g,
-                l.len(),
-                &date,
-            );
+            b.push_str(&t_role_method(at, l.len(), min_g));
             path = format!("/tierlist/ranked/{r}");
-            title = t_title_role(role_title(r));
-            desc = t_desc_role(&rl, games, &names(&heads));
+            title = t_title_role(r, &pn(&t["scope"]["patch"]));
+            desc = t_desc_role(&rl, games, &names(&heads), &sc);
             h1 = t_h1_role(r, rn);
         }
         None if mode == "ranked" => {
@@ -477,10 +511,15 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
                 })
                 .collect();
             b.push_str(&format!("<section class=\"a-tl-strip\" aria-label=\"{}\"><ul>{strip}</ul></section>", crate::i18n::t("Meilleur champion de chaque poste", "Best champion in each role")));
-            b.push_str(&controls(&app, mode, None, &t["scope"], &patch));
-            // un seul classement, tous postes (Edwin, 2026-12-13) ; chaque ligne porte son poste
-            let all = global_order(&champs);
-            b.push_str(&panel("tl-all", h_all_table(), &tl_table(h_all_table(), &all, false, Some(&extra(&app, &all))), ""));
+            b.push_str(&controls(&app, mode, None, &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
+            // un tableau de dix par poste (maquette du 2026-12-16, remplace le classement unique du 2026-12-13)
+            for (r, rn) in ROLES {
+                let rl = if crate::i18n::en() { rn.to_string() } else { rn.to_lowercase() };
+                let rl = if r == "BOTTOM" { "ADC".to_string() } else { rl };
+                let l: Vec<&Value> = global_order(&champs.iter().copied().filter(|c| s(&c["role"]) == r).collect::<Vec<_>>());
+                let top = &l[..l.len().min(10)];
+                b.push_str(&panel(&format!("tl-{r}"), &h_role_top(&rl), &tl_table(&h_role_top(&rl), top, false, Some(&extra(&app, top))), &t_role_more(r, &rl, l.len())));
+            }
             b.push_str(&format!("<h2>{}</h2>{}", h_method(), t_method(min_g)));
             let tb = if crate::i18n::en() { &TIER_BANDS_EN } else { &TIER_BANDS };
             let bands: String = tb.iter().map(|(a, z)| format!("<tr><td class=\"c\">{}</td><td>{z}</td></tr>", tier_badge(a))).collect();
@@ -488,46 +527,11 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
                 "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>Tiers et place dans le poste</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Place dans le poste</th></tr></thead><tbody>{bands}</tbody></table></div>",
                 "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>Tiers and position within the role</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Position in the role</th></tr></thead><tbody>{bands}</tbody></table></div>"
             ));
+            b.push_str(&t_method_scope(s(&t["scope"]["band"]) == "emerald_plus"));
             b.push_str(&format!("<h2>{}</h2>{}", h_modes(), t_modes()));
-            let mut q = vec![];
-            if let Some(c) = champs.iter().find(|c| headline(c)) {
-                q.push((
-                    crate::i18n::t("Quel est le champion le plus fort en ce moment ?", "What's the strongest champion right now?").into(),
-                    l!(
-                        "{} {}, tier {} avec {} de victoires sur {} parties. C'est le meilleur score des champions joués dans au moins {} % des parties de leur poste.",
-                        "{} {}, {} tier with a {} win rate over {} games. That's the best score among champions played in at least {}% of their role's games.",
-                        champ_a(s(&c["key"]), s(&c["name"])),
-                        role_at(s(&c["role"])),
-                        esc(s(&c["tier"])),
-                        pct(f(&c["wr"])),
-                        int(f(&c["g"])),
-                        HEAD_PR
-                    ),
-                ));
-            }
-            let tr = crate::i18n::t;
-            let ranks = if s(&t["scope"]["band"]) == "emerald_plus" {
-                tr(
-                    "Par défaut, les parties Émeraude, Diamant, Maître, Grand Maître et Challenger. Le filtre de rang de l'interface passe à tous les rangs ou recalcule le classement sur les seules parties du rang choisi, de Fer à Maître et plus.",
-                    "By default, Emerald, Diamond, Master, Grandmaster and Challenger games. The rank filter switches to all ranks, or recalculates the ranking using only games from the rank you pick, from Iron to Master and above.",
-                )
-            } else {
-                tr("Tous, de Fer à Challenger. Le filtre de rang de l'interface recalcule le classement sur les seules parties du rang choisi.", "All of them, from Iron to Challenger. The rank filter recalculates the ranking using only games from the rank you pick.")
-            };
-            q.push((tr("Quels rangs compte la tier list ?", "Which ranks does the tier list cover?").into(), ranks.into()));
-            q.push((
-                tr("Pourquoi un champion apparaît-il dans deux postes ?", "Why does a champion show up in two roles?").into(),
-                tr(
-                    "Un champion joué à plusieurs postes a une ligne par poste dès qu'il y passe 10 % de ses parties. Son tier dépend des autres champions du même poste.",
-                    "A champion played in several roles gets one row per role once 10% of its games are in that role. Its tier depends on the other champions in the same role.",
-                )
-                .into(),
-            ));
-            q.push((tr("À quelle fréquence la tier list est-elle mise à jour ?", "How often is the tier list updated?").into(), l!("À chaque ajout de parties par la collecte. Dernier calcul le {date}.", "Every time the collector adds games. Last calculated on {date}.")));
-            faq = q;
             path = "/tierlist".into();
-            title = t_title_all();
-            desc = t_desc_all(games, champs.len());
+            title = t_title_all(&pn(&t["scope"]["patch"]));
+            desc = t_desc_all(games, champs.len(), &sc);
             h1 = t_h1_all();
         }
         None => {
@@ -544,20 +548,15 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
                 by_wr(&top3)
             };
             answer = t_answer_mode(mf, &top, l.len(), games, arena);
-            b.push_str(&controls(&app, mode, None, &t["scope"], &patch));
+            b.push_str(&controls(&app, mode, None, &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
             b.push_str(&format!("<div class=\"a-panel\">{}</div>", tl_table(&l!("Tier list {mf}", "{mf} tier list"), &l, arena, None)));
             b.push_str(&t_mode_method(arena));
             b.push_str(t_mode_back());
-            faq = vec![];
             path = format!("/tierlist/{mode}");
             title = t_title_mode(mf);
             desc = t_desc_mode(mf, games, l.len());
             h1 = t_h1_mode(mf);
         }
-    }
-    let faq: Vec<(String, String)> = faq.into_iter().map(|(q, a)| (timely(&t["scope"], q), a)).collect();
-    if !faq.is_empty() {
-        b.push_str(&faq_html(&faq));
     }
     let mut m = Meta::new(path, title, desc);
     m.h1 = h1;
@@ -571,9 +570,10 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
         };
         m.crumbs.push((label, m.path.clone()));
     }
+    m.image = champs.iter().find(|c| role.as_deref().map_or(true, |r| s(&c["role"]) == r) && (mode != "ranked" || headline(c))).map(|c| format!("/api/splash/{}", esc(s(&c["champ"])))).unwrap_or_default();
     m.updated = stamp(&app);
     m.body = b;
-    m.index = mode == "ranked" || indexable_mode(&app, mode);
+    m.index = rank.is_none() && (mode == "ranked" || indexable_mode(&app, mode));
     render(&app, &h, m)
 }
 
@@ -597,7 +597,7 @@ mod tests {
         // anglais
         crate::i18n::sync_scope(true, || {
             assert_eq!(et(&["a".into(), "b".into(), "c".into()]), "a, b and c");
-            assert_eq!(t_title_role("ADC"), "LoL ADC tier list: best ranked picks | ATMapp");
+            assert_eq!(t_title_role("BOTTOM", "26.24"), "Best ADC: LoL ADC tier list (patch 26.24) | ATMapp");
             assert_eq!(t_h1_mode("ARAM"), "ARAM tier list: best champions");
             assert!(t_answer_role(role_at("MIDDLE"), &[&a], 40, 2, 1000.0, "in patch 16.24").starts_with("Across 1,000 League of Legends ranked games in patch 16.24, the highest-rated champions in mid lane"));
         });

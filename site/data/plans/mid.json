@@ -1,0 +1,3593 @@
+{
+ "role": "MIDDLE",
+ "pairs": {
+  "Yasuo|Yone": {
+   "fr": {
+    "lead": "Yasuo prend les deux premiers niveaux, Yone reprend la main au 6 avec un ultime que le mur de vent ne bloque pas. Ensuite la lane se joue sur qui encaisse le Q3 de l'autre.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Yasuo",
+      "text": "Yasuo gagne l'ouverture. Les deux dashent sur les sbires, donc chacun reste loin des siens pour priver l'autre de ses E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Lane égale. Les deux ont un Q3 qui soulève, et celui qui encaisse le knock-up prend tout le combo."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yone",
+      "text": "Yone passe devant. Son ultime n'est pas un projectile, Yasuo doit l'esquiver par le placement."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Les kills restent partagés et Yone devient plus solide en défense au fil de la partie."
+     }
+    ],
+    "tips": {
+     "Yasuo": [
+      "Force tes échanges aux niveaux 1-2, c'est ta fenêtre.",
+      "Ne reste pas aligné face à son ultime, le mur ne l'arrête pas.",
+      "Garde ton E pour sortir de son Q3."
+     ],
+     "Yone": [
+      "Prends Fatigue pour casser son début de lane.",
+      "Reste loin de tes sbires pour lui retirer ses dashes.",
+      "Cherche ton all-in au 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Yasuo owns the first two levels, then Yone takes over at 6 with an ultimate that Wind Wall can't stop. From there it comes down to who eats the other's Q3.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Yasuo",
+      "text": "Yasuo wins the opening. Both dash off minions, so each player stays away from their own wave to deny the other's E."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even lane. Both have a knock-up Q3, and whoever gets lifted eats the full combo."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yone",
+      "text": "Yone pulls ahead. His ultimate isn't a projectile, so Yasuo has to dodge it with positioning."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Kills stay split, and Yone gets sturdier defensively as the game goes on."
+     }
+    ],
+    "tips": {
+     "Yasuo": [
+      "Force trades at levels 1-2, that's your window.",
+      "Don't stand in a line for his ultimate, Wind Wall won't save you.",
+      "Hold E to slip out of his Q3."
+     ],
+     "Yone": [
+      "Take Exhaust to blunt his early lead.",
+      "Stay off your own minions so he has nothing to dash on.",
+      "Look for your all-in at 6."
+     ]
+    }
+   }
+  },
+  "Ahri|Sylas": {
+   "fr": {
+    "lead": "Rien ne se décide avant le 6, puis Sylas prend la main en volant l'ultime d'Ahri. Ahri revient en fin de partie avec un peu plus d'or.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Lane serrée. Sylas farme et attend qu'Ahri rate son charme. Ahri reste derrière ses sbires pour esquiver le E2."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Toujours égal. Un E2 qui touche lance le W de Sylas, qui le soigne et finit l'échange. E en recharge, Ahri peut frapper."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Sylas",
+      "text": "Sylas devient favori. Il vole l'ultime d'Ahri et ses trois dashes, ce qui le rend dur à attraper."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Sylas",
+      "text": "Sylas garde l'avantage. Ahri envoie deux vagues contre la tour avant de roam et ne va jamais le chercher en side lane."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri reprend la majorité des kills en fin de partie. Elle lance son ultime en premier, ou après qu'il l'a volé."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Reste derrière tes sbires pour esquiver le E2.",
+      "Échange quand son E est en recharge, ton charme peut aussi couper sa chaîne.",
+      "Pousse deux vagues avant chaque roam."
+     ],
+     "Sylas": [
+      "Farme et n'échange que si elle rate son charme.",
+      "Vole son ultime au 6 pour gagner les escarmouches.",
+      "Garde tes échanges courts, Embrasement coupe ton soin."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Nothing gets decided before 6, then Sylas takes over by stealing Ahri's ultimate. Ahri comes back late with a small gold lead.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Tight lane. Sylas farms and waits for a missed Charm. Ahri stays behind her minions to dodge his E2."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Still even. A landed E2 sets up Sylas' W, which heals him and ends the trade. With his E down, Ahri can hit back."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Sylas",
+      "text": "Sylas becomes the favourite. He steals Ahri's ultimate and its three dashes, which makes him slippery in skirmishes."
+     },
+     {
+      "at": "First item",
+      "fav": "Sylas",
+      "text": "Sylas keeps the edge. Ahri shoves two waves into tower before roaming and never meets him in a side lane."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri takes most of the late kills. She casts her ultimate first, or after he has already stolen it."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Stand behind your minions to dodge E2.",
+      "Trade while his E is down, and Charm can cancel his chain.",
+      "Shove two waves before every roam."
+     ],
+     "Sylas": [
+      "Farm and only trade off a missed Charm.",
+      "Steal her ultimate at 6 to win skirmishes.",
+      "Keep trades short, Ignite cuts your healing."
+     ]
+    }
+   }
+  },
+  "Akali|Yasuo": {
+   "fr": {
+    "lead": "Akali gagne cette lane à chaque palier de niveaux et l'écart grandit en fin de partie. Son linceul vide les Q de Yasuo, qui doit tenir sa tour.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Akali",
+      "text": "Akali démarre devant. Le mur de vent bloque son Q, mais son E doit être esquivé ou bloqué."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Akali",
+      "text": "Akali garde la main. Yasuo n'échange pas quand le linceul est prêt, ses Q ne touchent plus dedans."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Akali",
+      "text": "L'all-in d'Akali devient fort au 6. Yasuo joue près de sa tour."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Akali",
+      "text": "Akali roam vers les side lanes pour les pick-offs et garde son avance en kills."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Akali",
+      "text": "Akali reste favorite jusqu'au bout, avec un or presque égal à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Pose ton linceul pour vider ses Q, puis frappe.",
+      "Garde ton E pour après son mur.",
+      "Après le 6, all-in dès qu'il quitte sa tour."
+     ],
+     "Yasuo": [
+      "Poigne de l'immortel et Embrasement sont les choix les plus conseillés ici.",
+      "Garde le mur de vent pour son E.",
+      "Après le 6, joue près de ta tour."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali wins this lane at every level bracket, and the gap widens late. Her shroud makes Yasuo's Qs whiff, so he has to hug tower.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Akali",
+      "text": "Akali starts ahead. Wind Wall blocks her Q, but her E has to be dodged or walled."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Akali",
+      "text": "Akali stays in control. Yasuo doesn't trade while shroud is up, since his Qs can't land inside it."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Akali",
+      "text": "Akali's all-in gets strong at 6. Yasuo plays near his tower."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Akali",
+      "text": "Akali roams to the side lanes for picks and keeps her kill lead."
+     },
+     {
+      "at": "Late game",
+      "fav": "Akali",
+      "text": "Akali stays the favourite to the end, even though gold is almost level at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Drop shroud to make his Qs miss, then hit him.",
+      "Save your E until his wall is down.",
+      "After 6, all-in as soon as he leaves tower."
+     ],
+     "Yasuo": [
+      "Grasp of the Undying and Ignite are the most recommended picks here.",
+      "Save Wind Wall for her E.",
+      "After 6, play close to your tower."
+     ]
+    }
+   }
+  },
+  "Ahri|Yasuo": {
+   "fr": {
+    "lead": "Tout se joue au mur de vent : tant qu'il est prêt, Ahri ne lance pas son charme. Les kills restent partagés et Ahri ne passe devant qu'en fin de partie, avec moins d'or.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Ahri peut prendre le niveau 1 si Yasuo n'ouvre pas sur E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Ahri laisse Yasuo pousser vers elle et n'échange pas quand son bouclier est chargé."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Toujours serré. Ahri fait sortir le mur avant de charmer, Yasuo le garde pour lui retirer ses échanges."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri prend la majorité des kills en fin de partie, malgré un retard d'or qui dépasse 600 à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Ne lance jamais le charme si le mur est prêt.",
+      "Casse son bouclier de passif avant d'échanger.",
+      "Garde la vague près de sa tour et reste loin de ses sbires."
+     ],
+     "Yasuo": [
+      "Garde le mur de vent pour le charme.",
+      "Fatigue reste le sort le plus cité, avec bottes de Mercure si le charme te gêne.",
+      "Ton avance d'or tient toute la partie, joue les objets."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Wind Wall runs this matchup: while it's up, Ahri doesn't throw Charm. Kills stay split and Ahri only pulls ahead late, while behind on gold.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Ahri can take level 1 if Yasuo doesn't start E."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Ahri lets Yasuo push into her and skips trades while his shield is up."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Still close. Ahri baits the wall before she Charms, Yasuo holds it to deny her trades."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri takes most of the late kills despite trailing by over 600 gold at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Never throw Charm into an available wall.",
+      "Pop his passive shield before you trade.",
+      "Keep the wave near his tower and stay off his minions."
+     ],
+     "Yasuo": [
+      "Hold Wind Wall for Charm.",
+      "Exhaust is the usual pick, with Mercury's Treads if Charm keeps landing.",
+      "Your gold lead lasts all game, play around items."
+     ]
+    }
+   }
+  },
+  "Akali|Yone": {
+   "fr": {
+    "lead": "Akali domine Yone du premier niveau à la fin, au point que des joueurs Yone conseillent de la bannir. Elle prend le premier sang deux fois sur trois.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Akali",
+      "text": "Akali gagne l'ouverture. Son linceul lui permet d'échanger court puis de sortir de portée du Q3."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Akali",
+      "text": "Même tableau au 3. Yone farme et attend l'erreur au lieu de chercher des échanges qu'elle gagne."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Akali",
+      "text": "Le 6 rend Akali très dangereuse. Yone évite les échanges longs."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Akali",
+      "text": "Akali dépasse 500 d'or d'avance à 15 minutes et roam vers les side lanes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Akali",
+      "text": "Akali reste favorite en fin de partie."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Échange court puis disparais dans le linceul avant son Q3.",
+      "Après le 6, roam vers les side lanes pour les pick-offs."
+     ],
+     "Yone": [
+      "Farme et attends son erreur.",
+      "Frappe quand son linceul est en recharge.",
+      "Plaque osseuse et Cape anti-magie tôt réduisent son burst."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali beats Yone from level one to the end, enough that Yone players suggest banning her. She draws first blood two games out of three.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Akali",
+      "text": "Akali wins the opening. Her shroud lets her trade short and slip out of Q3 range."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Akali",
+      "text": "Same picture at 3. Yone farms and waits for a mistake instead of taking trades she wins."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Akali",
+      "text": "Level 6 makes Akali very dangerous. Yone avoids extended trades."
+     },
+     {
+      "at": "First item",
+      "fav": "Akali",
+      "text": "Akali is over 500 gold up at 15 minutes and starts roaming to the side lanes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Akali",
+      "text": "Akali is still the favourite late."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Trade short, then vanish into shroud before his Q3.",
+      "After 6, roam to the side lanes for picks."
+     ],
+     "Yone": [
+      "Farm and wait for her mistake.",
+      "Hit her while shroud is on cooldown.",
+      "Bone Plating and an early Null-Magic Mantle blunt her burst."
+     ]
+    }
+   }
+  },
+  "Yasuo|Zed": {
+   "fr": {
+    "lead": "Zed prend la main dès le niveau 3 et ne la lâche plus. Yasuo n'a que les deux premiers niveaux, puis il garde mur ou Q3 pour la réapparition de l'ultime.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Yasuo esquive les shurikens avec son E à travers les sbires."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Zed",
+      "text": "Zed devient favori. Son burst du niveau 3 punit chaque erreur de placement."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Zed",
+      "text": "Marque mortelle creuse l'écart. Yasuo garde son mur ou son Q3 pour le moment où Zed réapparaît."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Zed",
+      "text": "Zed part par sa jungle piéger les side lanes. Pinge chacune de ses disparitions."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Zed",
+      "text": "Zed reste devant et finit avec plus de 300 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Yasuo": [
+      "Esquive ses shurikens avec ton E à travers les sbires.",
+      "Garde mur ou Q3 pour sa réapparition.",
+      "Pousse et pinge dès qu'il disparaît."
+     ],
+     "Zed": [
+      "Reste loin de tes sbires, ils lui servent de cibles de E.",
+      "Attends l'objet Voltaïque pour poker, en surveillant le mur.",
+      "Après le 6, pars par ta jungle vers une side lane."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Zed takes over at level 3 and never lets go. Yasuo only has the first two levels, then saves wall or Q3 for the ultimate reappear.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Yasuo dodges shurikens by dashing through minions."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Zed",
+      "text": "Zed becomes the favourite. His level 3 burst punishes every positioning mistake."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Zed",
+      "text": "Death Mark widens the gap. Yasuo keeps wall or Q3 for the moment Zed reappears."
+     },
+     {
+      "at": "First item",
+      "fav": "Zed",
+      "text": "Zed leaves through his jungle to catch side lanes. Ping every time he vanishes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Zed",
+      "text": "Zed stays ahead and ends over 300 gold up at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Yasuo": [
+      "Dodge shurikens by dashing through minions.",
+      "Save wall or Q3 for his reappear.",
+      "Push and ping as soon as he goes missing."
+     ],
+     "Zed": [
+      "Stay off your minions, they are his E targets.",
+      "Wait for your Voltaic item to poke, and track his wall.",
+      "After 6, leave through your jungle toward a side lane."
+     ]
+    }
+   }
+  },
+  "Ahri|Yone": {
+   "fr": {
+    "lead": "Le charme tient Yone à distance pendant toute la phase de lane, puis le duel se resserre au premier objet. Yone rattrape l'or vers 25 minutes, mais Ahri reprend les kills en fin de partie.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Ahri",
+      "text": "Ahri ouvre devant et prend souvent le premier sang. Yone échange au niveau 1 sans la laisser déclencher Électrocution."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Ahri",
+      "text": "Ahri reste favorite. Yone ne lance pas son E tant que le charme est prêt."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Ahri",
+      "text": "Ahri devient très dure à tuer. Elle charme Yone juste après son Q3 ou son ultime."
+     },
+     {
+      "at": "Premier objet",
+      "fav": null,
+      "text": "Le premier objet de Yone équilibre la lane. Il ne lance son ultime que si celui d'Ahri est utilisé."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri reprend l'avantage en kills, même avec moins d'or à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Garde le charme pour la fin de son Q3 ou de son ultime.",
+      "Ne brûle pas tes dashes avant son ultime.",
+      "Pousse puis roam après le 6."
+     ],
+     "Yone": [
+      "Bouclier de Doran et échanges prudents jusqu'au 6.",
+      "Ne lance ton E qu'après son charme.",
+      "Garde ton ultime pour quand le sien est parti."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Charm keeps Yone at bay for the whole laning phase, then it tightens around first item. Yone catches up on gold by 25 minutes, but Ahri wins the late kills.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Ahri",
+      "text": "Ahri opens ahead and often gets first blood. Yone trades at level 1 without letting her proc Electrocute."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Ahri",
+      "text": "Ahri stays the favourite. Yone doesn't use E while Charm is up."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Ahri",
+      "text": "Ahri gets very hard to kill. She Charms Yone right after his Q3 or ultimate."
+     },
+     {
+      "at": "First item",
+      "fav": null,
+      "text": "Yone's first item evens the lane. He only casts his ultimate once hers is used."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri retakes the kill lead, even with less gold at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Hold Charm for the end of his Q3 or ultimate.",
+      "Don't burn your dashes before his ultimate.",
+      "Shove and roam after 6."
+     ],
+     "Yone": [
+      "Doran's Shield and careful trades until 6.",
+      "Only use E after her Charm is gone.",
+      "Save your ultimate until hers is down."
+     ]
+    }
+   }
+  },
+  "Viktor|Yone": {
+   "fr": {
+    "lead": "Le bouclier de son Q donne le niveau 1 à Viktor, mais Yone passe devant au 6 et creuse l'or ensuite. Viktor revient à égalité en kills une fois ses objets en main.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Viktor",
+      "text": "Viktor gagne les premiers échanges grâce au bouclier de son Q."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Viktor garde la vague près de sa tour pour réduire les entrées de Yone."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yone",
+      "text": "Yone devient favori. Un Q3 suivi du E le colle à un Viktor fragile."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Yone",
+      "text": "Yone garde la main jusqu'aux objets de Viktor. Un Zhonya en deuxième objet coupe son all-in."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Les kills s'équilibrent, mais Yone garde plus de 500 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Profite du niveau 1 et du bouclier de ton Q.",
+      "Garde la vague près de ta tour.",
+      "Zhonya en deuxième objet contre son all-in."
+     ],
+     "Yone": [
+      "Échange vite juste après son W pour éviter l'étourdissement.",
+      "Q3 puis E pour le rejoindre, recule avec E s'il lance son ultime.",
+      "Ne force pas au niveau 1."
+     ]
+    }
+   },
+   "en": {
+    "lead": "His Q shield wins Viktor level 1, but Yone takes over at 6 and builds a gold lead. Viktor gets back to even kills once his items are in.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Viktor",
+      "text": "Viktor wins the first trades thanks to his Q shield."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Viktor keeps the wave near his tower to limit Yone's engages."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yone",
+      "text": "Yone becomes the favourite. Q3 into E sticks him to a squishy Viktor."
+     },
+     {
+      "at": "First item",
+      "fav": "Yone",
+      "text": "Yone holds the edge until Viktor's items arrive. Zhonya's as a second item shuts down his all-in."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Kills even out, but Yone keeps over 500 extra gold at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Use level 1 and your Q shield.",
+      "Keep the wave close to your tower.",
+      "Zhonya's second against his all-in."
+     ],
+     "Yone": [
+      "Trade right after his W so you don't eat the stun.",
+      "Q3 into E to reach him, and E back if he ults.",
+      "Don't force anything at level 1."
+     ]
+    }
+   }
+  },
+  "Ahri|Viktor": {
+   "fr": {
+    "lead": "Viktor gagne le niveau 1 avec son bouclier, puis Ahri prend la tête en kills dès le 6 et la garde jusqu'à la fin. Viktor conserve une légère avance d'or tout du long.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Viktor",
+      "text": "Viktor est favori. Contre le bouclier de son Q, les échanges coûtent cher à Ahri."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Ahri échange quand le E ou le Q de Viktor est en recharge."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Ahri",
+      "text": "Ahri devient favorite. Elle joue avec son jungler, les 2v2 et les dragons."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Ahri",
+      "text": "Ahri reste devant en kills. Viktor prend bottes de lucidité ou de Mercure contre les pick-offs du charme."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri finit favorite en kills, Viktor garde un peu plus d'or."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Échange sur les recharges de son E et de son Q.",
+      "Après le 6, joue les 2v2 et les dragons.",
+      "Ne force pas le niveau 1 contre son bouclier."
+     ],
+     "Viktor": [
+      "Gagne le niveau 1 avec ton bouclier.",
+      "Poke et surveille les ganks.",
+      "Bottes de lucidité ou de Mercure contre son charme."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viktor wins level 1 with his shield, then Ahri leads in kills from 6 to the end. Viktor keeps a slight gold edge throughout.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Viktor",
+      "text": "Viktor is favoured. Trading into his Q shield costs Ahri."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Ahri trades when Viktor's E or Q is down."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Ahri",
+      "text": "Ahri becomes the favourite. She plays with her jungler, the 2v2s and the drakes."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Ahri",
+      "text": "Ahri stays ahead in kills. Viktor picks Ionian or Mercury's boots against Charm picks."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri ends as the kill favourite while Viktor keeps a bit more gold."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Trade on his E and Q cooldowns.",
+      "After 6, play 2v2s and drakes.",
+      "Don't force level 1 into his shield."
+     ],
+     "Viktor": [
+      "Win level 1 with your shield.",
+      "Poke and watch for ganks.",
+      "Ionian or Mercury's boots against Charm."
+     ]
+    }
+   }
+  },
+  "Sylas|Yasuo": {
+   "fr": {
+    "lead": "Sylas gagne les cinq premiers niveaux, puis le mur de vent renverse tout au 6. Yasuo finit avec plus de 1100 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas ouvre devant et prend souvent le premier sang."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "Sylas reste favori. Il évite d'envoyer sa chaîne dans un mur de vent prêt."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yasuo",
+      "text": "Yasuo passe devant. Le mur bloque la chaîne et l'ultime de Sylas, qui ne peut plus voler le sien."
+     },
+     {
+      "at": "Premier objet",
+      "fav": null,
+      "text": "Kills égaux, or pour Yasuo. Il cherche les combats longs avec Embrasement, où Sylas est faible."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Yasuo",
+      "text": "Yasuo est favori en milieu de partie et l'écart d'or continue de grandir."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Prends ton avance avant le 6.",
+      "N'envoie ni chaîne ni ultime dans le mur.",
+      "Fuis les combats longs."
+     ],
+     "Yasuo": [
+      "Embrasement et combats longs, pas d'échanges courts.",
+      "Garde le mur pour sa chaîne et son ultime.",
+      "Joue prudemment jusqu'au 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas wins the first five levels, then Wind Wall flips the lane at 6. Yasuo ends up more than 1100 gold ahead at 25 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas opens ahead and often draws first blood."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "Sylas stays the favourite. He avoids throwing his chain into a ready Wind Wall."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yasuo",
+      "text": "Yasuo takes over. The wall blocks Sylas' chain and ultimate, so the steal never lands."
+     },
+     {
+      "at": "First item",
+      "fav": null,
+      "text": "Kills even, gold to Yasuo. He looks for long fights with Ignite, where Sylas is weak."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Yasuo",
+      "text": "Yasuo is favoured in the mid game and the gold gap keeps growing."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Get your lead before 6.",
+      "Never throw chain or ultimate into the wall.",
+      "Stay out of long fights."
+     ],
+     "Yasuo": [
+      "Ignite and long fights, no short trades.",
+      "Hold the wall for his chain and ultimate.",
+      "Play safe until 6."
+     ]
+    }
+   }
+  },
+  "Sylas|Yone": {
+   "fr": {
+    "lead": "Sylas gagne la phase de lane jusqu'au niveau 8, puis Yone revient en kills et passe devant en or dès 15 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas démarre devant. Yone n'échange pas tôt si Sylas a pris Électrocution."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "Sylas reste favori. Un E2 qui touche au 3 enlève une grosse part des PV, Yone garde son E pour l'esquiver."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Sylas",
+      "text": "Sylas garde la main au 6 et peut voler l'ultime de Yone pour l'escarmouche."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Kills égaux. Yone mène en or depuis 15 minutes et l'écart dépasse 700 à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Joue tes échanges courts avant le niveau 8.",
+      "Pique avec Q et garde ton E pour esquiver son Q3.",
+      "Conquérant ou Poigne sont les runes citées."
+     ],
+     "Yone": [
+      "Esquive la chaîne avec ton E à partir du 3.",
+      "Pas d'échange tôt contre Électrocution.",
+      "Tiens jusqu'à 15 minutes, l'or tourne ensuite."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas wins lane through level 8, then Yone evens the kills and leads on gold from 15 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas starts ahead. Yone skips early trades if Sylas took Electrocute."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "Sylas stays favoured. A level 3 E2 takes a big chunk of health, so Yone keeps his E to dodge it."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Sylas",
+      "text": "Sylas holds the edge at 6 and can steal Yone's ultimate for skirmishes."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Even kills. Yone has led on gold since 15 minutes and is over 700 up at 25."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Take your short trades before level 8.",
+      "Poke with Q and keep E to dodge his Q3.",
+      "Conqueror or Grasp are the usual runes."
+     ],
+     "Yone": [
+      "Dodge the chain with E from level 3.",
+      "No early trades into Electrocute.",
+      "Hold until 15 minutes, gold swings after."
+     ]
+    }
+   }
+  },
+  "Akali|Sylas": {
+   "fr": {
+    "lead": "Akali prend les deux premiers niveaux, puis la lane devient un duel d'ultimes. Elle creuse ensuite l'or et domine à partir du niveau 11.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Akali",
+      "text": "Akali démarre devant. Sylas respecte son E et son linceul."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Le soin du W tient Sylas à niveau dans les échanges courts."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Toujours égal. Sylas peut voler l'ultime d'Akali et ses deux dashes, et celui qui lance le sien en premier gagne souvent."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Akali",
+      "text": "Akali passe favorite et son avance d'or grandit."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Akali",
+      "text": "Akali finit avec plus de 500 d'or d'avance à 25 minutes et la majorité des kills."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Prends les niveaux 1-2.",
+      "Ouvre le combat avec ton ultime avant lui.",
+      "Après le 11, joue ton avance en side lane."
+     ],
+     "Sylas": [
+      "Respecte son E et son linceul.",
+      "Vole son ultime pour renverser un all-in.",
+      "Joue la lane avant le 11, ensuite elle passe devant."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali takes the first two levels, then the lane turns into an ultimate duel. After that she builds gold and dominates from level 11.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Akali",
+      "text": "Akali starts ahead. Sylas respects her E and shroud."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. His W heal keeps Sylas level in short trades."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Still even. Sylas can steal Akali's ultimate and its two dashes, and whoever ults first usually wins."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Akali",
+      "text": "Akali becomes the favourite and her gold lead grows."
+     },
+     {
+      "at": "Late game",
+      "fav": "Akali",
+      "text": "Akali ends over 500 gold up at 25 minutes with most of the kills."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Take levels 1-2.",
+      "Open fights with your ultimate before he does.",
+      "After 11, play your lead in side lanes."
+     ],
+     "Sylas": [
+      "Respect her E and shroud.",
+      "Steal her ultimate to flip an all-in.",
+      "Do your damage before 11, she pulls ahead after."
+     ]
+    }
+   }
+  },
+  "Syndra|Viktor": {
+   "fr": {
+    "lead": "Viktor prend le niveau 3, puis les deux mages de contrôle restent à égalité jusqu'au milieu de partie. Syndra garde l'avance d'or de bout en bout et prend la fin de partie.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Syndra garde son E pour se défendre, Viktor esquive ses Q."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Viktor",
+      "text": "Viktor est favori au 3. Il surveille la carte, car Syndra joue beaucoup avec son jungler."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Viktor évite le combo de sphères de Syndra."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Toujours serré. Syndra pousse mid avant dragon, grubs ou Baron pour arriver la première."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Syndra",
+      "text": "Syndra devient favorite, avec une avance d'or qui tient depuis 5 minutes."
+     }
+    ],
+    "tips": {
+     "Syndra": [
+      "Garde ton E pour te défendre.",
+      "Pousse mid avant chaque objectif.",
+      "Joue avec ton jungler, Viktor gère mal les ganks."
+     ],
+     "Viktor": [
+      "Esquive ses Q et surveille la carte.",
+      "Après le 6, sors du combo de sphères.",
+      "Prends ton avantage au 3."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viktor takes level 3, then the two control mages stay even through mid game. Syndra holds the gold lead all game and wins the late game.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Syndra saves E to defend herself, Viktor dodges her Qs."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Viktor",
+      "text": "Viktor is favoured at 3. He watches the map because Syndra plays a lot with her jungler."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Viktor stays out of Syndra's sphere combo."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Still close. Syndra shoves mid before drake, grubs or Baron to arrive first."
+     },
+     {
+      "at": "Late game",
+      "fav": "Syndra",
+      "text": "Syndra becomes the favourite, with a gold lead she has held since 5 minutes."
+     }
+    ],
+    "tips": {
+     "Syndra": [
+      "Save E for self-defence.",
+      "Shove mid before every objective.",
+      "Play with your jungler, Viktor handles ganks poorly."
+     ],
+     "Viktor": [
+      "Dodge her Qs and watch the map.",
+      "After 6, stay out of the sphere combo.",
+      "Take your edge at level 3."
+     ]
+    }
+   }
+  },
+  "Ahri|Syndra": {
+   "fr": {
+    "lead": "Syndra gagne les deux premiers niveaux, ensuite les kills s'équilibrent et ne bougent plus. Ahri cherche ganks, roams et 2v2 pendant que Syndra accumule l'or.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Syndra",
+      "text": "Syndra est favorite. Ahri vise le niveau 2 en premier et peut gagner si Syndra gaspille son E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Syndra garde son E tant que le W d'Ahri est prêt, car un E visible s'esquive."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Toujours égal. Ahri roam avec ses dashes, Syndra pousse avant les objectifs."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Kills égaux, plus de 300 d'or pour Syndra à 25 minutes. La vitesse et les bottes de Mercure aident Ahri contre l'étourdissement."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Prends le niveau 2 en premier.",
+      "Bottes de Mercure tôt et vitesse pour esquiver le E.",
+      "Roam et joue les 2v2."
+     ],
+     "Syndra": [
+      "Garde ton E tant que son W est prêt.",
+      "Avec la priorité, tes Q touchent sbires et Ahri à la fois.",
+      "Gagne les niveaux 1-2."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Syndra wins the first two levels, then kills flatten out and stay level. Ahri looks for ganks, roams and 2v2s while Syndra stacks gold.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Syndra",
+      "text": "Syndra is favoured. Ahri aims for level 2 first and can win if Syndra wastes E."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Syndra keeps E while Ahri's W is up, since a telegraphed E gets dodged."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Still even. Ahri roams with her dashes, Syndra shoves before objectives."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Even kills, Syndra over 300 gold up at 25 minutes. Movement speed and Mercury's Treads help Ahri against the stun."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Hit level 2 first.",
+      "Early Mercury's Treads and speed to dodge E.",
+      "Roam and play 2v2s."
+     ],
+     "Syndra": [
+      "Hold E while her W is up.",
+      "With priority, your Qs hit the wave and Ahri together.",
+      "Win levels 1-2."
+     ]
+    }
+   }
+  },
+  "Ahri|Akali": {
+   "fr": {
+    "lead": "Akali prend la lane du niveau 3 au milieu de partie, et au 6 elle peut tuer Ahri d'un combo. Ahri joue prudent et ne revient qu'en fin de partie.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Ahri suit l'énergie du Q d'Akali et joue prudemment."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Akali",
+      "text": "Akali passe devant. Elle ne lance pas son E2 tant que le charme est prêt."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Akali",
+      "text": "Au 6 Akali tue Ahri d'un combo quel que soit son build. Ahri punit seulement après le linceul."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Akali",
+      "text": "Akali reste favorite et surveille les roams d'Ahri."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Les kills s'équilibrent en fin de partie."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Joue prudemment et suis son énergie.",
+      "Punis après son linceul, pas avant.",
+      "Roam quand elle ne peut pas te suivre."
+     ],
+     "Akali": [
+      "Fais sortir le charme avec ton W ou ton ultime avant le E2.",
+      "Cherche le combo au 6.",
+      "Surveille ses roams après le 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali owns the lane from level 3 to mid game, and at 6 she can one-combo Ahri. Ahri plays safe and only catches up late.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Ahri tracks Akali's Q energy and plays safe."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Akali",
+      "text": "Akali pulls ahead. She holds E2 while Charm is up."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Akali",
+      "text": "At 6 Akali can kill Ahri in one combo whatever she builds. Ahri only punishes after shroud."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Akali",
+      "text": "Akali stays favoured and keeps tabs on Ahri's roams."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out late."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Play safe and track her energy.",
+      "Punish after shroud, never before.",
+      "Roam when she can't follow."
+     ],
+     "Akali": [
+      "Bait Charm with W or ultimate before E2.",
+      "Look for the combo at 6.",
+      "Track her roams after 6."
+     ]
+    }
+   }
+  },
+  "Ahri|Zed": {
+   "fr": {
+    "lead": "Zed prend la main avec son burst du niveau 3 et compte plus de 1000 d'or d'avance à 25 minutes. Ahri survit en charmant sa réapparition et revient à égalité en fin de partie.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Ahri joue autour de la recharge du W de Zed."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Zed",
+      "text": "Zed devient favori. Son burst au 3 est dangereux, Ahri esquive le combo W-E-Q."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Zed",
+      "text": "Zed garde la main. Il ne lance pas l'ultime tant qu'Ahri a son charme, qu'elle place à sa réapparition."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Zed",
+      "text": "L'écart d'or grandit et Zed part par sa jungle piéger les side lanes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Kills égaux en fin de partie, malgré l'or de Zed."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Charme Zed à sa réapparition après l'ultime.",
+      "Joue sur la recharge de son ombre.",
+      "Le Zhonya est l'achat le plus cité contre lui."
+     ],
+     "Zed": [
+      "Pas d'ultime tant qu'elle a son charme.",
+      "Prends ton avance au niveau 3.",
+      "Après le 6, pars par ta jungle vers les side lanes."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Zed takes over with his level 3 burst and is over 1000 gold up at 25 minutes. Ahri survives by Charming his reappear and draws level late.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Ahri plays around Zed's W cooldown."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Zed",
+      "text": "Zed becomes the favourite. His level 3 burst is dangerous, so Ahri dodges the W-E-Q combo."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Zed",
+      "text": "Zed keeps control. He won't ult while Ahri has Charm, which she saves for his reappear."
+     },
+     {
+      "at": "First item",
+      "fav": "Zed",
+      "text": "The gold gap grows and Zed leaves through his jungle to catch side lanes."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out late despite Zed's gold."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Charm Zed as he reappears after his ultimate.",
+      "Play around his shadow cooldown.",
+      "Zhonya's is the most cited buy against him."
+     ],
+     "Zed": [
+      "No ultimate while she has Charm.",
+      "Build your lead at level 3.",
+      "After 6, go through your jungle to the side lanes."
+     ]
+    }
+   }
+  },
+  "Sylas|Zed": {
+   "fr": {
+    "lead": "Sylas gagne les cinq premiers niveaux, puis Zed rattrape et les kills restent égaux. L'or, lui, bascule vers Zed dès 10 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas démarre favori. Zed joue dans ou derrière la vague pour esquiver le E2."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "Sylas reste devant. Esquiver le combo de Zed rend la lane facile, mais c'est dur à faire chaque fois."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Zed attend l'objet Voltaïque avant de chercher les échanges."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Kills toujours égaux, Zed compte plus de 400 d'or d'avance à 20 minutes."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Prends l'avantage avant le 6.",
+      "Garde ton E pour fuir son combo.",
+      "Vole son ultime pour les escarmouches."
+     ],
+     "Zed": [
+      "Joue derrière la vague pour esquiver le E2.",
+      "Attends l'objet Voltaïque.",
+      "Farme jusqu'au 6, l'or vient ensuite."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas wins the first five levels, then Zed catches up and kills stay even. Gold swings to Zed from 10 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas starts favoured. Zed plays in or behind the wave to dodge E2."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "Sylas stays ahead. Dodging Zed's combo makes the lane easy, but it's hard to do every time."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Zed waits for his Voltaic item before looking for trades."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Kills still even, with Zed over 400 gold up at 20 minutes."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Get ahead before 6.",
+      "Keep E to escape his combo.",
+      "Steal his ultimate for skirmishes."
+     ],
+     "Zed": [
+      "Play behind the wave to dodge E2.",
+      "Wait for your Voltaic item.",
+      "Farm to 6, the gold comes after."
+     ]
+    }
+   }
+  },
+  "Yone|Zed": {
+   "fr": {
+    "lead": "Zed gagne ce duel à chaque niveau de la lane et prend le premier sang trois fois sur cinq. Yone ne trouve sa fenêtre que sur la recharge de l'ombre.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Zed",
+      "text": "Zed ouvre devant. Yone n'échange que quand Zed a utilisé son W."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Zed",
+      "text": "Zed reste favori. Yone respecte son burst du niveau 3."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Zed",
+      "text": "Zed esquive le Q3, fait W-E-Q en reculant et évite le contact."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Zed",
+      "text": "Zed garde la main et plus de 500 d'or d'avance dès 15 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Les kills s'équilibrent en fin de partie."
+     }
+    ],
+    "tips": {
+     "Yone": [
+      "Échange seulement quand son ombre est utilisée.",
+      "Respecte son niveau 3.",
+      "Tiens jusqu'à la fin de partie, les kills s'égalisent."
+     ],
+     "Zed": [
+      "Esquive son Q3.",
+      "Fais W-E-Q en reculant, jamais au contact."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Zed wins every laning bracket here and gets first blood three games out of five. Yone's only window is the shadow cooldown.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Zed",
+      "text": "Zed opens ahead. Yone only trades once Zed has used W."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Zed",
+      "text": "Zed stays favoured. Yone respects his level 3 burst."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Zed",
+      "text": "Zed dodges Q3, combos W-E-Q while backing off and avoids melee range."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Zed",
+      "text": "Zed keeps control and is over 500 gold up by 15 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out late."
+     }
+    ],
+    "tips": {
+     "Yone": [
+      "Trade only when his shadow is down.",
+      "Respect his level 3.",
+      "Hold until late game, kills level out."
+     ],
+     "Zed": [
+      "Dodge his Q3.",
+      "Combo W-E-Q while backing up, never in melee range."
+     ]
+    }
+   }
+  },
+  "Sylas|TwistedFate": {
+   "fr": {
+    "lead": "Sylas gagne tous les paliers de kills contre Twisted Fate, alors que TF garde l'avance d'or. Son ultime volé permet en plus à Sylas de suivre les roams de TF.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas est favori dès le début. Il fait sortir la carte or, puis échange."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "TF est faible avant 6. Sylas punit quand son W est en recharge, puis pousse à canon pour arriver le premier au scuttle."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Sylas",
+      "text": "Sylas vole l'ultime de TF et suit ses roams. TF pousse sa vague pour le forcer à choisir."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Sylas",
+      "text": "Sylas pousse quand le R de TF est en recharge. Bottes de Mercure contre la carte or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Sylas",
+      "text": "Sylas reste favori en kills jusqu'au bout, même si TF farme plus d'or."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Fais sortir la carte or avant d'échanger.",
+      "Vole son ultime au 6 pour suivre ses roams.",
+      "Bottes de Mercure, la carte or est dure à esquiver."
+     ],
+     "TwistedFate": [
+      "À partir du 6, pousse ta vague pour le forcer à choisir.",
+      "Ne lance pas ton ultime quand il peut le voler et te suivre.",
+      "Farme ton avance d'or et joue la carte."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas wins every kill bracket against Twisted Fate, while TF keeps the gold lead. A stolen ultimate also lets Sylas follow TF's roams.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas is favoured from the start. He baits the gold card, then trades."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "TF is weak before 6. Sylas punishes while his W is down, then shoves the cannon wave to reach scuttle first."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Sylas",
+      "text": "Sylas steals TF's ultimate and follows his roams. TF shoves to make him choose."
+     },
+     {
+      "at": "First item",
+      "fav": "Sylas",
+      "text": "Sylas shoves when TF's R is down. Mercury's Treads against the gold card."
+     },
+     {
+      "at": "Late game",
+      "fav": "Sylas",
+      "text": "Sylas stays the kill favourite to the end, even though TF farms more gold."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Bait the gold card before trading.",
+      "Steal his ultimate at 6 to follow his roams.",
+      "Mercury's Treads, gold card is hard to dodge."
+     ],
+     "TwistedFate": [
+      "From 6, shove to force him to choose.",
+      "Don't ult when he can steal it and follow you.",
+      "Farm your gold lead and play the map."
+     ]
+    }
+   }
+  },
+  "Akali|Viktor": {
+   "fr": {
+    "lead": "Akali bat Viktor à chaque palier, avec son plus gros écart au milieu de partie. Viktor survit près de sa tour, et son champ l'étourdit même dans le linceul.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Akali",
+      "text": "Akali ouvre devant. Viktor reste près de sa tour et poke quand c'est possible."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Akali",
+      "text": "Akali garde la main. Viktor gagne en survivant, pas en échangeant."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Akali",
+      "text": "Akali survit au poke de Viktor puis le rattrape avec son ultime."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Akali",
+      "text": "C'est là qu'Akali prend le plus de kills, en roamant pour les pick-offs."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Akali",
+      "text": "Akali finit favorite avec plus de 400 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Encaisse son poke et attends ton 6.",
+      "Méfie-toi du champ, il t'étourdit dans le linceul.",
+      "Roam au milieu de partie."
+     ],
+     "Viktor": [
+      "Reste près de ta tour.",
+      "Pose ton champ sur le linceul.",
+      "Survis jusqu'à tes objets."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali beats Viktor in every bracket, with the widest gap in mid game. Viktor survives near his tower, and his gravity field stuns her even inside shroud.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Akali",
+      "text": "Akali opens ahead. Viktor stays near his tower and pokes when he can."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Akali",
+      "text": "Akali stays in control. Viktor wins by surviving, not by trading."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Akali",
+      "text": "Akali survives Viktor's poke, then catches him with her ultimate."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Akali",
+      "text": "This is where Akali gets the most kills, roaming for picks."
+     },
+     {
+      "at": "Late game",
+      "fav": "Akali",
+      "text": "Akali ends favoured and over 400 gold up at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Absorb his poke and wait for 6.",
+      "Watch the gravity field, it stuns you in shroud.",
+      "Roam in the mid game."
+     ],
+     "Viktor": [
+      "Stay near your tower.",
+      "Drop your field on her shroud.",
+      "Survive to your items."
+     ]
+    }
+   }
+  },
+  "Ahri|TwistedFate": {
+   "fr": {
+    "lead": "Ahri gagne chaque palier contre Twisted Fate, faible en lane. Après le 6 sa pression sur la vague l'empêche de partir, même s'il garde l'avance d'or.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Ahri",
+      "text": "Ahri ouvre favorite. Elle échange quand le W de TF est utilisé."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Ahri",
+      "text": "Ahri pousse à canon pour bloquer ses roams et arrive la première au scuttle."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Ahri",
+      "text": "Ahri gagne les échanges, surtout avec Électrocution. Sa pression sur la vague cloue TF en lane."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Ahri",
+      "text": "Ahri reste favorite. Elle pingue chaque départ de TF et le suit vers la bot."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri finit favorite en kills, TF garde un peu plus d'or."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Échange quand son W est utilisé.",
+      "Pousse pour bloquer ses roams.",
+      "Arrive la première au scuttle."
+     ],
+     "TwistedFate": [
+      "Prends la Plaque osseuse.",
+      "Joue prudemment au 6 face à Électrocution.",
+      "Farme et attends ton ultime pour jouer la carte."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Ahri wins every bracket against a weak-laning Twisted Fate. After 6 her wave pressure pins him in lane, even though he keeps the gold lead.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Ahri",
+      "text": "Ahri opens as the favourite. She trades once TF's W is used."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Ahri",
+      "text": "Ahri shoves the cannon wave to block his roams and reaches scuttle first."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Ahri",
+      "text": "Ahri wins trades, especially with Electrocute. Her wave pressure keeps TF stuck in lane."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Ahri",
+      "text": "Ahri stays favoured. She pings every TF departure and follows toward bot."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri ends as the kill favourite while TF keeps a bit more gold."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Trade once his W is used.",
+      "Shove to block his roams.",
+      "Reach scuttle first."
+     ],
+     "TwistedFate": [
+      "Take Bone Plating.",
+      "Play safe at 6 against Electrocute.",
+      "Farm and wait for your ultimate to play the map."
+     ]
+    }
+   }
+  },
+  "TwistedFate|Viktor": {
+   "fr": {
+    "lead": "Viktor gagne les kills du premier niveau à la fin, avec son plus large écart aux niveaux 1-2. TF reste pourtant devant en or et joue la carte avec son ultime.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Viktor",
+      "text": "Viktor est très favori, surtout s'il commence par Q. S'il commence par E, TF le punit avant le niveau 2."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Viktor",
+      "text": "Le début de lane reste à Viktor. La carte or avec le jungler adverse peut le tuer, d'où les balises de contrôle."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Viktor",
+      "text": "Le lancement de l'ultime de Viktor interrompt les canalisations, il peut couper la téléportation de TF."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Viktor",
+      "text": "Viktor reste favori. TF pousse à canon puis part en ultime sur la bot."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Viktor",
+      "text": "Viktor finit favori en kills, TF garde une petite avance d'or."
+     }
+    ],
+    "tips": {
+     "TwistedFate": [
+      "Évite son poke et punis entre ses recharges.",
+      "S'il commence par E, frappe avant le niveau 2.",
+      "Pousse puis ultime sur la bot."
+     ],
+     "Viktor": [
+      "Commence par Q.",
+      "Achète des balises contre la carte or avec son jungler.",
+      "Garde ton ultime pour couper sa téléportation."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viktor wins the kills from level one to the end, with his biggest gap at levels 1-2. TF still leads on gold and plays the map with his ultimate.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Viktor",
+      "text": "Viktor is heavily favoured, especially with a Q start. If he starts E, TF punishes before level 2."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Viktor",
+      "text": "Early lane stays with Viktor. Gold card plus the enemy jungler can kill him, so he buys control wards."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Viktor",
+      "text": "Casting Viktor's ultimate interrupts channels, so it can cancel TF's teleport."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Viktor",
+      "text": "Viktor stays favoured. TF shoves the cannon wave, then ults bot."
+     },
+     {
+      "at": "Late game",
+      "fav": "Viktor",
+      "text": "Viktor ends as the kill favourite, TF keeps a small gold lead."
+     }
+    ],
+    "tips": {
+     "TwistedFate": [
+      "Avoid his poke and punish between cooldowns.",
+      "If he starts E, hit him before level 2.",
+      "Shove, then ult bot."
+     ],
+     "Viktor": [
+      "Start Q.",
+      "Buy control wards against gold card plus jungler.",
+      "Hold your ultimate to cancel his teleport."
+     ]
+    }
+   }
+  },
+  "Viktor|Yasuo": {
+   "fr": {
+    "lead": "Lane de Yasuo au 6, partie de Viktor ensuite : Viktor bat Yasuo une fois ses objets en main et prend la majorité des kills dès le niveau 11.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Yasuo met le mur de vent sur le laser et le Q de Viktor."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Viktor dispute la vague, car le duel devient dur si elle n'est pas de son côté."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yasuo",
+      "text": "Yasuo passe devant. Il échange avec E pour charger Poigne, puis all-in après le Q3 en évitant le champ."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Yasuo",
+      "text": "Yasuo garde l'avantage tant que Viktor n'a pas ses objets."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Viktor",
+      "text": "Viktor reprend la main et la garde jusqu'à la fin."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Garde la vague de ton côté.",
+      "Poigne et scaling, n'échange pas au 6.",
+      "Joue les combats après ton deuxième objet."
+     ],
+     "Yasuo": [
+      "Mur de vent sur le laser et le Q.",
+      "Charge Poigne avec E puis all-in après le Q3.",
+      "Évite son champ."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Yasuo's lane at 6, Viktor's game afterwards: Viktor beats Yasuo once his items are in and takes most kills from level 11.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Yasuo walls Viktor's laser and Q."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Viktor contests the wave, because the lane gets hard if it isn't on his side."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yasuo",
+      "text": "Yasuo pulls ahead. He trades with E to stack Grasp, then all-ins after Q3 while avoiding the field."
+     },
+     {
+      "at": "First item",
+      "fav": "Yasuo",
+      "text": "Yasuo keeps the edge until Viktor's items arrive."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Viktor",
+      "text": "Viktor takes over and holds it to the end."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Keep the wave on your side.",
+      "Grasp and scaling, no trades at 6.",
+      "Fight after your second item."
+     ],
+     "Yasuo": [
+      "Wall the laser and Q.",
+      "Stack Grasp with E, then all-in after Q3.",
+      "Stay out of his field."
+     ]
+    }
+   }
+  },
+  "Akali|TwistedFate": {
+   "fr": {
+    "lead": "Akali abuse de Twisted Fate avant ses objets et gagne tous les paliers de kills. Au 6 l'ultime de TF la révèle même dans le linceul, ce qui prépare des kills en équipe avec la carte or.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Akali",
+      "text": "Akali ouvre devant. La lane est facile tôt pour elle."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Akali",
+      "text": "Akali reste favorite. TF espace ses Q et esquive le E."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Akali",
+      "text": "Akali garde la main, mais l'ultime de TF la révèle dans le linceul."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Akali",
+      "text": "Akali reste devant en kills. Le Voile de la banshee l'aide à passer la carte or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Akali",
+      "text": "Akali finit favorite en kills, TF garde un peu plus d'or."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Abuse de lui avant ses objets.",
+      "Voile de la banshee contre la carte or.",
+      "Méfie-toi de son ultime, il te révèle."
+     ],
+     "TwistedFate": [
+      "Espace tes Q et esquive son E.",
+      "Ton ultime la révèle dans le linceul.",
+      "Farme et joue la carte."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali bullies Twisted Fate before his items and wins every kill bracket. At 6 TF's ultimate reveals her even in shroud, setting up team kills with gold card.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Akali",
+      "text": "Akali opens ahead. The lane is easy for her early."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Akali",
+      "text": "Akali stays favoured. TF spaces his Qs and dodges E."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Akali",
+      "text": "Akali stays in control, but TF's ultimate reveals her in shroud."
+     },
+     {
+      "at": "First item",
+      "fav": "Akali",
+      "text": "Akali stays ahead on kills. Banshee's Veil helps her through gold card."
+     },
+     {
+      "at": "Late game",
+      "fav": "Akali",
+      "text": "Akali ends as the kill favourite while TF keeps a bit more gold."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Bully him before his items.",
+      "Banshee's Veil against gold card.",
+      "Respect his ultimate, it reveals you."
+     ],
+     "TwistedFate": [
+      "Space your Qs and dodge her E.",
+      "Your ultimate reveals her in shroud.",
+      "Farm and play the map."
+     ]
+    }
+   }
+  },
+  "Sylas|Viktor": {
+   "fr": {
+    "lead": "Sylas gagne presque toute la partie en kills face à Viktor, à condition de faire sortir son champ avant d'engager. Viktor ne rattrape que l'or, à partir de 20 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas ouvre favori et prend souvent le premier sang. Viktor le poke quand il farme et refuse ses échanges."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "Sylas fait sortir le champ ou le Saut éclair après un E qui touche, puis engage."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Sylas",
+      "text": "Sylas reste devant. Viktor pose son W sous lui pour stopper la chaîne."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Sylas",
+      "text": "Sylas garde l'avantage. Viktor joue Voile de la banshee ou Orbe de l'oubli."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Égal au milieu de partie, Viktor rattrape l'or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Sylas",
+      "text": "Sylas reprend la majorité des kills en fin de partie."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Fais sortir son champ avant d'engager.",
+      "Prends ton avance avant le 6.",
+      "Respecte son poke et laisse-le pousser."
+     ],
+     "Viktor": [
+      "Poke quand il farme, refuse ses échanges.",
+      "Pose ton W sous toi contre la chaîne.",
+      "Voile de la banshee ou Orbe de l'oubli."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas wins kills against Viktor for nearly the whole game, as long as he baits the field before engaging. Viktor only catches up on gold, from 20 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas opens favoured and often gets first blood. Viktor pokes him while he farms and refuses his trades."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "Sylas baits the field or Flash after a landed E, then commits."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Sylas",
+      "text": "Sylas stays ahead. Viktor drops W under himself to stop the chain."
+     },
+     {
+      "at": "First item",
+      "fav": "Sylas",
+      "text": "Sylas keeps the edge. Viktor builds Banshee's Veil or Oblivion Orb."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Even in the mid game, Viktor catches up on gold."
+     },
+     {
+      "at": "Late game",
+      "fav": "Sylas",
+      "text": "Sylas retakes most kills late."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Bait his field before you engage.",
+      "Get your lead before 6.",
+      "Respect his poke and let him push."
+     ],
+     "Viktor": [
+      "Poke him while he farms and refuse trades.",
+      "Drop W under yourself against the chain.",
+      "Banshee's Veil or Oblivion Orb."
+     ]
+    }
+   }
+  },
+  "Akali|Zed": {
+   "fr": {
+    "lead": "Akali et Zed restent à égalité en kills presque toute la partie, seul le premier objet penche vers Zed. L'or file pourtant vers Zed dès 10 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Zed n'avance pas tôt et cherche des angles avec Q-E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Zed ne se bat jamais dans le linceul d'Akali."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Zed achète le Balayeur avant le 6 et attend l'objet Voltaïque."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Zed",
+      "text": "Zed prend l'avantage autour de son premier objet."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Égal en kills, mais Zed compte plus de 700 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Joue autour de ton linceul, il le prive de combat.",
+      "Méfie-toi de son pic au premier objet.",
+      "Plaque osseuse contre son burst."
+     ],
+     "Zed": [
+      "Ne te bats pas dans le linceul.",
+      "Balayeur avant le 6.",
+      "Cherche des angles avec Q-E."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali and Zed trade kills evenly almost all game, with only the first item window tilting to Zed. Gold still runs to Zed from 10 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Zed doesn't step up early and looks for Q-E angles."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Zed never fights inside Akali's shroud."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Zed buys Oracle Lens before 6 and waits for his Voltaic item."
+     },
+     {
+      "at": "First item",
+      "fav": "Zed",
+      "text": "Zed takes the edge around his first item."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Even on kills, but Zed is over 700 gold up at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Play around shroud, it denies him a fight.",
+      "Respect his first item spike.",
+      "Bone Plating against his burst."
+     ],
+     "Zed": [
+      "Don't fight inside shroud.",
+      "Oracle Lens before 6.",
+      "Look for Q-E angles."
+     ]
+    }
+   }
+  },
+  "Viktor|Xerath": {
+   "fr": {
+    "lead": "Duel de portée que Xerath gagne dès le niveau 3, s'il touche ses sorts. Viktor joue la vague et son jungler pour le sortir tôt.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Viktor dispute la vague : si Xerath dépense ses sorts sur lui, Viktor prend l'avantage de sbires."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Xerath",
+      "text": "Xerath passe devant. Viktor farme prudemment et appelle son jungler."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Xerath",
+      "text": "Xerath pique de loin. Viktor se place sur le côté de la vague pour l'obliger à choisir entre pousser et poker."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Xerath",
+      "text": "Xerath reste favori. Viktor devient mobile avec Fantôme et ses objets."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Égal au milieu de partie. Une fois au contact, Xerath n'a plus grand-chose."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Xerath",
+      "text": "Xerath reprend la majorité des kills en fin de partie avec son ultime."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Comète et Téléportation pour ce duel de portée.",
+      "Dispute la vague quand il gaspille ses sorts.",
+      "Appelle ton jungler tôt."
+     ],
+     "Xerath": [
+      "Touche tes sorts, c'est ta lane.",
+      "Ne laisse pas Viktor arriver au contact.",
+      "Surveille Fantôme après ses objets."
+     ]
+    }
+   },
+   "en": {
+    "lead": "A range duel Xerath wins from level 3, provided he lands his spells. Viktor plays the wave and his jungler to knock him out early.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Viktor contests the wave: if Xerath spends spells on him, Viktor gets the minion edge."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Xerath",
+      "text": "Xerath pulls ahead. Viktor farms carefully and calls his jungler."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Xerath",
+      "text": "Xerath pokes from range. Viktor stands to the side of the wave to make him choose between pushing and poking."
+     },
+     {
+      "at": "First item",
+      "fav": "Xerath",
+      "text": "Xerath stays favoured. Viktor gains mobility with Ghost and his items."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Even in mid game. Once Viktor reaches him, Xerath has little left."
+     },
+     {
+      "at": "Late game",
+      "fav": "Xerath",
+      "text": "Xerath takes most late kills with his ultimate."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Comet and Teleport for this range duel.",
+      "Fight for the wave when he wastes spells.",
+      "Call your jungler early."
+     ],
+     "Xerath": [
+      "Land your spells, it's your lane.",
+      "Don't let Viktor reach you.",
+      "Watch for Ghost once he has items."
+     ]
+    }
+   }
+  },
+  "Viktor|Zed": {
+   "fr": {
+    "lead": "Zed écrase Viktor du niveau 3 au milieu de partie, avec plus de deux kills sur trois au niveau 6. Viktor tient avec le Zhonya et en esquivant le combo W-E-Q.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Les niveaux 1-2 sont la meilleure fenêtre de Viktor, Zed respecte son champ."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Zed",
+      "text": "Zed passe devant, surtout après son premier retour en base."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Zed",
+      "text": "Marque mortelle donne à Zed la majorité des kills. Viktor esquive le combo W-E-Q."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Zed",
+      "text": "Zed garde la main. Le Zhonya de Viktor annule son ultime."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Zed",
+      "text": "Zed reste favori et compte plus de 500 d'or d'avance à 20 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Les kills s'équilibrent en fin de partie."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Zhonya en priorité.",
+      "Esquive le combo W-E-Q.",
+      "Joue ta fenêtre des niveaux 1-2."
+     ],
+     "Zed": [
+      "Respecte son champ et attends ses recharges.",
+      "Pas de Premier coup, attends l'objet Voltaïque.",
+      "Embrasement pour le poursuivre s'il s'avance."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Zed crushes Viktor from level 3 through mid game, with over two kills in three at level 6. Viktor holds on with Zhonya's and by dodging the W-E-Q combo.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Levels 1-2 are Viktor's best window, and Zed respects his field."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Zed",
+      "text": "Zed pulls ahead, especially after his first back."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Zed",
+      "text": "Death Mark gives Zed most of the kills. Viktor dodges the W-E-Q combo."
+     },
+     {
+      "at": "First item",
+      "fav": "Zed",
+      "text": "Zed holds control. Viktor's Zhonya's negates his ultimate."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Zed",
+      "text": "Zed stays favoured and is over 500 gold up at 20 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out late."
+     }
+    ],
+    "tips": {
+     "Viktor": [
+      "Zhonya's first.",
+      "Dodge the W-E-Q combo.",
+      "Use your level 1-2 window."
+     ],
+     "Zed": [
+      "Respect his field and wait for cooldowns.",
+      "Skip First Strike and wait for your Voltaic item.",
+      "Ignite to chase him if he oversteps."
+     ]
+    }
+   }
+  },
+  "Ahri|Veigar": {
+   "fr": {
+    "lead": "Ahri doit gagner tôt : elle domine les niveaux 1 à 5, puis Veigar empile ses cumuls et prend la fin de partie.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Ahri",
+      "text": "Ahri est favorite. Elle punit les derniers coups de Veigar et le force à choisir entre son Q sur les sbires et sur elle."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Ahri",
+      "text": "Ahri reste devant. Elle pousse, prépare les ganks et dispute les dragons."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Ahri reste hors de portée de la cage et utilise son W pour esquiver le E."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Veigar",
+      "text": "Veigar passe devant et Ahri perd son avance d'or vers 20 minutes."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Veigar",
+      "text": "Veigar finit favori, avec plus de 300 d'or d'avance à 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Punis ses derniers coups tôt.",
+      "Reste hors de portée de la cage.",
+      "Pousse et roam, il suit mal."
+     ],
+     "Veigar": [
+      "Surveille la direction de son ultime pour placer la cage.",
+      "Farme tes cumuls sans prendre de dégâts.",
+      "Ton tour vient après le premier objet."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Ahri has to win early: she dominates levels 1 to 5, then Veigar stacks up and takes the late game.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Ahri",
+      "text": "Ahri is favoured. She punishes Veigar's last hits and makes him choose between Q on minions or on her."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Ahri",
+      "text": "Ahri stays ahead. She shoves, sets up ganks and contests drakes."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Ahri stays out of cage range and uses W speed to dodge E."
+     },
+     {
+      "at": "First item",
+      "fav": "Veigar",
+      "text": "Veigar pulls ahead and Ahri loses her gold lead around 20 minutes."
+     },
+     {
+      "at": "Late game",
+      "fav": "Veigar",
+      "text": "Veigar ends favoured, over 300 gold up at 25 minutes."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Punish his early last hits.",
+      "Stay out of cage range.",
+      "Shove and roam, he follows poorly."
+     ],
+     "Veigar": [
+      "Watch where her ultimate goes to place cage.",
+      "Farm stacks without taking damage.",
+      "Your turn comes after first item."
+     ]
+    }
+   }
+  },
+  "Orianna|Viktor": {
+   "fr": {
+    "lead": "Viktor gagne le niveau 1 et le 6, Orianna prend le relais autour de son premier objet. Un duel d'adresse où chacun échange sur les recharges de l'autre.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Viktor",
+      "text": "Viktor est favori. Orianna reste hors de portée de son Q."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Viktor fait sortir le Q-W d'Orianna en approchant pour farmer, puis répond avec le E."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Viktor",
+      "text": "Viktor reprend l'avantage. Orianna prépare les ganks de son jungler avec son ultime."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Orianna",
+      "text": "Orianna passe devant autour du premier objet."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Égal. Orianna pousse mid avant les dragons pour arriver la première."
+     }
+    ],
+    "tips": {
+     "Orianna": [
+      "Reste hors de portée de son Q.",
+      "Second souffle pour tenir son poke.",
+      "Échange sur ses recharges."
+     ],
+     "Viktor": [
+      "Fais sortir son Q-W puis réponds avec le E.",
+      "Achète défensif si elle appelle les ganks.",
+      "Prends l'avantage au 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Viktor wins level 1 and level 6, Orianna takes over around first item. A skill matchup where each side trades on the other's cooldowns.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Viktor",
+      "text": "Viktor is favoured. Orianna stays out of his Q range."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Viktor baits Orianna's Q-W as he walks up to farm, then answers with E."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Viktor",
+      "text": "Viktor retakes the edge. Orianna sets up her jungler's ganks with her ultimate."
+     },
+     {
+      "at": "First item",
+      "fav": "Orianna",
+      "text": "Orianna pulls ahead around first item."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Even. Orianna shoves mid before drakes to arrive first."
+     }
+    ],
+    "tips": {
+     "Orianna": [
+      "Stay out of his Q range.",
+      "Second Wind to handle his poke.",
+      "Trade on his cooldowns."
+     ],
+     "Viktor": [
+      "Bait her Q-W, then answer with E.",
+      "Build defensively if she keeps calling ganks.",
+      "Take your edge at 6."
+     ]
+    }
+   }
+  },
+  "Akali|Galio": {
+   "fr": {
+    "lead": "Akali ne trouve pas de solo kill contre le W anti-magie de Galio et les kills restent égaux. Elle prend l'or, mais Galio gagne la fin de partie avec ses ultimes sur les engages.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Akali maltraite Galio avant son premier retour."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Le W de Galio réduit fortement les dégâts d'Akali."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Galio suit chaque engage allié avec son ultime, Akali pousse pour que ses roams lui coûtent des sbires."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": null,
+      "text": "Toujours égal en kills, Akali creuse l'or."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Galio",
+      "text": "Galio passe favori en fin de partie."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Pousse pour punir ses roams.",
+      "Ne cherche pas le solo kill, joue les combats d'équipe.",
+      "Maltraite-le avant son premier retour."
+     ],
+     "Galio": [
+      "Ton W coupe son burst.",
+      "Ultime sur chaque engage allié.",
+      "Survis jusqu'à ton premier retour."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Akali can't find solo kills through Galio's magic-damage W, so kills stay even. She takes the gold, but Galio wins the late game by ulting onto engages.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Akali bullies Galio before his first back."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Galio's W cuts most of Akali's damage."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Galio follows every ally engage with his ultimate, and Akali shoves so his roams cost minions."
+     },
+     {
+      "at": "Level 11",
+      "fav": null,
+      "text": "Kills still even, Akali builds a gold lead."
+     },
+     {
+      "at": "Late game",
+      "fav": "Galio",
+      "text": "Galio becomes the favourite late."
+     }
+    ],
+    "tips": {
+     "Akali": [
+      "Shove to punish his roams.",
+      "Don't hunt solo kills, play teamfights.",
+      "Bully him before his first back."
+     ],
+     "Galio": [
+      "Your W blunts her burst.",
+      "Ult onto every ally engage.",
+      "Survive to your first back."
+     ]
+    }
+   }
+  },
+  "Malzahar|Yasuo": {
+   "fr": {
+    "lead": "Yasuo gagne le début facilement, puis l'ultime de Malzahar renverse le duel après le 6. Malzahar prend la majorité des kills à partir du niveau 9.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Yasuo",
+      "text": "Yasuo est favori. Il esquive le Q de Malzahar avec son E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Yasuo",
+      "text": "Yasuo reste devant et nettoie les Voidlings pour que le E ne se propage pas."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Le mur de vent ne bloque pas l'ultime ciblé de Malzahar."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Malzahar",
+      "text": "Malzahar passe devant. Yasuo achète la Ceinture-dague de mercure."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Malzahar",
+      "text": "Malzahar finit favori."
+     }
+    ],
+    "tips": {
+     "Malzahar": [
+      "Survis au début, ton tour vient après le 6.",
+      "Garde ton bouclier passif intact.",
+      "Pousse avec tes Voidlings."
+     ],
+     "Yasuo": [
+      "Abuse de lui avant le 6.",
+      "Casse son bouclier passif avant d'engager.",
+      "Ceinture-dague de mercure tôt."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Yasuo wins the early lane easily, then Malzahar's ultimate flips it after 6. Malzahar takes most kills from level 9.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Yasuo",
+      "text": "Yasuo is favoured. He dodges Malzahar's Q with E."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Yasuo",
+      "text": "Yasuo stays ahead and clears Voidlings so E doesn't spread."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Wind Wall doesn't block Malzahar's targeted ultimate."
+     },
+     {
+      "at": "First item",
+      "fav": "Malzahar",
+      "text": "Malzahar pulls ahead. Yasuo buys Mercurial Scimitar."
+     },
+     {
+      "at": "Late game",
+      "fav": "Malzahar",
+      "text": "Malzahar ends favoured."
+     }
+    ],
+    "tips": {
+     "Malzahar": [
+      "Survive early, your turn comes after 6.",
+      "Keep your passive shield up.",
+      "Push with your Voidlings."
+     ],
+     "Yasuo": [
+      "Bully him before 6.",
+      "Break his passive shield before engaging.",
+      "Early Mercurial Scimitar."
+     ]
+    }
+   }
+  },
+  "Fizz|Yasuo": {
+   "fr": {
+    "lead": "Fizz gagne chaque palier contre Yasuo et finit avec plus de 400 d'or d'avance. Yasuo doit esquiver le E avec le sien et garder le mur pour le poisson.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Fizz",
+      "text": "Fizz ouvre devant et prend souvent le premier sang."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Fizz",
+      "text": "Fizz reste favori. Yasuo esquive son E avec le sien puis punit pendant la recharge."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Fizz",
+      "text": "Fizz garde la main au 6. Le mur de vent bloque le poisson de l'ultime."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Fizz",
+      "text": "Fizz roam et piège les side lanes, Yasuo pingue chaque disparition."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Fizz",
+      "text": "Fizz finit favori."
+     }
+    ],
+    "tips": {
+     "Fizz": [
+      "Ne lance pas ton ultime dans le mur.",
+      "Garde ton E pour esquiver.",
+      "Roam après le 6."
+     ],
+     "Yasuo": [
+      "Esquive son E avec le tien.",
+      "Mur sur le poisson.",
+      "Bas en vie, recule loin derrière ta tour."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Fizz wins every bracket against Yasuo and ends over 400 gold up. Yasuo has to dodge E with his own and save Wind Wall for the shark.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Fizz",
+      "text": "Fizz opens ahead and often gets first blood."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Fizz",
+      "text": "Fizz stays favoured. Yasuo dodges his E with his own and punishes the cooldown."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Fizz",
+      "text": "Fizz keeps the edge at 6. Wind Wall blocks the ultimate's shark."
+     },
+     {
+      "at": "First item",
+      "fav": "Fizz",
+      "text": "Fizz roams and catches side lanes, Yasuo pings every disappearance."
+     },
+     {
+      "at": "Late game",
+      "fav": "Fizz",
+      "text": "Fizz ends favoured."
+     }
+    ],
+    "tips": {
+     "Fizz": [
+      "Don't throw your ultimate into the wall.",
+      "Keep E to dodge.",
+      "Roam after 6."
+     ],
+     "Yasuo": [
+      "Dodge his E with yours.",
+      "Wall the shark.",
+      "Low on health, back far behind your tower."
+     ]
+    }
+   }
+  },
+  "TwistedFate|Yone": {
+   "fr": {
+    "lead": "TF prend l'or des premières minutes, mais Yone gagne les kills dès le niveau 3 et ne les lâche plus. Yone rattrape l'or vers 25 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Yone garde son E pour esquiver la carte jaune."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Yone",
+      "text": "Yone passe devant. Il échange court quand TF a gaspillé sa carte."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yone",
+      "text": "Yone reste favori. TF joue prudent car Yone a deux dashes."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Yone",
+      "text": "Yone garde la main au milieu de partie."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Yone",
+      "text": "Yone finit favori en kills."
+     }
+    ],
+    "tips": {
+     "TwistedFate": [
+      "Joue prudent, il a deux dashes.",
+      "Plaque osseuse et poke tôt, puis étourdis avec le W.",
+      "Farme ton or et joue la carte."
+     ],
+     "Yone": [
+      "Garde ton E pour la carte jaune.",
+      "Échange court après sa carte.",
+      "Pousse pour bloquer ses roams."
+     ]
+    }
+   },
+   "en": {
+    "lead": "TF takes the early gold, but Yone wins the kills from level 3 and never lets go. Yone catches up on gold by 25 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Yone keeps E to dodge the gold card."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Yone",
+      "text": "Yone pulls ahead. He trades short once TF has wasted his card."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yone",
+      "text": "Yone stays favoured. TF plays safe because Yone has two dashes."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Yone",
+      "text": "Yone keeps control in mid game."
+     },
+     {
+      "at": "Late game",
+      "fav": "Yone",
+      "text": "Yone ends as the kill favourite."
+     }
+    ],
+    "tips": {
+     "TwistedFate": [
+      "Play safe, he has two dashes.",
+      "Bone Plating and early poke, then stun with W.",
+      "Farm your gold and play the map."
+     ],
+     "Yone": [
+      "Keep E for the gold card.",
+      "Trade short after his card.",
+      "Shove to block his roams."
+     ]
+    }
+   }
+  },
+  "Ahri|Malzahar": {
+   "fr": {
+    "lead": "Ahri écrase Malzahar en début de lane, avec plus de trois kills sur quatre aux niveaux 1-2. L'écart se réduit ensuite sans jamais s'inverser.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Ahri",
+      "text": "Ahri domine. Elle tue les Voidlings avec le Q pour couper la poussée de Malzahar."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Ahri",
+      "text": "Ahri reste très favorite et zone Malzahar."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Ahri",
+      "text": "Ahri charme Malzahar au moment où il lance son ultime."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Ahri",
+      "text": "Ahri reste devant. Malzahar pousse et quitte la lane."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri finit favorite."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Tue les Voidlings avec le Q.",
+      "Charme-le quand il lance son ultime.",
+      "Surveille ses roams après le 6."
+     ],
+     "Malzahar": [
+      "Pousse et quitte la lane.",
+      "Joue les ganks avec ton ultime.",
+      "Garde ton bouclier passif."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Ahri crushes Malzahar early, with over three kills in four at levels 1-2. The gap narrows later but never flips.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Ahri",
+      "text": "Ahri dominates. She clears Voidlings with Q to cut Malzahar's push."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Ahri",
+      "text": "Ahri stays heavily favoured and zones Malzahar."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Ahri",
+      "text": "Ahri Charms Malzahar as he casts his ultimate."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Ahri",
+      "text": "Ahri stays ahead. Malzahar shoves and leaves lane."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri ends favoured."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Clear Voidlings with Q.",
+      "Charm him as he ults.",
+      "Track his roams after 6."
+     ],
+     "Malzahar": [
+      "Shove and leave lane.",
+      "Play ganks with your ultimate.",
+      "Keep your passive shield up."
+     ]
+    }
+   }
+  },
+  "Galio|Yone": {
+   "fr": {
+    "lead": "Galio gagne les deux premiers niveaux, puis Yone prend la lane au 6 et finit avec plus de 1300 d'or d'avance à 25 minutes.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Galio",
+      "text": "Galio est favori. Yone esquive son Q et son E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Yone entre après le dash de Galio."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Yone",
+      "text": "Yone passe devant avec son ultime."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Yone",
+      "text": "Yone garde la main après son premier objet."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Yone",
+      "text": "Yone finit favori en kills et en or."
+     }
+    ],
+    "tips": {
+     "Galio": [
+      "Prends l'avantage aux niveaux 1-2.",
+      "Ultime sur les engages alliés.",
+      "Ton W réduit les dégâts magiques de Yone."
+     ],
+     "Yone": [
+      "Esquive son Q et son E.",
+      "Entre après son dash.",
+      "Joue ton ultime au 6."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Galio wins the first two levels, then Yone takes the lane at 6 and ends over 1300 gold up at 25 minutes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Galio",
+      "text": "Galio is favoured. Yone dodges his Q and E."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Yone engages after Galio's dash."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Yone",
+      "text": "Yone pulls ahead with his ultimate."
+     },
+     {
+      "at": "First item",
+      "fav": "Yone",
+      "text": "Yone holds control after his first item."
+     },
+     {
+      "at": "Late game",
+      "fav": "Yone",
+      "text": "Yone ends ahead on both kills and gold."
+     }
+    ],
+    "tips": {
+     "Galio": [
+      "Take the edge at levels 1-2.",
+      "Ult onto ally engages.",
+      "Your W cuts Yone's magic damage."
+     ],
+     "Yone": [
+      "Dodge his Q and E.",
+      "Engage after his dash.",
+      "Use your ultimate at 6."
+     ]
+    }
+   }
+  },
+  "Lissandra|Yasuo": {
+   "fr": {
+    "lead": "Lissandra mène en kills presque toute la partie face à Yasuo. Le niveau 6 est le seul moment égal, quand Yasuo tient mieux avec son ultime.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Lissandra",
+      "text": "Lissandra ouvre devant. Yasuo met le mur sur son Q et son E."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Lissandra",
+      "text": "Lissandra reste favorite."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Yasuo prend Purge contre l'ultime de Lissandra."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Lissandra",
+      "text": "Lissandra reprend l'avantage et gank avec son jungler."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Lissandra",
+      "text": "Lissandra finit favorite."
+     }
+    ],
+    "tips": {
+     "Lissandra": [
+      "Ton E est ta seule fuite.",
+      "Gank avec ton jungler.",
+      "Garde ton ultime pour le verrouiller."
+     ],
+     "Yasuo": [
+      "Purge contre son ultime.",
+      "Mur sur son Q et son E.",
+      "Échange avec prudence tant que le jungler n'est pas localisé."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lissandra leads on kills against Yasuo almost all game. Level 6 is the only even stretch, when Yasuo holds better with his ultimate.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Lissandra",
+      "text": "Lissandra opens ahead. Yasuo walls her Q and E."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Lissandra",
+      "text": "Lissandra stays favoured."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Yasuo takes Cleanse against Lissandra's ultimate."
+     },
+     {
+      "at": "First item",
+      "fav": "Lissandra",
+      "text": "Lissandra retakes the edge and ganks with her jungler."
+     },
+     {
+      "at": "Late game",
+      "fav": "Lissandra",
+      "text": "Lissandra ends favoured."
+     }
+    ],
+    "tips": {
+     "Lissandra": [
+      "Your E is your only escape.",
+      "Gank with your jungler.",
+      "Save your ultimate to lock him down."
+     ],
+     "Yasuo": [
+      "Cleanse against her ultimate.",
+      "Wall her Q and E.",
+      "Trade carefully until the jungler is located."
+     ]
+    }
+   }
+  },
+  "Galio|Sylas": {
+   "fr": {
+    "lead": "Pour Sylas c'est un match de farm : Galio est presque impossible à tuer. Les kills restent égaux jusqu'au niveau 10, puis Galio prend la main.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Sylas farme."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. La Plaque osseuse et l'anti-soin de Galio aggravent le duel pour Sylas."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Sylas vole l'ultime de Galio pour rejoindre un allié n'importe où."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Galio",
+      "text": "Galio passe devant."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Galio",
+      "text": "Galio finit favori."
+     }
+    ],
+    "tips": {
+     "Galio": [
+      "Ton W et ta Plaque osseuse le rendent inoffensif.",
+      "Ultime sur chaque engage allié.",
+      "Joue la fin de partie."
+     ],
+     "Sylas": [
+      "Farme, c'est un match de farm.",
+      "Consomme sa plaque avec Q avant d'engager.",
+      "Vole son ultime pour rejoindre les combats."
+     ]
+    }
+   },
+   "en": {
+    "lead": "For Sylas this is a farm lane, as Galio is nearly unkillable. Kills stay even until level 10, then Galio takes over.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Sylas farms."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Galio's Bone Plating and anti-heal make it worse for Sylas."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Sylas steals Galio's ultimate to join an ally anywhere."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Galio",
+      "text": "Galio pulls ahead."
+     },
+     {
+      "at": "Late game",
+      "fav": "Galio",
+      "text": "Galio ends favoured."
+     }
+    ],
+    "tips": {
+     "Galio": [
+      "Your W and Bone Plating make him harmless.",
+      "Ult onto every ally engage.",
+      "Play for late game."
+     ],
+     "Sylas": [
+      "Farm, it's a farm lane.",
+      "Pop his plating with Q before you engage.",
+      "Steal his ultimate to join fights."
+     ]
+    }
+   }
+  },
+  "Lissandra|Zed": {
+   "fr": {
+    "lead": "Lissandra gagne les niveaux 1-2, puis Zed prend la main dès le 3 malgré l'ultime qu'elle lance sur elle-même.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Lissandra",
+      "text": "Lissandra est favorite. Zed ne s'aligne pas avec la vague, où son Q s'allonge."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Zed",
+      "text": "Zed passe devant."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Zed",
+      "text": "Zed garde la main. Lissandra lance l'ultime sur elle-même et Purge annule le sien."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Zed",
+      "text": "Zed reste favori."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Les kills s'équilibrent en fin de partie."
+     }
+    ],
+    "tips": {
+     "Lissandra": [
+      "Prends l'avantage aux niveaux 1-2.",
+      "Ultime sur toi pour survivre.",
+      "Gank avec ton jungler."
+     ],
+     "Zed": [
+      "Purge et bottes de Mercure.",
+      "Ne t'aligne pas avec la vague.",
+      "Hydre pour nettoyer."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Lissandra wins levels 1-2, then Zed takes over from 3 despite the ultimate she casts on herself.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Lissandra",
+      "text": "Lissandra is favoured. Zed doesn't line up with the wave, where her Q extends."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Zed",
+      "text": "Zed pulls ahead."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Zed",
+      "text": "Zed stays in control. Lissandra ults herself and Cleanse removes hers."
+     },
+     {
+      "at": "First item",
+      "fav": "Zed",
+      "text": "Zed stays favoured."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out late."
+     }
+    ],
+    "tips": {
+     "Lissandra": [
+      "Take the edge at levels 1-2.",
+      "Ult yourself to survive.",
+      "Gank with your jungler."
+     ],
+     "Zed": [
+      "Cleanse and Mercury's Treads.",
+      "Don't line up with the wave.",
+      "Hydra for waveclear."
+     ]
+    }
+   }
+  },
+  "Ahri|Orianna": {
+   "fr": {
+    "lead": "Rien ne bouge en kills avant le niveau 11, puis Ahri prend l'ascendant. Orianna garde une petite avance d'or et joue la priorité pour ses dragons.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": null,
+      "text": "Égal. Ahri joue du côté opposé à la balle."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Orianna se place sur le côté de la vague pour qu'Ahri choisisse entre pousser et échanger."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Ahri nettoie la vague d'un coup puis joue en rivière ou dans le brouillard."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Ahri",
+      "text": "Ahri passe devant."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Ahri",
+      "text": "Ahri finit favorite."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Joue loin de la balle.",
+      "Prépare les ganks et roam pour les dragons.",
+      "Après le 6, nettoie la vague puis va en rivière."
+     ],
+     "Orianna": [
+      "Comète et W maximisé.",
+      "Place-toi sur le côté de la vague.",
+      "Pousse mid avant les dragons."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Nothing moves on kills before level 11, then Ahri takes over. Orianna keeps a small gold lead and plays priority for drakes.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": null,
+      "text": "Even. Ahri plays on the side away from the ball."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Orianna stands beside the wave so Ahri must choose between pushing and trading."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Ahri clears the wave in one go, then plays in the river or fog."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Ahri",
+      "text": "Ahri pulls ahead."
+     },
+     {
+      "at": "Late game",
+      "fav": "Ahri",
+      "text": "Ahri ends favoured."
+     }
+    ],
+    "tips": {
+     "Ahri": [
+      "Play away from the ball.",
+      "Set up ganks and roam for drakes.",
+      "After 6, clear the wave, then go river."
+     ],
+     "Orianna": [
+      "Comet and max W.",
+      "Stand beside the wave.",
+      "Shove mid before drakes."
+     ]
+    }
+   }
+  },
+  "Syndra|Yone": {
+   "fr": {
+    "lead": "Syndra gagne l'ouverture, Yone la rattrape autour du premier objet, puis Syndra reprend la fin de partie. Tout tourne autour du E de Syndra.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Syndra",
+      "text": "Syndra est favorite. Yone ne lance jamais son E tant que le sien est prêt."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": null,
+      "text": "Égal. Yone farme, esquive son Q et encaisse avec le W."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": null,
+      "text": "Égal. Syndra garde son E pour se défendre."
+     },
+     {
+      "at": "Premier objet",
+      "fav": "Yone",
+      "text": "Yone passe devant autour du premier objet."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": "Syndra",
+      "text": "Syndra reprend la majorité des kills."
+     }
+    ],
+    "tips": {
+     "Syndra": [
+      "Garde ton E pour te défendre.",
+      "Prends l'avantage aux niveaux 1-2.",
+      "Méfie-toi de son pic au premier objet."
+     ],
+     "Yone": [
+      "Pas de E tant que le sien est prêt.",
+      "Farme et encaisse avec le W.",
+      "Joue ton pic au premier objet."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Syndra wins the opening, Yone catches up around first item, then Syndra retakes the late game. It all revolves around Syndra's E.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Syndra",
+      "text": "Syndra is favoured. Yone never uses E while hers is up."
+     },
+     {
+      "at": "Level 3",
+      "fav": null,
+      "text": "Even. Yone farms, dodges her Q and absorbs with W."
+     },
+     {
+      "at": "Level 6",
+      "fav": null,
+      "text": "Even. Syndra keeps E for self-defence."
+     },
+     {
+      "at": "First item",
+      "fav": "Yone",
+      "text": "Yone pulls ahead around first item."
+     },
+     {
+      "at": "Late game",
+      "fav": "Syndra",
+      "text": "Syndra retakes most kills."
+     }
+    ],
+    "tips": {
+     "Syndra": [
+      "Keep E for self-defence.",
+      "Take the edge at levels 1-2.",
+      "Respect his first item spike."
+     ],
+     "Yone": [
+      "No E while hers is up.",
+      "Farm and absorb with W.",
+      "Play your first item spike."
+     ]
+    }
+   }
+  },
+  "Sylas|Syndra": {
+   "fr": {
+    "lead": "Sylas domine Syndra jusqu'au niveau 13 et prend le premier sang deux fois sur trois. Il fait sortir son E avant d'engager, et un Saut éclair brûlé l'invite à geler la vague.",
+    "steps": [
+     {
+      "at": "Niveaux 1-2",
+      "fav": "Sylas",
+      "text": "Sylas domine. Syndra le poke pour empêcher son all-in."
+     },
+     {
+      "at": "Niveau 3",
+      "fav": "Sylas",
+      "text": "Sylas reste devant. Il fait sortir le E de Syndra avant d'engager."
+     },
+     {
+      "at": "Niveau 6",
+      "fav": "Sylas",
+      "text": "Sylas garde la main. Si Syndra brûle son Saut éclair, il gèle la vague et appelle son jungler."
+     },
+     {
+      "at": "Niveau 11",
+      "fav": "Sylas",
+      "text": "Sylas reste favori."
+     },
+     {
+      "at": "Fin de partie",
+      "fav": null,
+      "text": "Les kills s'équilibrent et Syndra rattrape l'or vers 25 minutes."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Fais sortir son E avant d'engager.",
+      "Gèle la vague si elle brûle son Saut éclair.",
+      "Prends Électrocution."
+     ],
+     "Syndra": [
+      "Poke-le aux niveaux 1-3.",
+      "Ne rate pas ton E-Q.",
+      "Joue la fin de partie."
+     ]
+    }
+   },
+   "en": {
+    "lead": "Sylas dominates Syndra up to level 13 and draws first blood two games in three. He baits her E before engaging, and a burned Flash is his cue to freeze.",
+    "steps": [
+     {
+      "at": "Levels 1-2",
+      "fav": "Sylas",
+      "text": "Sylas dominates. Syndra pokes to stop his all-in."
+     },
+     {
+      "at": "Level 3",
+      "fav": "Sylas",
+      "text": "Sylas stays ahead. He baits Syndra's E before engaging."
+     },
+     {
+      "at": "Level 6",
+      "fav": "Sylas",
+      "text": "Sylas holds control. If Syndra burns Flash, he freezes and calls his jungler."
+     },
+     {
+      "at": "Level 11",
+      "fav": "Sylas",
+      "text": "Sylas stays favoured."
+     },
+     {
+      "at": "Late game",
+      "fav": null,
+      "text": "Kills even out and Syndra catches up on gold around 25 minutes."
+     }
+    ],
+    "tips": {
+     "Sylas": [
+      "Bait her E before engaging.",
+      "Freeze if she burns Flash.",
+      "Take Electrocute."
+     ],
+     "Syndra": [
+      "Poke him at levels 1-3.",
+      "Don't miss your E-Q.",
+      "Play for late game."
+     ]
+    }
+   }
+  }
+ }
+}

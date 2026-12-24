@@ -23,6 +23,17 @@ et en tire ses propres statistiques : builds par rôle, runes, ordre des compét
 ## Collector
 Programme à part qui lit les parties en continu et remplit `donnees/stats.json`. Le site et l'appli se mettent à jour tout seuls à partir de ces données.
 
+### Fiabilité (dossier `scripts/`, PowerShell, sans droits admin sauf le tunnel)
+- `collector-task.ps1` : crée la tâche planifiée « ATMapp Collector » (ouverture de session, sans fenêtre, relancé 1 min
+  après un plantage). `-Start` la lance, `-Unregister` la supprime. Mettre à jour l'exe : `-Update` (arrêt propre, copie
+  de `src-tauri\target\release\atm-app.exe` ou de `-From <exe>`, relance). Sans la tâche, `Collector.vbs` marche comme avant.
+- `backup-stats.ps1` : copie `donnees\stats.json` en `stats-AAAAMMJJ-HHmm.json.gz` dans `%USERPROFILE%\ATMapp-backups`
+  (`-Dest` pour changer), vérifiée par SHA-256 ; garde 7 jours + 4 semaines ; journal `backup.log`. `-Register` : tous les jours à 4 h.
+- `restore-test.ps1` : décompresse la dernière sauvegarde dans un dossier temporaire et vérifie qu'elle se lit (Python).
+- `stale-alert.ps1` : notification Windows si `stats.json` n'a pas bougé depuis 24 h ou le Collector depuis 30 min. `-Register` : toutes les heures.
+- `cloudflared-service.md` : passer le tunnel `atmapp` en service Windows (invite administrateur).
+- Les journaux `collector.log` et `atmapp.log` passent en `.1` puis `.2` au-delà de 5 Mo.
+
 ## Lancer (Windows)
 - `ATMapp.bat` : compile si besoin et lance l'appli (site intégré sur le port 7777). Journal dans `build-log.txt`.
 - `Collector.vbs` : lance Collector sans fenêtre (icône près de l'horloge).

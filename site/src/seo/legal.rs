@@ -39,9 +39,9 @@ fn last_update() -> String {
 fn tos_sections() -> Vec<(&'static str, Vec<String>)> {
     if crate::i18n::en() {
         return vec![
-            ("The service", vec!["ATMapp is a free League of Legends stats website and app: player profiles, match history, tier list, builds, matchups and an in-game overlay.".into(), "Access is free. No feature is paid and the site offers no betting or gambling.".into()]),
+            ("The service", vec!["ATMapp is a free League of Legends stats website: player profiles, match history, tier list, builds and matchups. A Windows app with an in-game overlay is coming soon.".into(), "Access is free. No feature is paid and the site offers no betting or gambling.".into()]),
             ("Game data", vec!["Stats come from the official Riot Games API and the Data Dragon files. They are calculated automatically and may contain errors or delays.".into(), "Players whose profile is hidden by the game (streamer mode, hidden names in champion select) are neither identified nor analyzed.".into()]),
-            ("Game rules", vec!["The in-game overlay only shows information already available to the player: it doesn't track enemy cooldowns, doesn't send alerts that dictate an action and doesn't modify the game.".into(), "ATMapp only reads interfaces published by Riot (Riot API, client API and Live Client Data API).".into()]),
+            ("Game rules", vec!["The in-game overlay of the upcoming app will only show information already available to the player: it won't track enemy cooldowns, won't send alerts that dictate an action and won't modify the game.".into(), "ATMapp only reads interfaces published by Riot (Riot API, client API and Live Client Data API).".into()]),
             ("Use", vec!["You agree not to overload the service (mass automated requests), not to try to bypass its protections and not to use it to harass a player.".into(), "The service may change, be interrupted or remove features at any time, in particular to remain compliant with Riot Games' rules.".into()]),
             ("Liability", vec!["ATMapp is provided as is. We don't guarantee the accuracy of the stats or the availability of the service, and we are not responsible for decisions made based on this information.".into()]),
             ("Riot Games", vec![riot_notice().into()]),
@@ -49,9 +49,9 @@ fn tos_sections() -> Vec<(&'static str, Vec<String>)> {
         ];
     }
     vec![
-        ("Le service", vec!["ATMapp est un site et une application gratuits de statistiques pour League of Legends : profils de joueurs, historique des parties, tier list, builds, matchups et overlay en jeu.".into(), "L'accès est gratuit. Aucune fonction n'est payante et le site ne propose ni pari ni jeu d'argent.".into()]),
+        ("Le service", vec!["ATMapp est un site gratuit de statistiques pour League of Legends : profils de joueurs, historique des parties, tier list, builds et matchups. Une application pour Windows avec overlay en jeu sera bientôt disponible.".into(), "L'accès est gratuit. Aucune fonction n'est payante et le site ne propose ni pari ni jeu d'argent.".into()]),
         ("Données de jeu", vec!["Les statistiques viennent de l'API officielle de Riot Games et des fichiers Data Dragon. Elles sont calculées automatiquement et peuvent contenir des erreurs ou des retards.".into(), "Les joueurs dont le profil est masqué par le jeu (mode streamer, pseudos cachés en sélection des champions) ne sont ni identifiés ni analysés.".into()]),
-        ("Règles de jeu", vec!["L'overlay en jeu n'affiche que des informations déjà disponibles pour le joueur : il ne suit pas les temps de recharge adverses, n'envoie pas d'alertes qui dictent une action et ne modifie pas le jeu.".into(), "ATMapp ne lit que les interfaces publiées par Riot (API Riot, API du client et API Live Client Data).".into()]),
+        ("Règles de jeu", vec!["L'overlay en jeu de l'application à venir n'affichera que des informations déjà disponibles pour le joueur : il ne suivra pas les temps de recharge adverses, n'enverra pas d'alertes qui dictent une action et ne modifiera pas le jeu.".into(), "ATMapp ne lit que les interfaces publiées par Riot (API Riot, API du client et API Live Client Data).".into()]),
         ("Utilisation", vec!["Vous vous engagez à ne pas surcharger le service (requêtes automatisées en masse), à ne pas tenter de contourner ses protections et à ne pas l'utiliser pour harceler un joueur.".into(), "Le service peut évoluer, être interrompu ou supprimer des fonctions à tout moment, notamment pour rester conforme aux règles de Riot Games.".into()]),
         ("Responsabilité", vec!["ATMapp est fourni tel quel. Nous ne garantissons pas l'exactitude des statistiques ni la disponibilité du service, et ne sommes pas responsables des décisions prises à partir de ces informations.".into()]),
         ("Riot Games", vec![riot_notice().into()]),
@@ -116,7 +116,7 @@ const STORAGE_EN: [(&str, &str); 8] = [
 fn privacy_after() -> Vec<(&'static str, Vec<String>)> {
     if crate::i18n::en() {
         return vec![
-            ("Windows app", vec!["The app reads the League client and the game in progress on your PC (APIs published by Riot) to show champion select and the overlay. This data stays on your computer.".into(), "Video recordings of your games, if enabled, are kept only on your PC.".into()]),
+            ("Windows app (coming soon)", vec!["Once available, the app will read the League client and the game in progress on your PC (APIs published by Riot) to show champion select and the overlay. This data will stay on your computer.".into(), "Video recordings of your games, if enabled, will be kept only on your PC.".into()]),
             ("Your rights", vec![
                 format!("You can request access to, or deletion of, the data linked to your Riot ID (cached profile, directory entry) by writing to {MAIL}. The data becomes visible again if someone searches for your profile again, since it is public at Riot Games."),
                 "Local storage can be cleared from your browser settings. You can also file a complaint with the CNIL.".into(),
@@ -125,7 +125,7 @@ fn privacy_after() -> Vec<(&'static str, Vec<String>)> {
         ];
     }
     vec![
-        ("Application pour Windows", vec!["L'application lit le client League et la partie en cours sur votre PC (API publiées par Riot) pour afficher la sélection des champions et l'overlay. Ces données restent sur votre ordinateur.".into(), "Les enregistrements vidéo de vos parties, s'ils sont activés, sont gardés uniquement sur votre PC.".into()]),
+        ("Application pour Windows (bientôt disponible)", vec!["Une fois disponible, l'application lira le client League et la partie en cours sur votre PC (API publiées par Riot) pour afficher la sélection des champions et l'overlay. Ces données resteront sur votre ordinateur.".into(), "Les enregistrements vidéo de vos parties, s'ils sont activés, seront gardés uniquement sur votre PC.".into()]),
         ("Vos droits", vec![
             format!("Vous pouvez demander l'accès aux données liées à votre Riot ID ou leur suppression (profil mis en cache, entrée de l'annuaire) en écrivant à {MAIL}. Les données redeviennent visibles si quelqu'un recherche à nouveau votre profil, puisqu'elles sont publiques chez Riot Games."),
             "Le stockage local s'efface depuis les réglages de votre navigateur. Vous pouvez aussi adresser une réclamation à la CNIL.".into(),
@@ -135,14 +135,14 @@ fn privacy_after() -> Vec<(&'static str, Vec<String>)> {
 }
 fn tos_answer() -> &'static str {
     t(
-        "ATMapp est gratuit, sans pari ni fonction payante. Les statistiques viennent de l'API officielle de Riot Games et l'overlay n'affiche que ce que le joueur peut déjà voir.",
-        "ATMapp is free, with no betting and no paid features. Stats come from the official Riot Games API, and the overlay only shows what the player can already see.",
+        "ATMapp est gratuit, sans pari ni fonction payante. Les statistiques viennent de l'API officielle de Riot Games et l'overlay de l'appli Windows, bientôt disponible, n'affichera que ce que le joueur peut déjà voir.",
+        "ATMapp is free, with no betting and no paid features. Stats come from the official Riot Games API, and the overlay of the Windows app, coming soon, will only show what the player can already see.",
     )
 }
 fn tos_desc() -> &'static str {
     t(
-        "Règles d'utilisation d'ATMapp, site et appli gratuits de statistiques League of Legends : service, données Riot, overlay en jeu, usage et responsabilité.",
-        "Terms of use for ATMapp, the free League of Legends stats site and app: service, Riot data, in-game overlay, use and liability.",
+        "Règles d'utilisation d'ATMapp, site gratuit de statistiques League of Legends : service, données Riot, overlay en jeu, usage et responsabilité.",
+        "Terms of use for ATMapp, the free League of Legends stats site (Windows app coming soon): service, Riot data, in-game overlay, use and liability.",
     )
 }
 fn privacy_answer() -> &'static str {
@@ -243,11 +243,11 @@ fn about_h_who() -> &'static str {
     t("Qui publie ATMapp", "Who publishes ATMapp")
 }
 fn about_who(first: &str) -> String {
-    let since = if first.is_empty() { String::new() } else { l!(" La collecte des parties a commencé au patch {}.", " Game collection started in patch {}.", esc(first)) };
+    let since = if first.is_empty() { String::new() } else { l!(" La collecte des parties a commencé au patch {}.",  " Game collection started in patch {}.", esc(&crate::tier::patch_label(first))) };
     let ed = editeur();
     l!(
-        "<p>Le site est édité par {ed}, qui écrit et maintient trois choses : le collecteur qui lit les parties dans l'API de Riot Games, les calculs de ce site, et une application pour Windows qui affiche les mêmes chiffres pendant la partie.{since} L'éditeur, l'hébergeur et le contact sont détaillés dans les <a href=\"/mentions-legales\">mentions légales</a>.</p>",
-        "<p>The site is published by {ed}, who writes and maintains three things: the collector that reads games from the Riot Games API, this site's calculations, and a Windows app that shows the same numbers during the game.{since} The publisher, the host and the contact are detailed in the <a href=\"/mentions-legales\">legal notice</a>.</p>"
+        "<p>Le site est édité par {ed}, qui écrit et maintient trois choses : le collecteur qui lit les parties dans l'API de Riot Games, les calculs de ce site, et une application pour Windows, bientôt disponible, qui affichera les mêmes chiffres pendant la partie.{since} L'éditeur, l'hébergeur et le contact sont détaillés dans les <a href=\"/mentions-legales\">mentions légales</a>.</p>",
+        "<p>The site is published by {ed}, who writes and maintains three things: the collector that reads games from the Riot Games API, this site's calculations, and a Windows app, coming soon, that will show the same numbers during the game.{since} The publisher, the host and the contact are detailed in the <a href=\"/mentions-legales\">legal notice</a>.</p>"
     )
 }
 fn about_h_collect() -> &'static str {
@@ -276,19 +276,20 @@ fn about_calc(min_g: f64, sc: &Value) -> String {
         l!(
             "<p>Limite à connaître : les chiffres cumulent les patchs {} à {}, une période où des objets et des runes ont changé. Un build ancien pèse donc encore dans les moyennes.</p>",
             "<p>One limit to keep in mind: the numbers combine patches {} to {}, a period in which items and runes changed. An old build still weighs on the averages.</p>",
-            esc(s(&sc["from"])),
-            esc(s(&sc["patch"]))
+            pn(&sc["from"]),
+            pn(&sc["patch"])
         )
     } else {
         String::new()
     };
     l!(
         "<p>Le tier d'un champion vient d'un score par poste : taux de victoire lissé par 150 parties fictives à 50 %, plus un bonus de popularité proportionnel au logarithme du pickrate. Un champion entre dans un poste à partir de {} parties à ce poste, et n'est cité en tête du poste qu'à partir de {} % de pickrate. Les 6 % premiers sont S+, jusqu'à 18 % S, puis A, B, C et D. Le détail est sur la <a href=\"/tierlist\">tier list</a>.</p>\
-         <p>Le build d'un champion vient des parties jouées à son poste dès qu'il y en a 80, sinon de toutes ses parties. Les matchups comparent deux champions face à face dans la même voie, avec l'écart d'or et de niveau à 5, 10, 15, 20 et 25 minutes. Un duel n'est mis en avant qu'au-delà de 1 000 parties.</p>{limit}",
+         <p>Le build d'un champion vient des parties jouées à son poste dès qu'il y en a 80, sinon de toutes ses parties. Les matchups comparent deux champions face à face dans la même voie, avec l'écart d'or et de niveau à 5, 10, 15, 20 et 25 minutes. Un duel n'est listé qu'à partir de {} parties sur les deux derniers patchs, avec sa marge d'erreur.</p>{limit}",
         "<p>A champion's tier comes from a score per role: win rate smoothed by 150 virtual games at 50%, plus a popularity bonus proportional to the log of pick rate. A champion enters a role from {} games in that role, and is only listed at the top of the role from {}% pick rate. The top 6% are S+, up to 18% S, then A, B, C and D. The details are on the <a href=\"/tierlist\">tier list</a>.</p>\
-         <p>A champion's build comes from games played in its role once there are 80 of them, otherwise from all of its games. Matchups compare two champions head to head in the same lane, with the gold and level difference at 5, 10, 15, 20 and 25 minutes. A duel is only highlighted beyond 1,000 games.</p>{limit}",
+         <p>A champion's build comes from games played in its role once there are 80 of them, otherwise from all of its games. Matchups compare two champions head to head in the same lane, with the gold and level difference at 5, 10, 15, 20 and 25 minutes. A matchup is only listed from {} games over the last two patches, with its margin of error.</p>{limit}",
         int(min_g),
-        super::tierlist::HEAD_PR
+        super::tierlist::HEAD_PR,
+        int(super::matchup::MU_MIN)
     )
 }
 fn about_h_fresh() -> &'static str {
@@ -296,14 +297,14 @@ fn about_h_fresh() -> &'static str {
 }
 const ABOUT_SOURCES: [(&str, &str, &str); 5] = [
     ("Tier list, builds, matchups", "Parties classées collectées via l'API Riot", "Recalculés à chaque ajout de parties"),
-    ("Classement Challenger et Grand Maître", "API Riot (league-v4)", "Toutes les 30 minutes"),
+    ("Classement Challenger et Grand Maître", "API Riot (league-v4)", "Relu toutes les 30 minutes, la page donne la date de la dernière lecture"),
     ("Profil d'un joueur", "API Riot", "À l'ouverture du profil"),
     ("Effectifs des équipes pros", "Effectifs publics des ligues", "Toutes les 24 heures"),
     ("Noms et images des champions, objets, runes", "Data Dragon de Riot Games", "À chaque patch"),
 ];
 const ABOUT_SOURCES_EN: [(&str, &str, &str); 5] = [
     ("Tier list, builds, matchups", "Ranked games collected through the Riot API", "Recalculated whenever games are added"),
-    ("Challenger and Grandmaster ladder", "Riot API (league-v4)", "Every 30 minutes"),
+    ("Challenger and Grandmaster ladder", "Riot API (league-v4)", "Read again every 30 minutes; the page gives the date of the last read"),
     ("Player profile", "Riot API", "When the profile is opened"),
     ("Pro team rosters", "Public league rosters", "Every 24 hours"),
     ("Champion, item and rune names and images", "Riot Games Data Dragon", "Every patch"),
@@ -411,6 +412,27 @@ fn legal_links() -> &'static str {
     )
 }
 
+/// bandeau des pages fixes (refonte-pages.css .rf-hero) : chaque H2 recoit une ancre et le sommaire, en puces,
+/// va dans le bandeau sous la reponse courte ; meme gabarit pour les cinq pages
+fn hero(m: &mut Meta) {
+    let (mut out, mut toc, mut rest, mut i) = (String::new(), String::new(), m.body.as_str(), 0);
+    while let Some(a) = rest.find("<h2>") {
+        let Some(b) = rest[a..].find("</h2>").map(|x| a + x) else { break };
+        i += 1;
+        let title = &rest[a + 4..b];
+        out.push_str(&format!("{}<h2 id=\"s{i}\">{title}</h2>", &rest[..a]));
+        toc.push_str(&format!("<li><a href=\"#s{i}\">{title}</a></li>"));
+        rest = &rest[b + 5..];
+    }
+    out.push_str(rest);
+    m.body = out;
+    if !toc.is_empty() {
+        m.aside = format!("<ul class=\"rf-toc\" aria-label=\"{}\">{toc}</ul>", t("Sommaire", "Contents"));
+    }
+    m.hero = true;
+    m.amb = rf_splash("Ryze");
+}
+
 pub async fn legal(State(app): St, h: HeaderMap, uri: axum::http::Uri) -> Response {
     let tos = uri.path().starts_with("/conditions");
     let mut b = String::new();
@@ -432,6 +454,7 @@ pub async fn legal(State(app): St, h: HeaderMap, uri: axum::http::Uri) -> Respon
     m.fresh = last_update();
     m.crumbs = vec![(h1.into(), path.into())];
     m.body = b;
+    hero(&mut m);
     render(&app, &h, m)
 }
 
@@ -446,6 +469,7 @@ pub async fn mentions(State(app): St, h: HeaderMap) -> Response {
     m.fresh = last_update();
     m.crumbs = vec![(mentions_h1().into(), "/mentions-legales".into())];
     m.body = b;
+    hero(&mut m);
     render(&app, &h, m)
 }
 
@@ -474,6 +498,17 @@ pub async fn about(State(app): St, h: HeaderMap) -> Response {
     m.updated = stamp(&app);
     m.body = b;
     m.page_type = "AboutPage";
+    hero(&mut m);
+    // tuiles : chiffres reels de la page (parties, patchs couverts, serveurs, seuil des matchups)
+    let sc = &t["scope"];
+    let from = if sc["from"].is_string() { pn(&sc["from"]) } else { pn(&sc["first"]) };
+    let mut kp = vec![(String::new(), crate::i18n::t("Parties analysées", "Games analysed").to_string(), int(games))];
+    if !from.is_empty() {
+        kp.push((String::new(), crate::i18n::t("Patchs couverts", "Patches covered").into(), l!("{from} à {}", "{from} to {}", pn(&sc["patch"]))));
+    }
+    kp.push((String::new(), crate::i18n::t("Serveurs principaux", "Main servers").into(), "NA, VN, KR, EUW".into()));
+    kp.push((String::new(), crate::i18n::t("Page de matchup", "Matchup page").into(), l!("dès {} parties", "from {} games", int(super::matchup::MU_MIN))));
+    m.tiles = rf_kpi(&kp);
     render(&app, &h, m)
 }
 
@@ -498,12 +533,21 @@ pub async fn contact(State(app): St, h: HeaderMap) -> Response {
     m.crumbs = vec![("Contact".into(), "/contact".into())];
     m.body = b;
     m.page_type = "ContactPage";
+    hero(&mut m);
     render(&app, &h, m)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sommaire_du_bandeau() {
+        let mut m = Meta::new("/contact", "T", "D");
+        m.body = "<h2>Un</h2><p>a</p><h2>Deux</h2><p>b</p>".into();
+        hero(&mut m);
+        assert_eq!(m.body, "<h2 id=\"s1\">Un</h2><p>a</p><h2 id=\"s2\">Deux</h2><p>b</p>");
+        assert!(m.hero && m.aside.contains("<a href=\"#s1\">Un</a>") && m.aside.contains("<a href=\"#s2\">Deux</a>"));
+    }
     #[test]
     fn legal_en() {
         assert_eq!(mentions_h1(), "Mentions légales");

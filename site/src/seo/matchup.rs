@@ -8,8 +8,10 @@ use super::*;
 use crate::i18n::en;
 use axum::extract::Path;
 
-/// parties minimales pour qu'un matchup soit indexe et dans le sitemap (ledger 2026-12-12)
-pub(crate) const MU_MIN: f64 = 1000.0;
+/// parties de voie minimales, patch actuel + precedent (tier::WINDOW), pour qu'un matchup soit indexe et dans le
+/// sitemap. 16/12/2026 : 1 000 sur un seul patch ne laissait que 3 paires ; a 250 parties, l'intervalle a 95 % fait
+/// environ ±6 points et la page l'ecrit (t_margin).
+pub(crate) const MU_MIN: f64 = 250.0;
 /// au plus tant de matchups indexes, les plus joues (ledger 2026-12-12 : environ 200 pour commencer)
 pub(crate) const INDEX_MAX: usize = 200;
 /// kills minimum dans une tranche de niveaux pour l'afficher dans le tableau
@@ -18,8 +20,6 @@ const DUEL_MIN: f64 = 12.0;
 const DUEL_RULE_MIN: f64 = 100.0;
 /// tranches de niveaux de la phase de voie (au-dela, ce sont des combats d'equipe)
 const LANE_BANDS: [&str; 4] = ["1-2", "3-5", "6-8", "9-10"];
-/// parties minimales pour nommer le pire adversaire d'un champion (meme seuil que les counters)
-const COUNTER_MIN: f64 = MU_MIN;
 /// parties minimales pour conseiller un depart ou un ordre de competences
 const TIP_MIN: f64 = 100.0;
 const ROLE_KEYS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -207,6 +207,15 @@ fn t_answer_en(a: &str, b: &str, role: &str, wr: f64, g: f64, du: &str, gold: &[
     }
     s
 }
+/// marge du winrate (intervalle de Wilson a 95 %) : la taille de l'echantillon dit combien croire le chiffre
+fn t_margin(a: &str, wr: f64, g: f64) -> String {
+    let w = wr * g / 100.0;
+    let (lo, hi) = (crate::tier::wilson_lb(w, g), 100.0 - crate::tier::wilson_lb(g - w, g));
+    if en() {
+        return format!("Over {} games, {a}'s true win rate sits between {} and {} (95% confidence interval).", int(g), pct(lo), pct(hi));
+    }
+    format!("Sur {} parties, le winrate réel {} se situe entre {} et {} (intervalle de confiance à 95 %).", int(g), de_(a), pct(lo), pct(hi))
+}
 /// meme texte, en jungle on parle du debut de partie et pas de la lane
 fn t_answer(a: &str, b: &str, role: &str, wr: f64, g: f64, du: &str, gold: &[(i64, f64, f64)], fb: Option<f64>) -> String {
     jungle(t_answer_raw(a, b, role, wr, g, du, gold, fb), role)
@@ -361,7 +370,7 @@ fn t_duels(a: &str, b: &str, d: &[(String, f64, f64, f64)]) -> String {
         } else if worst.1 >= 50.0 {
             format!("{a} wins most lane duels, especially at levels {bl}, with {} of the kills.", pct(best.1))
         } else if best.1 <= 50.0 {
-            format!("{b} wins most lane duels whatever {a}'s level. The gap is widest at levels {wl}, where {a} gets only {} of the kills.", pct(worst.1))
+            format!("{b} wins most lane duels from level 1 to 10. The gap is widest at levels {wl}, where {a} gets only {} of the kills.", pct(worst.1))
         } else if best.1 >= 55.0 && worst.1 <= 45.0 {
             format!("{a} has the upper hand at levels {bl} with {} of the kills. {b} takes over at levels {wl}, where {a} drops to {}.", pct(best.1), pct(worst.1))
         } else if best.1 >= 55.0 {
@@ -376,7 +385,7 @@ fn t_duels(a: &str, b: &str, d: &[(String, f64, f64, f64)]) -> String {
     } else if worst.1 >= 50.0 {
         format!("{a} gagne la majorité des duels de voie, surtout aux niveaux {bl}, avec {} des kills.", pct(best.1))
     } else if best.1 <= 50.0 {
-        format!("{b} gagne la majorité des duels de voie quel que soit le niveau de {a}. L'écart est le plus grand aux niveaux {wl}, où {a} ne prend que {} des kills.", pct(worst.1))
+        format!("{b} gagne la majorité des duels de voie du niveau 1 au niveau 10. L'écart est le plus grand aux niveaux {wl}, où {a} ne prend que {} des kills.", pct(worst.1))
     } else if best.1 >= 55.0 && worst.1 <= 45.0 {
         format!("{a} prend le dessus aux niveaux {bl} avec {} des kills. {b} reprend la main aux niveaux {wl}, où {a} tombe à {}.", pct(best.1), pct(worst.1))
     } else if best.1 >= 55.0 {
@@ -531,83 +540,6 @@ fn tip_skills(v: usize, x: &str, o: &str, wr: f64, g: f64, avg: f64) -> String {
     ][v % 3]
         .clone()
 }
-fn h_faq(a: &str, b: &str) -> String {
-    l!("Questions sur {a} contre {b}", "Questions about {a} vs {b}")
-}
-fn q_win(a: &str, b: &str, role: &str) -> String {
-    if en() {
-        return format!("{a} or {b}: who wins {}?", rin(role));
-    }
-    format!("{a} ou {b}, qui gagne en {} ?", rw(role))
-}
-fn r_win(v: usize, a: &str, b: &str, wr: f64, g: f64, wra: f64, wrb: f64) -> String {
-    let (w, ww) = if wr >= 50.0 { (a, wr) } else { (b, 100.0 - wr) };
-    if en() {
-        if ww < 51.0 {
-            return format!("Neither by much: {w} has a {} win rate over {} games, with usual win rates of {} ({a}) and {} ({b}).", pct(ww), int(g), pct(wra), pct(wrb));
-        }
-        return [
-            format!("{w} wins {} of {} games in this matchup; overall, {a} sits at a {} win rate and {b} at {}.", pct(ww), int(g), pct(wra), pct(wrb)),
-            format!("{w}, with a {} win rate over {} games. Across all games, {a} is at {} and {b} at {}.", pct(ww), int(g), pct(wra), pct(wrb)),
-            format!("Over {} games in lane, {w} wins {}. Outside this matchup, {a} wins {} of games and {b} {}.", int(g), pct(ww), pct(wra), pct(wrb)),
-        ][v]
-            .clone();
-    }
-    if ww < 51.0 {
-        return format!("Ni l'un ni l'autre nettement : {} de victoires pour {w} sur {} parties, pour des winrates habituels de {} ({a}) et {} ({b}).", pct(ww), int(g), pct(wra), pct(wrb));
-    }
-    [
-        format!("{w} gagne {} des {} parties de ce duel ; ailleurs, {a} tourne à {} de victoires et {b} à {}.", pct(ww), int(g), pct(wra), pct(wrb)),
-        format!("{w}, avec {} de victoires sur {} parties. Toutes parties confondues, {a} est à {} et {b} à {}.", pct(ww), int(g), pct(wra), pct(wrb)),
-        format!("Sur {} parties de voie, {w} gagne {}. Hors de ce duel, {a} gagne {} de ses parties et {b} {}.", int(g), pct(ww), pct(wra), pct(wrb)),
-    ][v]
-        .clone()
-}
-fn q_build(who: &str, vs: &str) -> String {
-    l!("Quel est le meilleur build de {who} contre {vs} ?", "What's the best {who} build against {vs}?")
-}
-fn r_build(v: usize, who: &str, k0: &str, items: &[String]) -> String {
-    if en() {
-        return match items {
-            [] => format!("{k0} as the keystone."),
-            [i] => format!("{k0} as the keystone, then {i}, the item {who} builds most in this matchup."),
-            [i, j, ..] => [
-                format!("{k0} as the keystone, then {i} and {j}, the two items {who} builds most in this matchup."),
-                format!("{who} players take {k0} here, then mostly build {i} and {j}."),
-            ][v]
-                .clone(),
-        };
-    }
-    match items {
-        [] => format!("{k0} en rune principale."),
-        [i] => format!("{k0} en rune principale, puis {i}, l'objet le plus construit par {who} dans ce duel."),
-        [i, j, ..] => [
-            format!("{k0} en rune principale, puis {i} et {j}, les deux objets les plus construits par {who} dans ce duel."),
-            format!("Les joueurs {} y prennent {k0}, puis construisent surtout {i} et {j}.", de_(who)),
-        ][v]
-            .clone(),
-    }
-}
-fn q_counter(b: &str, role: &str) -> String {
-    if en() {
-        return format!("Who counters {b} {}?", rin(role));
-    }
-    format!("Qui counter {b} en {} ?", rw(role))
-}
-fn r_counter(b: &str, a: &str, c: &str, wr: f64, g: f64) -> String {
-    if en() {
-        return if c == a {
-            format!("{a}, the opponent {b} wins the least against: {} over {} games.", pct(wr), int(g))
-        } else {
-            format!("{c}: {b} wins only {} of {} games against {c}.", pct(wr), int(g))
-        };
-    }
-    if c == a {
-        format!("{a}, l'adversaire contre qui {b} gagne le moins, {} sur {} parties.", pct(wr), int(g))
-    } else {
-        format!("{c} : {b} ne gagne que {} de ses {} parties contre ce champion.", pct(wr), int(g))
-    }
-}
 fn h_links(a: &str, b: &str) -> String {
     l!("Builds, counters et autres duels de {a} et {b}", "{a} and {b} builds, counters and other matchups")
 }
@@ -680,7 +612,7 @@ pub(crate) fn indexed_matchups(app: &App) -> Arc<Vec<Indexed>> {
     for (i, a) in ks.iter().enumerate() {
         for b in &ks[i + 1..] {
             let r = pair_role(&t, a, b);
-            let g = f(&app.tier.pair_at(a, b, Some(r), None, None)["g"]);
+            let g = f(&app.tier.pair_at(a, b, Some(r), Some(crate::tier::WINDOW), None)["g"]);
             if g >= MU_MIN {
                 let (x, y) = sorted_pair(a, b);
                 out.push(Indexed { path: canonical(a, b, r), a: x.to_string(), b: y.to_string(), role: r, g });
@@ -703,18 +635,14 @@ pub fn sitemap_matchups(app: &App) -> Vec<String> {
 
 // ---------------------------------------------------------------- donnees
 
-/// ce que le champion fait d'habitude a ce poste (pour comparer avec le matchup) et son pire adversaire
+/// rune cle habituelle du champion a ce poste, pour la comparer a celle du duel
 #[derive(Default)]
 struct Usual {
     rune: String,
-    /// (nom, winrate, parties)
-    counter: Option<(String, f64, f64)>,
 }
 fn usual(app: &App, key: &str, role: &str) -> Usual {
-    let Some(d) = app.tier.champion(key, "ranked", Some(role), &app.dd) else { return Usual::default() };
-    // pire adversaire (classe par borne basse) avec assez de parties pour etre nomme
-    let c = arr(&d["matchups"]["weak"]).iter().find(|c| f(&c["g"]) >= COUNTER_MIN);
-    Usual { rune: s(&d["runes"]["keystones"][0]["name"]).to_string(), counter: c.map(|c| (s(&c["name"]).to_string(), f(&c["wr"]), f(&c["g"]))) }
+    let Some(d) = app.tier.champion_at(key, "ranked", Some(role), Some(crate::tier::WINDOW), None, &app.dd) else { return Usual::default() };
+    Usual { rune: s(&d["runes"]["keystones"][0]["name"]).to_string() }
 }
 
 /// (minute, or, niveaux) du point de vue de `v`
@@ -758,10 +686,6 @@ fn signed1(x: f64) -> String {
     }
     format!("{}{}", if r > 0.0 { "+" } else { "" }, nf1(r))
 }
-fn names(v: &Value) -> Vec<String> {
-    arr(&v["items"]).iter().filter(|i| !i["boots"].as_bool().unwrap_or(false)).map(|i| esc(s(&i["name"]).trim())).filter(|n| !n.is_empty()).collect()
-}
-
 /// competences d'un champion (touche, sorte d'image, fichier, nom), lues par render_pair dans Data Dragon
 type Abil = [(String, String, String, String)];
 
@@ -1015,7 +939,7 @@ fn replays(na: &str, nb: &str, vids: &[Value]) -> String {
                 esc(s(&v["channel"])),
                 esc(&s(&v["reg"]).to_uppercase()),
                 esc(&tier),
-                esc(s(&v["patch"])),
+                super::pn(&v["patch"]),
                 (f(&v["dur"]) / 60.0).round()
             )
         })
@@ -1079,6 +1003,250 @@ fn mu_chart(a: &str, gold: &[(i64, f64, f64)]) -> String {
 /// en-tete du duel (reference MATCHUP REFONT 1 (2)) : banniere aux splash arts des deux champions, portraits aux
 /// extremites, jauge du taux de victoire au centre ; puis quatre tuiles (parties, or et niveaux a 15 min, premier
 /// kill ou part de victoires du favori)
+/// kills minimum dans une tranche de niveaux pour en tirer un point fort ou faible
+const WHEN_MIN: f64 = 40.0;
+
+/// plans de lane rediges (site/data/plans/*.json : {role, pairs: {"A|B": {fr, en}}}, cles Data Dragon triees), lus une fois
+fn plans() -> &'static std::collections::HashMap<String, Value> {
+    static P: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let mut out = std::collections::HashMap::new();
+        for e in std::fs::read_dir(crate::base_dir().join("data").join("plans")).into_iter().flatten().flatten() {
+            let Some(v) = std::fs::read_to_string(e.path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { continue };
+            for (k, p) in v["pairs"].as_object().into_iter().flatten() {
+                out.insert(format!("{}:{k}", s(&v["role"])), p.clone());
+            }
+        }
+        out
+    })
+}
+
+/// plan redige du duel dans la langue de la page (cles Data Dragon triees), s'il existe
+fn plan_of(role: &str, ka: &str, kb: &str) -> Option<&'static Value> {
+    let key = if ka <= kb { format!("{role}:{ka}|{kb}") } else { format!("{role}:{kb}|{ka}") };
+    plans().get(&key).map(|p| &p[if en() { "en" } else { "fr" }]).filter(|p| p["steps"].as_array().is_some_and(|a| !a.is_empty()))
+}
+
+/// premier niveau couvert par un jalon, d'apres son libelle (FR ou EN) ; None si on ne sait pas le placer
+fn step_lo(at: &str) -> Option<u32> {
+    let a = at.to_lowercase();
+    let has = |w: &[&str]| w.iter().any(|x| a.contains(x));
+    if has(&["1-2", "niveau 2", "level 2", "invade", "niveau 1", "level 1"]) { Some(1) }
+    else if has(&["niveau 3", "level 3"]) { Some(3) }
+    else if has(&["niveau 6", "level 6"]) { Some(6) }
+    else if has(&["retour", "premier objet", "first back", "first item", "roam", "niveau 9", "level 9"]) { Some(9) }
+    else if has(&["niveau 11", "level 11", "milieu", "mid game", "mid-game"]) { Some(11) }
+    else if has(&["fin", "late", "3 objets", "3 items", "combats", "teamfight", "niveau 16", "level 16"]) { Some(14) }
+    else { None }
+}
+
+/// jalons du plan en cartes illustrees (illustration du favori, niveau en grand, ecart d'or au meme moment)
+fn plan_cards(p: &Value, ka: &str, kb: &str, na: &str, nb: &str, gold: &[(i64, f64, f64)]) -> String {
+    let st: Vec<&Value> = p["steps"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    let side = |k: &str| if k == ka { Some(("a", na)) } else if k == kb { Some(("b", nb)) } else { None };
+    let items: String = st.iter().map(|x| {
+        let (fav, at_) = (s(&x["fav"]), s(&x["at"]));
+        let lo = step_lo(at_);
+        let (lv, mn) = match lo {
+            Some(1) => ("1-2", 5), Some(3) => ("3", 10), Some(6) => ("6", 15), Some(9) => ("9", 15), Some(11) => ("11", 20), Some(_) => ("14+", 25), None => ("", 0),
+        };
+        let lvh = if lv.is_empty() { String::new() } else { format!("<span class=\"lv num\">{lv}<small>{}</small></span>", if lv == "1-2" { t("Niveaux", "Levels") } else { t("Niveau", "Level") }) };
+        let gd = at(gold, mn).filter(|_| mn > 0).map(|g| format!("<span class=\"gd num {}\">+{} {} · {mn} min</span>",
+            if g >= 0.0 { "a" } else { "b" }, int(g.abs().round()), esc(if g >= 0.0 { na } else { nb }))).unwrap_or_default();
+        let (c, art, who) = match side(fav) {
+            Some((c, n)) => (c, format!("--img:url(/api/loading/{})", esc(fav)), format!("{}{}", icon("champion", fav, 24, ""), esc(n))),
+            None => ("eq", format!("--img:url(/api/loading/{});--img2:url(/api/loading/{})", esc(ka), esc(kb)), t("Égal", "Even").to_string()),
+        };
+        format!("<li class=\"{c}\" style=\"{art}\">{lvh}{gd}<div class=\"in\"><b>{}</b><span class=\"who\">{who}</span><p>{}</p></div></li>", esc(at_), esc(s(&x["text"])))
+    }).collect();
+    format!("<ol class=\"a-jc\" style=\"--n:{}\">{items}</ol>", st.len())
+}
+
+/// « Qui gagne le duel, et quand » : part des kills entre les deux a chaque palier de niveaux, puis points forts et
+/// faibles de chacun tires des memes donnees (kills par niveau, ecart d'or, premier kill). Point de vue de a.
+fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str) -> String {
+    let me = &m["me"];
+    let du = duels(me);
+    if du.len() < 3 {
+        return String::new();
+    }
+    let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
+    let sub = |lv: &str| match lv {
+        "1-2" => t("Premiers niveaux", "First levels"),
+        "3-5" => t("Avant l'ultime", "Before ultimate"),
+        "6-8" => t("Ultime débloqué", "Ultimate unlocked"),
+        "9-10" => t("Milieu de lane", "Mid lane phase"),
+        "11-13" => t("Ultime rang 2", "Ultimate rank 2"),
+        _ => t("Ultime rang 3, fin de partie", "Ultimate rank 3, late game"),
+    };
+    // courbe de domination, niveau 1 a 18 a l'echelle : au-dessus de la ligne, a prend les kills (bleu) ; en dessous, b
+    // (rouge). Un point par palier, au milieu de ses niveaux ; « pic » quand un champion prend la main d'un coup.
+    let span_of = |lv: &str| -> (f64, f64) {
+        let mut p = lv.split('-').filter_map(|x| x.parse::<f64>().ok());
+        let lo = p.next().unwrap_or(1.0);
+        (lo, p.next().unwrap_or(lo))
+    };
+    let xl = |lv: f64| (lv - 1.0) / 17.0 * 100.0; // en % de la largeur
+    let dev = du.iter().map(|x| (x.1 - 50.0).abs()).fold(0.0, f64::max).max(5.0) + 1.0;
+    let yp = |v: f64| 50.0 - (v - 50.0) / dev * 38.0; // en % de la hauteur, 12 % de marge en haut et en bas
+    let pts: Vec<(f64, f64)> = du.iter().map(|x| { let (lo, hi) = span_of(&x.0); (xl((lo + hi) / 2.0), yp(x.1)) }).collect();
+    let line = pts.iter().map(|(x, y)| format!("{:.1},{:.1}", x * 10.0, y * 2.0)).collect::<Vec<_>>().join(" ");
+    let area = format!("0,100 0,{:.1} {line} 1000,{:.1} 1000,100", pts[0].1 * 2.0, pts[pts.len() - 1].1 * 2.0);
+    let mut dots = String::new();
+    for (i, x) in du.iter().enumerate() {
+        let few = if x.2 + x.3 < WHEN_MIN { " few" } else { "" };
+        let (who, v) = if x.1 >= 50.0 { ("a", x.1) } else { ("b", 100.0 - x.1) };
+        dots.push_str(&format!("<span class=\"a-cv-p {who}{few}\" style=\"left:{:.2}%;top:{:.2}%\" title=\"{}\"><b class=\"num\">{}</b></span>",
+            pts[i].0, pts[i].1, l!("Niveaux {} ({}) : {} des kills pour {}", "Levels {} ({}): {} of kills for {}", esc(&x.0), sub(&x.0), pct(v), if who == "a" { na } else { nb }), pct(v)));
+        if i > 0 && x.2 + x.3 >= WHEN_MIN && du[i - 1].2 + du[i - 1].3 >= WHEN_MIN {
+            let d = x.1 - du[i - 1].1;
+            if d.abs() >= 5.0 {
+                let (k, nm, img) = if d > 0.0 { ("a", na, &ia) } else { ("b", nb, &ib) };
+                let lo = x.0.split('-').next().unwrap_or("");
+                let edge = if pts[i].0 > 75.0 { " r" } else if pts[i].0 < 25.0 { " l" } else { "" };
+                dots.push_str(&format!("<span class=\"a-cv-f {k}{edge}\" style=\"left:{:.2}%;top:{:.2}%\">{}{}</span>", pts[i].0, pts[i].1,
+                    icon("champion", img, 22, ""), l!("Pic de {nm}, niv. {}", "{nm} spike, lv. {}", esc(lo))));
+            }
+        }
+    }
+    let ticks: String = [(1, ""), (2, ""), (3, ""), (6, t("ultime", "ult")), (9, ""), (11, t("rang 2", "rank 2")), (14, ""), (18, "max")]
+        .iter().map(|(lv, s)| format!("<span style=\"left:{:.2}%\"><b>{lv}</b><small>{s}</small></span>", xl(*lv as f64))).collect();
+    let golds: String = [5, 10, 15, 20, 25].iter().filter_map(|&mn| at(gold, mn).map(|g| (mn, g)))
+        .map(|(mn, g)| format!("<li><b class=\"num {}\">{}{}</b><small>{mn} min</small></li>", if g >= 0.0 { "a" } else { "b" }, if g >= 0.0 { "+" } else { "−" }, int(g.abs().round())))
+        .collect();
+    let (ka, kb) = (s(&m["imgA"]), s(&m["imgB"]));
+    let plan = plan_of(role, ka, kb);
+    // les plans citent des chiffres du jour de leur redaction (site/data/plans, 2026-12-15) : le dire, les tableaux
+    // de la page suivent les donnees et s'en ecartent. Date a changer quand les plans sont relus.
+    let steps = plan.map(|p| format!("{}<p class=\"fresh\">{}</p>", plan_cards(p, ka, kb, na, nb, gold), l!("Les phrases de ce plan citent les chiffres du {} ; les graphiques et les tableaux de la page suivent les données actuelles.", "The sentences of this plan quote the numbers of {}; the charts and tables on this page follow current data.", date_fr(1797336000)))).unwrap_or_default();
+    let chart = format!(
+        "<figure class=\"a-cv\" role=\"img\" aria-label=\"{}\"><div class=\"a-cv-a\">\
+<span class=\"a-cv-who a\">{}<span>{}</span></span><span class=\"a-cv-who b\">{}<span>{}</span></span>\
+<svg viewBox=\"0 0 1000 200\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs>\
+<linearGradient id=\"cv-ga\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" class=\"a\" stop-opacity=\".5\"/><stop offset=\"1\" class=\"a\" stop-opacity=\"0\"/></linearGradient>\
+<linearGradient id=\"cv-gb\" x1=\"0\" y1=\"1\" x2=\"0\" y2=\"0\"><stop offset=\"0\" class=\"b\" stop-opacity=\".5\"/><stop offset=\"1\" class=\"b\" stop-opacity=\"0\"/></linearGradient>\
+<clipPath id=\"cv-ca\"><rect width=\"1000\" height=\"100\"/></clipPath><clipPath id=\"cv-cb\"><rect y=\"100\" width=\"1000\" height=\"100\"/></clipPath></defs>\
+<line class=\"mid\" x1=\"0\" y1=\"100\" x2=\"1000\" y2=\"100\"/><polygon points=\"{area}\" fill=\"url(#cv-ga)\" clip-path=\"url(#cv-ca)\"/>\
+<polygon points=\"{area}\" fill=\"url(#cv-gb)\" clip-path=\"url(#cv-cb)\"/><polyline points=\"{line}\"/></svg>{dots}</div>\
+<div class=\"a-cv-x\">{ticks}</div>{}</figure>{steps}",
+        esc(&du.iter().map(|x| format!("{} {} : {} {}", t("niveaux", "levels"), x.0, na, pct(x.1))).collect::<Vec<_>>().join(", ")),
+        icon("champion", &ia, 40, ""), l!("Au-dessus : {na} prend les kills", "Above: {na} gets the kills"),
+        icon("champion", &ib, 40, ""), l!("En dessous : {nb} prend les kills", "Below: {nb} gets the kills"),
+        if golds.is_empty() || !steps.is_empty() { String::new() } else { format!("<ul class=\"a-cv-g\" aria-label=\"{}\">{golds}</ul>", l!("Écart d'or de {na}", "{na} gold gap")) }
+    );
+    // resume en une phrase : avant 6, de 6 a 10, a partir de 11 (kills cumules)
+    let span = |lo: &[&str]| -> Option<f64> {
+        let (w, l) = du.iter().filter(|x| lo.contains(&x.0.as_str())).fold((0.0, 0.0), |a, x| (a.0 + x.2, a.1 + x.3));
+        (w + l >= WHEN_MIN).then(|| w * 100.0 / (w + l))
+    };
+    let say = |p: Option<f64>, when: &str| -> Option<String> {
+        let p = p?;
+        Some(if p >= 52.0 {
+            l!("{when}, {na} prend {} des kills", "{when}, {na} takes {} of the kills", pct(p))
+        } else if p <= 48.0 {
+            l!("{when}, {nb} prend {} des kills", "{when}, {nb} takes {} of the kills", pct(100.0 - p))
+        } else {
+            l!("{when}, les kills s'équilibrent", "{when}, kills are even")
+        })
+    };
+    let parts: Vec<String> = [
+        say(span(&["1-2", "3-5"]), t("Avant le niveau 6", "Before level 6")),
+        say(span(&["6-8", "9-10"]), t("du niveau 6 au niveau 10", "from level 6 to 10")),
+        say(span(&["11-13", "14-18"]), t("à partir du niveau 11", "from level 11 on")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let lead = if let Some(l) = plan.map(|p| s(&p["lead"])).filter(|l| !l.is_empty()) { format!("<p class=\"a-mw-lead\">{}</p>", esc(l)) } else if parts.is_empty() { String::new() } else { format!("<p>{}.</p>", elide(parts.join(t(" ; ", "; ")), &[na.to_string(), nb.to_string()])) };
+    // points forts : (0 = a, 1 = b, point fort du gagnant, point faible de l'autre)
+    // (0 = a, 1 = b, phrase du gagnant, phrase de l'autre, libelle court, valeur cote gagnant, valeur cote perdant)
+    let mut facts: Vec<(usize, String, String, String, String, String)> = vec![];
+    for x in du.iter().filter(|x| x.2 + x.3 >= WHEN_MIN) {
+        let (who, p) = if x.1 >= 53.0 { (0, x.1) } else if x.1 <= 47.0 { (1, 100.0 - x.1) } else { continue };
+        facts.push((who, l!("Gagne les duels aux niveaux {} : {} des kills", "Wins fights at levels {}: {} of kills", esc(&x.0), pct(p)), l!("Perd les duels aux niveaux {} : {} des kills seulement", "Loses fights at levels {}: only {} of kills", esc(&x.0), pct(100.0 - p)),
+            l!("niv. {}", "lv. {}", esc(&x.0)), pct(p), pct(100.0 - p)));
+    }
+    if let Some(g10) = at(gold, 10).filter(|g| g.abs() >= 150.0) {
+        facts.push((if g10 > 0.0 { 0 } else { 1 }, l!("{} d'avance à 10 minutes", "{} ahead at 10 minutes", pieces(g10)), l!("{} de retard à 10 minutes", "{} behind at 10 minutes", pieces(g10)),
+            t("or à 10 min", "gold at 10 min").to_string(), format!("+{}", int(g10.abs().round())), format!("−{}", int(g10.abs().round()))));
+    }
+    if let (Some(a), Some(b)) = (at(gold, 15), at(gold, 25)) {
+        let d = b - a;
+        if d.abs() >= 200.0 {
+            facts.push((if d > 0.0 { 0 } else { 1 }, l!("Creuse l'écart de {} entre 15 et 25 minutes", "Extends the gap by {} from 15 to 25 minutes", pieces(d)), l!("Perd {} de plus entre 15 et 25 minutes", "Falls {} further behind from 15 to 25 minutes", pieces(d)),
+                t("or 15-25 min", "gold 15-25 min").to_string(), format!("+{}", int(d.abs().round())), format!("−{}", int(d.abs().round()))));
+        }
+    }
+    if f(&me["fbn"]) >= 30.0 {
+        let p = f(&me["fb"]);
+        if (p - 50.0).abs() >= 5.0 {
+            let (who, q) = if p > 50.0 { (0, p) } else { (1, 100.0 - p) };
+            facts.push((who, l!("Premier kill du duel dans {} des cas", "First kill of the duel {} of the time", pct(q)), l!("Concède le premier kill dans {} des cas", "Gives up the first kill {} of the time", pct(q)),
+                t("1er kill", "first kill").to_string(), pct(q), pct(100.0 - q)));
+        }
+    }
+    // echanges courts (burst) et longs, d'apres les degats recus par la victime (nouvelles donnees du Collector)
+    let tr: Vec<f64> = me["tr"].as_array().map(|a| a.iter().map(f).collect()).unwrap_or_default();
+    if tr.len() == 4 {
+        for (w, l, fr_w, en_w, fr_l, en_l, lab) in [
+            (tr[0], tr[1], "Gagne les échanges courts (burst) : {} des kills", "Wins short trades (burst): {} of kills", "Perd les échanges courts (burst) : {} des kills seulement", "Loses short trades (burst): only {} of kills", t("échanges courts", "short trades")),
+            (tr[2], tr[3], "Gagne les échanges longs : {} des kills", "Wins extended trades: {} of kills", "Perd les échanges longs : {} des kills seulement", "Loses extended trades: only {} of kills", t("échanges longs", "long trades")),
+        ] {
+            if w + l < WHEN_MIN {
+                continue;
+            }
+            let p = w * 100.0 / (w + l);
+            if (p - 50.0).abs() < 3.0 {
+                continue;
+            }
+            let (who, q) = if p > 50.0 { (0, p) } else { (1, 100.0 - p) };
+            facts.push((who, t(fr_w, en_w).replace("{}", &pct(q)), t(fr_l, en_l).replace("{}", &pct(100.0 - q)), lab.to_string(), pct(q), pct(100.0 - q)));
+        }
+    }
+    // part des kills de a au niveau exact (1, 2, 3, 6, 11, 16, 18), quand il y a assez de kills a ce niveau
+    let (lw, ll) = (me["lvw"].as_array().cloned().unwrap_or_default(), me["lvl"].as_array().cloned().unwrap_or_default());
+    let at_lv = |v: &[Value], i: usize| v.get(i).map(f).unwrap_or(0.0);
+    let lvs: String = [1usize, 2, 3, 6, 11, 16, 18].iter().filter_map(|&lv| {
+        let (w, l) = (at_lv(&lw, lv - 1), at_lv(&ll, lv - 1));
+        (w + l >= 30.0).then(|| {
+            let p = w * 100.0 / (w + l);
+            let c = if p >= 53.0 { "a" } else if p <= 47.0 { "b" } else { "eq" };
+            format!("<tr class=\"{c}\"><th scope=\"row\">{}</th><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>", l!("Niveau {lv}", "Level {lv}"), pct(p), pct(100.0 - p))
+        })
+    }).collect();
+    let lv_table = if lvs.is_empty() {
+        String::new()
+    } else {
+        format!("<div class=\"a-lvt\"><table><caption>{}</caption><thead><tr><th scope=\"col\">{}</th><th scope=\"col\">{na}</th><th scope=\"col\">{nb}</th></tr></thead><tbody>{lvs}</tbody></table></div>",
+            t("Part des kills du duel au niveau exact", "Share of duel kills at the exact level"), t("Niveau", "Level"))
+    };
+    // panneau « Tips » a deux colonnes : conseils du plan numerotes + chiffres courts tires de nos donnees
+    // (▲ gagne, ▼ perd ; la phrase complete reste dans title), illustrations des deux champions en filigrane
+    let card = |i: usize, name: &str, key: &str| -> String {
+        let st = |up: bool, long: &str, lab: &str, v: &str| format!("<span class=\"st {}\" title=\"{long}\">{lab} <b class=\"num\">{v}</b></span>", if up { "up" } else { "dn" });
+        let good: String = facts.iter().filter(|x| x.0 == i).map(|x| st(true, &x.1, &x.3, &x.4)).collect();
+        let bad: String = facts.iter().filter(|x| x.0 != i).map(|x| st(false, &x.2, &x.3, &x.5)).collect();
+        let tips: String = plan.map(|p| p["tips"][key].as_array().into_iter().flatten().map(|x| format!("<li>{}</li>", esc(s(x)))).collect()).unwrap_or_default();
+        if good.is_empty() && bad.is_empty() && tips.is_empty() {
+            return String::new();
+        }
+        let c = if i == 0 { "a" } else { "b" };
+        format!(
+            "<div class=\"a-tb {c}\"><h3>{}<span>{}</span></h3>{}{}</div>",
+            icon("champion", key, 28, ""),
+            if tips.is_empty() { l!("{name} dans ce duel", "{name} in this matchup") } else { l!("Si tu joues {name}", "If you play {name}") },
+            if tips.is_empty() { String::new() } else { format!("<ol>{tips}</ol>") },
+            if good.is_empty() && bad.is_empty() { String::new() } else { format!("<p class=\"s\">{good}{bad}</p>") }
+        )
+    };
+    let sides = format!("{}{}", card(0, na, ka), card(1, nb, kb));
+    format!(
+        "<section class=\"a-mw\" id=\"quand\"><h2>{}</h2>{lead}{chart}{lv_table}{}</section>",
+        l!("Qui gagne le duel, et à quel moment", "Who wins the matchup, and when"),
+        if sides.is_empty() { String::new() } else { format!("<div class=\"a-tips\" style=\"--ia:url(/api/splash/{});--ib:url(/api/splash/{})\">{sides}</div>", esc(ka), esc(kb)) }
+    )
+}
+
 fn mu_hero(m: &Value, na: &str, nb: &str, role: &str, gold: &[(i64, f64, f64)]) -> String {
     let (ka, kb) = (esc(s(&m["a"])), esc(s(&m["b"])));
     let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
@@ -1183,8 +1351,16 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
     let (g, wr, sc, du) = (f(&m["g"]), f(&m["wr"]), scope_short(&m["scope"]), scope_in(&m["scope"]));
     let (me, him) = (&m["me"], &m["him"]);
     let gold = curve(me);
-    let mut body = String::new();
-    // evolution de l'ecart d'or et de niveau : graphique pleine largeur, chiffres exacts repliables dessous
+    let mut body = when_sec(m, &na, &nb, &gold, role);
+    // runes et builds : deux cartes de meme gabarit (quatre blocs chacune), cote a cote
+    let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
+    let ca_ = build_card(v, me, &na, &nb, role, ua, &ex.ab_a, "a", &ia, f(&m["wrA"]), &ex.ca, ex);
+    let cb_ = build_card(1 - v, him, &nb, &na, role, ub, &ex.ab_b, "b", &ib, f(&m["wrB"]), &ex.cb, ex);
+    if !ca_.is_empty() || !cb_.is_empty() {
+        body.push_str(&format!("<h2 id=\"builds\">{}</h2><div class=\"a-mbs\">{ca_}{cb_}</div>", l!("Runes et builds : {na} contre {nb}", "Runes and builds: {na} vs {nb}")));
+    }
+    let mut body_or = String::new();
+    // evolution (apres les builds : le graphique ne doit pas repousser les builds sous la ligne de flottaison) de l'ecart d'or et de niveau : graphique pleine largeur, chiffres exacts repliables dessous
     if !gold.is_empty() {
         let (c1, c2) = (l!("Or de {na}", "{na} gold"), l!("Niveaux de {na}", "{na} levels"));
         let th: String = gold.iter().map(|x| format!("<th scope=\"col\" class=\"n\">{} min</th>", x.0)).collect();
@@ -1193,7 +1369,7 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
         let r1: String = gold.iter().map(|x| { let v = signed(x.1); format!("<td class=\"n a-m-gold{}\" data-m=\"g\" data-v=\"{}\">{v}</td>", sg(v.clone()), x.1) }).collect();
         let r2: String = gold.iter().map(|x| { let v = signed1(x.2); format!("<td class=\"n a-m-xp{}\" data-m=\"x\" data-v=\"{}\">{v}</td>", sg(v.clone()), x.2) }).collect();
         let tbl = format!("<table class=\"a-tbl a-tx\"><caption>{}</caption><thead><tr><th scope=\"col\">Minute</th>{th}</tr></thead><tbody><tr><th scope=\"row\">{c1}</th>{r1}</tr><tr><th scope=\"row\">{c2}</th>{r2}</tr></tbody></table>", h_gold(&na, &nb));
-        body.push_str(&format!(
+        body_or.push_str(&format!(
             "<section class=\"a-mu-or\" id=\"or\"><h2>{}</h2><p>{}</p>{}<details class=\"a-mc-d\"><summary>{}</summary>{tbl}</details></section>",
             h_gold(&na, &nb),
             t_gold(&na, &nb, f(&me["n"]), &gold),
@@ -1201,14 +1377,8 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
             t("Voir les chiffres minute par minute", "Show the minute by minute numbers")
         ));
     }
-    // runes et builds : deux cartes de meme gabarit (quatre blocs chacune), cote a cote
-    let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
-    let ca_ = build_card(v, me, &na, &nb, role, ua, &ex.ab_a, "a", &ia, f(&m["wrA"]), &ex.ca, ex);
-    let cb_ = build_card(1 - v, him, &nb, &na, role, ub, &ex.ab_b, "b", &ib, f(&m["wrB"]), &ex.cb, ex);
-    if !ca_.is_empty() || !cb_.is_empty() {
-        body.push_str(&format!("<h2 id=\"builds\">{}</h2><div class=\"a-mbs\">{ca_}{cb_}</div>", l!("Runes et builds : {na} contre {nb}", "Runes and builds: {na} vs {nb}")));
-    }
-    body.push_str(&patch_card(&na, &nb, role, &ia, &ib, &ex.ca["entry"], &ex.cb["entry"], &esc(s(&m["patch"]))));
+    body.push_str(&body_or);
+    body.push_str(&patch_card(&na, &nb, role, &ia, &ib, &ex.ca["entry"], &ex.cb["entry"], &super::pn(&m["patch"])));
     let du_ = duels(me);
     if !du_.is_empty() {
         let (c0, c1, c2, c3) = (l!("Niveaux de {na}", "{na} level"), l!("Kills de {na}", "{na} kills"), l!("Kills de {nb}", "{nb} kills"), l!("Part de {na}", "{na} share"));
@@ -1223,19 +1393,6 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
     body.push_str(&replays(&na, &nb, &ex.vids));
     body.push_str(&jungle(play(me, &na, &nb, f(&m["wrA"])), role));
     body.push_str(&jungle(play(him, &nb, &na, f(&m["wrB"])), role));
-
-    // questions frequentes, chaque reponse tiree des donnees
-    let mut faq = vec![(q_win(&na, &nb, role), r_win(pick(&format!("{kb}{ka}"), 3), &na, &nb, wr, g, f(&m["wrA"]), f(&m["wrB"])))];
-    for (i, (x, who, vs)) in [(me, &na, &nb), (him, &nb, &na)].into_iter().enumerate() {
-        let k0 = s(&x["keys"][0]["name"]);
-        if !k0.is_empty() {
-            faq.push((q_build(who, vs), r_build((v + i) % 2, who, &esc(k0), &names(x))));
-        }
-    }
-    if let Some((c, cw, cg)) = &ub.counter {
-        faq.push((q_counter(&nb, role), r_counter(&nb, &na, &esc(c), *cw, *cg)));
-    }
-    body.push_str(&faq_titled(&h_faq(&na, &nb), &faq));
 
     let mut links = vec![l_build(&ka, &na), l_counters(&ka, &na), l_build(&kb, &nb), l_counters(&kb, &nb)];
     links.extend(related.iter().map(|(p, x, y, rg, ix, iy)| format!("{}{}", pair_pics(ix, iy, 28), l_related(&esc(p), &esc(x), &esc(y), role, *rg))));
@@ -1261,7 +1418,7 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
         title: el(t_title(ra, rb, role)),
         desc: el(jungle(t_desc(ra, rb, role, wr, g, &sc, &tails), role)),
         h1: t_h1(&na, &nb, role),
-        answer: el(t_answer(&na, &nb, role, wr, g, &du, &gold, fb)),
+        answer: el(format!("{} {}", t_answer(&na, &nb, role, wr, g, &du, &gold, fb), t_margin(&na, wr, g))),
         body: el(body),
         head: el(mu_hero(m, &na, &nb, role, &gold)),
     }
@@ -1317,7 +1474,7 @@ async fn render_pair(app: &App, h: &HeaderMap, x: &str, y: &str, role: Option<&s
             return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, path)]).into_response();
         }
     }
-    let m = app.tier.matchup2_at(ka, kb, Some(r), None, None, &app.dd);
+    let m = app.tier.matchup2_at(ka, kb, Some(r), Some(crate::tier::WINDOW), None, &app.dd);
     let g = f(&m["g"]);
     let pg = compose(&m, r, &usual(app, ka, r), &usual(app, kb, r), &related(app, ka, kb, r), &extra(app, &m, r).await);
     let mut p = Meta::new(path, pg.title, pg.desc);
@@ -1382,8 +1539,27 @@ mod tests {
     }
 
     #[test]
+    fn duel_trades_and_exact_levels() {
+        let mut me = side(48.0, [20., 27., -64., -369., -701.], [380., 700., 400., 300., 280., 200.], [320., 690., 520., 360., 380., 240.], "Conquérant", ["A", "B", "C"]);
+        // Ezreal perd les echanges courts, gagne les longs ; niveau 1 : 60 kills sur 100
+        me["tr"] = json!([30.0, 70.0, 80.0, 40.0]);
+        me["lvw"] = json!([60.0, 10.0]);
+        me["lvl"] = json!([40.0, 5.0]);
+        let h = when_sec(&json!({ "me": me, "imgA": "Ezreal", "imgB": "Kaisa" }), "Ezreal", "Kai'Sa", &[], "BOTTOM");
+        assert!(h.contains("70,0") || h.contains("70.0"), "{h}");
+        assert!(h.contains("courts") || h.contains("short"));
+        assert!(h.contains("<h2>Qui gagne") || h.contains("<h2>Who wins"), "titre de section");
+        assert!(h.contains("longs") || h.contains("extended"));
+        assert!(h.contains("a-lvt") && (h.contains("Niveau 1") || h.contains("Level 1")));
+        assert!(!h.contains("Niveau 2") && !h.contains("Level 2"), "niveau 2 sous le seuil de 30 kills");
+        // anciennes donnees sans ces champs : pas de tableau
+        let old = side(48.0, [0.; 5], [100.; 6], [100.; 6], "x", ["A", "B", "C"]);
+        assert!(!when_sec(&json!({ "me": old, "imgA": "a", "imgB": "b" }), "A", "B", &[], "BOTTOM").contains("a-lvt"));
+    }
+
+    #[test]
     fn indexable_matchup_page() {
-        let u = Usual { rune: "Électrocution".into(), counter: Some(("Kassadin".into(), 46.2, 1300.0)) };
+        let u = Usual { rune: "Électrocution".into() };
         let rel = vec![("/matchup/ahri-vs-syndra/mid".to_string(), "Ahri".to_string(), "Syndra".to_string(), 1500.0, "Ahri".to_string(), "Syndra".to_string())];
         let pairs = [
             fixture("Ahri", "Ahri", "Zed", "Zed", 52.4, [60., 180., 320., 450., 520.]),
@@ -1400,7 +1576,7 @@ mod tests {
             assert!(words(&p) >= 300, "{} mots : {}", words(&p), p.title);
             let all = format!("{} {} {} {}", p.title, p.desc, p.answer, p.body);
             assert!(!all.contains('—') && !all.contains('–'));
-            assert!(p.body.contains("/champion/") && p.body.contains("/counters") && p.body.contains("<details open>"));
+            assert!(p.body.contains("/champion/") && p.body.contains("/counters") && !p.body.contains("a-faq"));
             // graphique dessine a l'echelle depuis les valeurs du serveur, tableau a cote ; en-tete du duel
             assert!(p.body.contains("class=\"a-mc\"") && p.body.contains("<polyline class=\"g\" points=\"0.00,") && p.body.contains("a-tx"), "{}", p.title);
             assert!(p.body.contains("class=\"a-mb a\"") && p.body.contains("class=\"a-mb b\"") && !p.body.contains("a-bd"), "{}", p.title);
@@ -1427,7 +1603,7 @@ mod tests {
 
     #[test]
     fn matchup_en_anglais() {
-        let u = Usual { rune: "Electrocute".into(), counter: Some(("Kassadin".into(), 46.2, 1300.0)) };
+        let u = Usual { rune: "Electrocute".into() };
         let pairs = [
             (fixture("Ahri", "Ahri", "Zed", "Zed", 52.4, [60., 180., 320., 450., 520.]), "MIDDLE"),
             (fixture("Nunu", "Nunu & Willump", "MasterYi", "Master Yi", 50.3, [5., 2., 4., -3., 8.]), "JUNGLE"),

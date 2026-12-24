@@ -8,21 +8,20 @@ static DIR: OnceLock<PathBuf> = OnceLock::new();
 /// Nom du journal : atmapp.log (ATMapp) ou collector.log (Collector)
 pub static LOG_NAME: OnceLock<&'static str> = OnceLock::new();
 
-/// Dossier des donnees (cle Riot, stats, cache, config, historique).
-/// 1) "donnees" a cote de l'exe  2) "donnees" a la racine du projet (compilation sur ce PC)  3) cree a cote de l'exe
+/// Dossier des donnees (stats, cache, config, historique).
+/// 1) ATM_DATA  2) "donnees" a cote de l'exe ou dans un dossier parent proche (PC d'Edwin : collector/Collector.exe,
+/// src-tauri/target/release/atm-app.exe)  3) %APPDATA%/ATM App (joueurs : jamais dans Program Files).
+/// Aucun chemin de compilation dans l'exe.
 pub fn init_dir() -> PathBuf {
+    if let Some(d) = std::env::var_os("ATM_DATA").map(PathBuf::from).filter(|d| !d.as_os_str().is_empty()) {
+        let _ = std::fs::create_dir_all(&d);
+        return d;
+    }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|x| x.to_path_buf()));
-    if let Some(d) = &exe_dir {
-        let c = d.join("donnees");
-        if c.is_dir() {
-            return c;
-        }
+    if let Some(c) = exe_dir.as_ref().and_then(|d| d.ancestors().take(4).map(|a| a.join("donnees")).find(|c| c.is_dir())) {
+        return c;
     }
-    let proj = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("donnees");
-    if proj.is_dir() {
-        return proj;
-    }
-    let d = exe_dir.unwrap_or_else(|| PathBuf::from(".")).join("donnees");
+    let d = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("ATM App");
     let _ = std::fs::create_dir_all(&d);
     d
 }
@@ -36,9 +35,21 @@ pub fn path(name: &str) -> PathBuf {
 
 pub fn log(m: &str) {
     let line = format!("{} {}\n", chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ"), m);
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path(LOG_NAME.get().copied().unwrap_or("atmapp.log"))) {
+    let p = path(LOG_NAME.get().copied().unwrap_or("atmapp.log"));
+    rotate(&p, 5 * 1024 * 1024);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {
         let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// Au-dela de `max` octets : x.log -> x.log.1 -> x.log.2 (deux anciens fichiers gardes).
+fn rotate(p: &Path, max: u64) {
+    if std::fs::metadata(p).map(|m| m.len() <= max).unwrap_or(true) {
+        return;
+    }
+    let old = |n: u32| PathBuf::from(format!("{}.{n}", p.display()));
+    let _ = std::fs::rename(old(1), old(2)); // rename remplace la cible existante (MoveFileEx REPLACE_EXISTING)
+    let _ = std::fs::rename(p, old(1));
 }
 
 pub fn read_json(p: &Path) -> Value {
@@ -138,6 +149,20 @@ pub fn letters(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rotation_du_journal() {
+        let d = std::env::temp_dir().join(format!("atm-rot-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        let p = d.join("x.log");
+        for i in 0..3 {
+            std::fs::write(&p, vec![b'a' + i; 20]).unwrap();
+            super::rotate(&p, 10);
+        }
+        assert!(!p.exists());
+        assert_eq!(std::fs::read(d.join("x.log.1")).unwrap()[0], b'c');
+        assert_eq!(std::fs::read(d.join("x.log.2")).unwrap()[0], b'b');
+        let _ = std::fs::remove_dir_all(&d);
+    }
     #[test]
     fn arrondi_comme_js() {
         for (x, want) in [

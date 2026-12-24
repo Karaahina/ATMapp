@@ -8,14 +8,18 @@
 
 use super::*;
 use crate::i18n::t;
-use crate::tier::{wilson_lb, MU_ROW_MIN};
+use super::hubs::RkRow;
+use crate::tier::{wilson_lb, MU_ROW_MIN, PATHS_MIN, WINDOW};
 use axum::extract::Path;
 use std::collections::HashMap;
 
 /// parties minimales dans un mode (ARAM, Arena) au patch en cours pour que la page soit indexee
 pub(crate) const ARAM_MIN: f64 = 300.0;
-/// parties de voie minimales pour nommer un adversaire dans une reponse, une meta ou une FAQ (seuil des matchups indexes)
-const NAME_MIN: f64 = super::matchup::MU_MIN;
+/// parties de voie minimales (patch actuel + precedent, tier::WINDOW) pour nommer un adversaire dans une reponse, une
+/// meta ou une FAQ : le seuil du tableau. 16/12/2026 : 1 000 sur un seul patch ne nommait aucun counter (Garen : un
+/// seul a 150) ; a 100 parties l'intervalle a 95 % fait environ ±10 points, d'ou le classement par borne basse et le
+/// nombre de parties ecrit a cote de chaque nom.
+pub(crate) const NAME_MIN: f64 = MU_ROW_MIN;
 /// duels minimum dans une tranche de niveaux pour en tirer un conseil
 const DUEL_RULE_MIN: f64 = 100.0;
 /// tranches de niveaux de la phase de voie (au-dela, ce sont des combats d'equipe)
@@ -41,6 +45,10 @@ fn games(n: f64) -> String {
     } else {
         plural(n, "partie")
     }
+}
+/// adresse du build d'un champion a un poste : /champion/X au poste principal, sinon /champion/X/ranked/ROLE
+fn role_href(key: &str, role: &str, main: &str) -> String {
+    if role == main { format!("/champion/{}", esc(key)) } else { format!("/champion/{}/ranked/{role}", esc(key)) }
 }
 /// « Ahri's » (anglais seulement, deja echappe)
 fn poss(n: &str) -> String {
@@ -136,14 +144,6 @@ fn points(x: f64) -> String {
     }
     format!("{} point{}", nf1(v), if v >= 2.0 { "s" } else { "" })
 }
-/// ecart signe pour un tableau : « +2,1 », « -0,4 », « 0 »
-fn spt(x: f64) -> String {
-    let v = (x * 10.0).round() / 10.0;
-    if v == 0.0 {
-        return "0".into();
-    }
-    format!("{}{}", if v > 0.0 { "+" } else { "" }, nf1(v))
-}
 /// ecart entre deux pourcentages tels qu'affiches (arrondis a une decimale)
 fn diff(a: f64, b: f64) -> f64 {
     (a * 10.0).round() / 10.0 - (b * 10.0).round() / 10.0
@@ -160,19 +160,6 @@ fn band(l: &str) -> String {
         None => l.to_string(),
     }
 }
-/// questions frequentes : un <details> par question (la premiere ouverte), comme faq_html, titre propre au champion
-fn faq(name: &str, qa: &[(String, String)]) -> String {
-    if qa.is_empty() {
-        return String::new();
-    }
-    let mut b = l!("<section class=\"a-faq\" id=\"questions\"><h2>Questions fréquentes sur {}</h2>", "<section class=\"a-faq\" id=\"questions\"><h2>Common questions about {}</h2>", esc(name));
-    for (i, (q, a)) in qa.iter().enumerate() {
-        b.push_str(&format!("<details{}><summary><h3>{q}</h3></summary><p>{a}</p></details>", if i == 0 { " open" } else { "" }));
-    }
-    b.push_str("</section>");
-    b
-}
-
 // ---------------------------------------------------------------- composants des tableaux (ui.css, lot 2)
 
 /// tableau a-tbl : en-tetes (texte, attributs du <th>), lignes deja formees ; rien si aucune ligne
@@ -703,17 +690,27 @@ fn count_words(h: &str) -> usize {
 
 // ---------------------------------------------------------------- textes : build (classe)
 
-fn t_title(name: &str, rft: &str) -> String {
-    fit(vec![l!("Build {name} {rft} : runes et objets | ATMapp", "{name} {rft} build: runes and items | ATMapp"), l!("Build {name} {rft} | ATMapp", "{name} {rft} build | ATMapp")], 60)
+fn t_title(name: &str, rft: &str, p: &str) -> String {
+    fit(
+        vec![
+            l!("Build {name} {rft} {p} : runes et objets | ATMapp", "{name} {rft} build {p}: runes and items | ATMapp"),
+            l!("Build {name} {rft} {p} | ATMapp", "{name} {rft} build {p} | ATMapp"),
+            l!("Build {name} {rft} | ATMapp", "{name} {rft} build | ATMapp"),
+        ],
+        60,
+    )
 }
-fn t_desc(name: &str, er: &str, wr: f64, g: f64, tier: &str, ks: &str, item: &str) -> String {
-    let head = l!("{} de victoires pour {name} {er} sur {} parties classées, tier {tier}", "{name} {er}: {} win rate over {} ranked games, tier {tier}", pct(wr), int(g));
+fn t_desc(name: &str, er: &str, p: &str, wr: f64, g: f64, tier: &str, ks: &str, item: &str) -> String {
+    let d = de(name).replace("&amp;", "&");
+    let best = l!("Meilleur build {d} {er}, patch {p} : ", "Best {name} build {er}, patch {p}: ");
+    let head = l!("{} de victoires sur {} parties classées, tier {tier}", "{} win rate over {} ranked games, tier {tier}", pct(wr), int(g));
     let ks_it = match (ks.is_empty(), item.is_empty()) {
         (false, false) => l!(". {ks} en rune principale, {item} en premier objet.", ". {ks} keystone, {item} as first item."),
         (false, true) => l!(". {ks} en rune principale.", ". {ks} keystone."),
         _ => ".".into(),
     };
-    fit(vec![format!("{head}{ks_it}"), format!("{head}.")], 155)
+    let old = l!("{} de victoires pour {name} {er} sur {} parties classées, tier {tier}", "{name} {er}: {} win rate over {} ranked games, tier {tier}", pct(wr), int(g));
+    fit(vec![format!("{best}{head}{ks_it}"), format!("{old}{ks_it}"), format!("{best}{head}."), format!("{old}.")], 155)
 }
 /// H1 de la fiche : le nom en grand, la suite plus legere sur la meme ligne (en-tete de la reference)
 fn t_h1(name: &str, rf: &str) -> String {
@@ -836,23 +833,49 @@ fn h_items(name: &str) -> String {
     }
     format!("Objets {} : départ, ordre d'achat, bottes", de(name))
 }
-fn t_items_base(ndet: f64, nstart: f64, npaths: f64) -> String {
+fn t_items_base(ndet: f64, nstart: f64, npaths: f64, core: &[Value]) -> String {
     let mut p = l!("<p>Objets finis et bottes relevés sur les {} parties dont nous avons le détail des objets.", "<p>Completed items and boots from the {} games with full item data.", int(ndet));
     if nstart >= 10.0 {
         p.push_str(&l!(" Les départs viennent des {} parties dont nous avons la chronologie", " Starting items come from the {} games with a timeline", int(nstart)));
-        if npaths >= 10.0 {
+        if npaths >= PATHS_MIN {
             p.push_str(&l!(", l'ordre d'achat des {} où trois objets finis ont été achetés", ", build order from the {} where three completed items were bought", int(npaths)));
         }
         p.push('.');
+        if npaths < PATHS_MIN {
+            p.push_str(&l!(
+                " L'ordre d'achat s'affiche à partir de {} parties avec trois objets finis, il y en a {} sur ce poste.",
+                " Build order shows from {} games with three completed items; this role has {}.",
+                int(PATHS_MIN),
+                int(npaths)
+            ));
+        }
     }
     p.push_str("</p>");
+    // l'objet fini qui gagne le plus (500 parties au moins), juste avant la phrase qui dit pourquoi ce taux est gonfle
+    if let Some(x) = core.iter().filter(|x| f(&x["g"]) >= 500.0).max_by(|a, b| f(&a["wr"]).total_cmp(&f(&b["wr"]))) {
+        p.push_str(&l!(
+            "<p>Parmi les objets finis construits dans au moins 500 parties, {} gagne le plus : {} sur {} parties.</p>",
+            "<p>Among completed items built in at least 500 games, {} wins the most: {} over {} games.</p>",
+            esc(s(&x["name"])),
+            pct(f(&x["wr"])),
+            int(f(&x["g"]))
+        ));
+    }
+    p.push_str(t_items_wr());
     p
+}
+/// winrate des objets : biais des objets finis tard (une phrase, sous la base des objets)
+pub(crate) fn t_items_wr() -> &'static str {
+    t(
+        "<p>Le winrate d'un objet fini tard est gonflé : on l'achète surtout dans les parties longues, souvent déjà gagnées.</p>",
+        "<p>Late items have an inflated win rate: they're mostly bought in long games that are often already won.</p>",
+    )
 }
 fn h_start() -> &'static str {
     t("Objets de départ", "Starting items")
 }
-fn h_paths() -> &'static str {
-    t("Ordre d'achat des trois premiers objets", "Build order of the first three items")
+fn h_paths(n: f64) -> String {
+    l!("Ordre d'achat des trois premiers objets ({} parties)", "Build order of the first three items ({} games)", int(n))
 }
 fn h_core() -> &'static str {
     t("Objets finis les plus construits", "Most built completed items")
@@ -939,6 +962,17 @@ fn t_mu_intro(key: &str, name: &str, g10: Option<f64>, mixed: bool) -> String {
     });
     p
 }
+/// periode des face-a-face, en tete du texte des matchups (ils couvrent deux patchs, le reste de la page un seul)
+fn mu_scope(sc: &Value) -> String {
+    if sc.is_null() {
+        return String::new();
+    }
+    let mut x = scope_short(sc);
+    if let Some(c) = x.get(0..1) {
+        x = c.to_uppercase() + &x[1..];
+    }
+    l!("Face-à-face : {x}.", "Matchups: {x}.")
+}
 fn h_roles(name: &str) -> String {
     l!("{} aux autres postes", "{} in other roles", esc(name))
 }
@@ -948,26 +982,13 @@ fn h_modes(name: &str) -> String {
 
 // ---------------------------------------------------------------- textes : counters
 
-fn c_title(name: &str, rft: &str, role: &str) -> String {
-    if crate::i18n::en() {
-        let w = if role == "JUNGLE" { "in the jungle" } else { "in lane" };
-        return fit(
-            vec![
-                format!("{name} {rft} counters: who beats {name} {w}? | ATMapp"),
-                format!("{name} {rft} counters: who beats {name}? | ATMapp"),
-                format!("{name} {rft} counters | ATMapp"),
-                format!("{name} counters | ATMapp"),
-            ],
-            60,
-        );
-    }
-    let w = if role == "JUNGLE" { "en jungle" } else { "en voie" };
+fn c_title(name: &str, rft: &str, p: &str) -> String {
     fit(
         vec![
-            format!("Counter {name} {rft} : qui bat {name} {w} ? | ATMapp"),
-            format!("Counter {name} {rft} : qui bat {name} ? | ATMapp"),
-            format!("Counter {name} {rft} | ATMapp"),
-            format!("Counter {name} | ATMapp"),
+            l!("Counter {name} {rft} (patch {p}) : qui bat {name} ? | ATMapp", "{name} {rft} counters (patch {p}): who beats {name}? | ATMapp"),
+            l!("Counter {name} {rft} (patch {p}) | ATMapp", "{name} {rft} counters (patch {p}) | ATMapp"),
+            l!("Counter {name} {rft} | ATMapp", "{name} {rft} counters | ATMapp"),
+            l!("Counter {name} | ATMapp", "{name} counters | ATMapp"),
         ],
         60,
     )
@@ -976,7 +997,7 @@ fn c_desc(name: &str, role: &str, e: &Value, named: &[&Opp], window: Option<&(St
     let er = en_role(role);
     let fit = |c: Vec<String>, max: usize| fit(c.into_iter().map(|x| jg(x, role)).collect(), max);
     let tail = window.map(|w| l!(" Échange à chercher aux niveaux {}.", " Look for trades at levels {}.", band(&w.0))).unwrap_or_default();
-    let Some(c1) = named.first() else {
+    if named.is_empty() {
         return fit(
             vec![
                 l!(
@@ -994,12 +1015,23 @@ fn c_desc(name: &str, role: &str, e: &Value, named: &[&Opp], window: Option<&(St
             ],
             155,
         );
+    }
+    // les 3 premiers counters avec leur winrate, et le plus petit echantillon des trois
+    let top: Vec<&&Opp> = named.iter().take(3).collect();
+    let li: Vec<String> = top.iter().map(|o| format!("{} ({})", o.name, pct(100.0 - o.wr))).collect();
+    let list = match li.len() {
+        1 => format!("{}, {}", top[0].name, pct(100.0 - top[0].wr)),
+        n => format!("{} {} {}", li[..n - 1].join(", "), t("et", "and"), li[n - 1]),
     };
-    let head = l!("{0} de victoires pour {1} contre {name} {er} sur {2} parties de voie", "{1} wins {0} against {name} {er} over {2} lane games", pct(100.0 - c1.wr), c1.name, int(c1.g));
-    let rest = if named.len() >= 3 { l!(". {} et {} suivent", ". {} and {} come next", named[1].name, named[2].name) } else { String::new() };
-    // sans fenetre d'echange ni 2e et 3e counters, la description tomberait sous 70 caracteres : ce que la page montre en plus
-    let tail = if tail.is_empty() { l!(" Or à 10 min de chaque adversaire et comment jouer contre {name}.", " Gold at 10 min for each opponent and how to play against {name}.") } else { tail };
-    fit(vec![format!("{head}{rest}.{tail}"), format!("{head}{rest}."), format!("{head}.")], 155)
+    let ming = top.iter().map(|o| o.g).fold(f64::MAX, f64::min);
+    let d = de(name).replace("&amp;", "&");
+    let head = if top.len() > 1 {
+        l!("Meilleurs counters {d} {er} : {list} de victoires, sur au moins {} parties de voie chacun.", "Best counters to {name} {er}: {list} win rate, over at least {} lane games each.", int(ming))
+    } else {
+        l!("Meilleur counter {d} {er} : {list} de victoires sur {} parties de voie.", "Best counter to {name} {er}: {list} win rate over {} lane games.", int(ming))
+    };
+    let more = l!(" Or à 10 min et comment jouer contre {name}.", " Gold at 10 min and how to play against {name}.");
+    fit(vec![format!("{head}{more}"), format!("{head}{tail}"), head], 155)
 }
 fn c_h1(name: &str, role: &str) -> String {
     l!("Counter {} {} : qui gagne contre {} et comment", "{} counters {}: who beats {} and how", esc(name), en_role(role), esc(name))
@@ -1010,8 +1042,8 @@ fn c_answer(name: &str, role: &str, sc: &str, e: &Value, named: &[&Opp], counter
         let x1 = 100.0 - c1.wr;
         let mut a = match x1 {
             x if x >= 55.0 => l!(
-                "Contre {n} {er}, {} est le counter le plus net sur un gros échantillon : {} de victoires sur {} parties de voie {sc}",
-                "Against {n} {er}, {} is the clearest counter on a large sample: {} win rate over {} lane games {sc}",
+                "Contre {n} {er}, {} est le counter le plus net : {} de victoires sur {} parties de voie {sc}",
+                "Against {n} {er}, {} is the clearest counter: {} win rate over {} lane games {sc}",
                 esc(&c1.name),
                 pct(x),
                 int(c1.g)
@@ -1082,14 +1114,21 @@ fn c_answer(name: &str, role: &str, sc: &str, e: &Value, named: &[&Opp], counter
     }
     a
 }
-fn ch_counters(name: &str, role: &str) -> String {
-    l!("Les champions qui battent {} {}", "Champions that beat {} {}", esc(name), en_role(role))
-}
-fn ch_prey(name: &str) -> String {
-    if crate::i18n::en() {
-        return format!("Opponents {} dominates", esc(name));
+fn ch_counters(name: &str, role: &str, prey: bool) -> String {
+    match (prey, crate::i18n::en()) {
+        (false, _) => l!("Les champions qui battent {} {}", "Champions that beat {} {}", esc(name), en_role(role)),
+        (true, true) => format!("Champions that beat {0} {1}, and the ones {0} dominates", esc(name), en_role(role)),
+        (true, false) => format!("Les champions qui battent {} {}, et ceux {} domine", esc(name), en_role(role), que(name)),
     }
-    format!("Les adversaires {} domine", que(name))
+}
+fn ch_beat(name: &str) -> String {
+    l!("Battent {}", "Beat {}", esc(name))
+}
+fn ch_dom(name: &str) -> String {
+    if crate::i18n::en() {
+        return format!("{} dominates", esc(name));
+    }
+    format!("{} les domine", esc(name))
 }
 fn ch_howto(name: &str) -> String {
     l!("Comment jouer contre {}", "How to play against {}", esc(name))
@@ -1222,6 +1261,26 @@ fn m_no_wr() -> &'static str {
         "<p>Riot doesn't allow publishing win rate, placement or rankings drawn from Arena augments and items, so this page shows how often they're picked.</p>",
     )
 }
+/// ce qui change entre les cinq objets les plus construits du mode et ceux du build classe (hors bottes)
+fn item_swap(mode: &[Value], ranked: &[Value], mf: &str) -> String {
+    let five = |l: &[Value]| l.iter().filter(|x| x["boots"] != true).take(5).map(|x| s(&x["name"]).to_string()).collect::<Vec<_>>();
+    let (a, r) = (five(mode), five(ranked));
+    if a.len() < 5 || r.len() < 5 {
+        return String::new();
+    }
+    let only = |x: &[String], y: &[String]| x.iter().filter(|n| !y.contains(n)).map(|n| esc(n)).collect::<Vec<_>>();
+    let (new, gone) = (only(&a, &r), only(&r, &a));
+    if new.is_empty() {
+        return l!(" Les cinq objets les plus construits sont les mêmes en {mf} et en classé.", " The five most built items are the same in {mf} and in ranked.");
+    }
+    let v = if new.len() > 1 { t("remplacent", "replace") } else { t("remplace", "replaces") };
+    l!(
+        " Parmi les cinq objets les plus construits, {} {v} {} quand on passe du classé à l'{mf}.",
+        " Among the five most built items, {} {v} {} when you go from ranked to {mf}.",
+        super::patch::join_and(&new),
+        super::patch::join_and(&gone)
+    )
+}
 fn mh_ranked(name: &str) -> String {
     l!("{} en partie classée", "{} in ranked", esc(name))
 }
@@ -1269,6 +1328,8 @@ struct Lane {
     fb: (f64, f64),
     /// objets construits par l'adversaire : (nom, parties, victoires de l'adversaire, identifiant de l'icone)
     items: Vec<(String, f64, f64, String)>,
+    /// ce que couvrent ces face-a-face (patch actuel + precedent, voir tier::WINDOW)
+    scope: Value,
 }
 impl Lane {
     fn g(&self) -> f64 {
@@ -1307,7 +1368,7 @@ fn named<'a>(v: &[&'a Opp]) -> Vec<&'a Opp> {
     v.iter().filter(|o| o.g >= NAME_MIN).copied().collect()
 }
 
-/// tous les face-a-face de voie du champion a ce poste (parties classees de la vue par defaut)
+/// tous les face-a-face de voie du champion a ce poste (parties classees du patch actuel et du precedent)
 fn lane(app: &App, key: &str, role: &str) -> Lane {
     let tl = app.tier.tierlist("ranked", None, &app.dd);
     // adversaires classes a ce poste seulement (pas un Thresh support face a un Yasuo joue en bot)
@@ -1318,7 +1379,10 @@ fn lane(app: &App, key: &str, role: &str) -> Lane {
     let mut l = Lane::default();
     let mut items: HashMap<String, (f64, f64, String)> = HashMap::new();
     for o in keys.into_iter().filter(|o| !o.eq_ignore_ascii_case(key)) {
-        let m = app.tier.matchup2_at(key, o, r, None, None, &app.dd);
+        let m = app.tier.matchup2_at(key, o, r, Some(WINDOW), None, &app.dd);
+        if l.scope.is_null() {
+            l.scope = m["scope"].clone();
+        }
         let g = f(&m["g"]);
         if g <= 0.0 {
             continue;
@@ -1353,7 +1417,7 @@ fn lane(app: &App, key: &str, role: &str) -> Lane {
         l.opps.push(o);
     }
     l.items = items.into_iter().filter(|(n, _)| !n.is_empty()).map(|(n, (g, w, id))| (n, g, w, id)).collect();
-    l.items.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    l.items.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))); // a egalite : ordre fixe (HashMap)
     l
 }
 
@@ -1527,8 +1591,8 @@ fn ctx0(app: &Arc<App>, key: &str, role: &str) -> Ctx {
     }
 }
 
-/// Page indexee ? build et counters : tout champion joue en classe. ARAM, Mayhem : au moins ARAM_MIN parties
-/// dans le mode sur le patch en cours ET au moins 300 mots de contenu. Arena : en plus, les donnees doivent etre
+/// Page indexee ? build et counters : tout champion joue en classe. ARAM : au moins ARAM_MIN parties dans le mode sur
+/// le patch en cours. Arena, Mayhem : en plus, au moins 300 mots de contenu. Arena : en plus, les donnees doivent etre
 /// sur le patch de la vue par defaut (pas l'ancien agregat cumule).
 pub fn indexable_champion(app: &App, key: &str, mode: &str) -> bool {
     match mode {
@@ -1622,7 +1686,7 @@ fn champ_controls(key: &str, mode: &str, modes: &[&str], roles: &[(String, Strin
         ("matchups", "Matchups"),
         ("augments", "Augments"),
         ("objets-mode", t("Objets", "Items")),
-        ("questions", t("Questions", "FAQ")),
+        ("jouer", t("Conseils", "Tips")),
     ]
     .iter()
     .filter(|(id, _)| body.contains(&format!("id=\"{id}\"")))
@@ -1667,7 +1731,7 @@ fn role_pills(d: &Value, role: &str) -> String {
         .filter(|r| !role_fr(s(&r["role"])).is_empty())
         .map(|r| {
             let ro = s(&r["role"]);
-            let href = if ro == main { format!("/champion/{}", esc(key)) } else { format!("/champion/{}/ranked/{ro}", esc(key)) };
+            let href = role_href(key, ro, main);
             format!("<a href=\"{href}\"{}>{}<b>{}</b><small>{}</small></a>", if ro == role { " aria-current=\"page\"" } else { "" }, role_svg(ro), if ro == "BOTTOM" { "ADC" } else { role_fr(ro) }, pct(f(&r["pr"]) / tot * 100.0))
         })
         .collect();
@@ -1693,7 +1757,6 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let sk = arr(&d["skills"]);
     let ewr = f(&e["wr"]);
     let mut b = String::new();
-    let mut qa: Vec<(String, String)> = vec![];
 
     // runes : pages completes (icones + phrase) a gauche, runes cles et arbres secondaires a droite
     let pages = arr(&d["pages"]);
@@ -1714,24 +1777,6 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let sub = ks.first().map(|k| t_keystone(name, role, ndet, k, ks.get(1))).unwrap_or_default();
     // le panneau des runes et celui des sorts et competences vont cote a cote (plus bas)
     let runes_panel = panel("h2", "runes", &h_runes(name, role), &sub, &format!("{pg_html}{rune_lists}"), "");
-    // FAQ runes : la page complete (pas dans la reponse courte), sinon pas de question
-    if let Some(pg) = pages.first() {
-        let names: Vec<String> = arr(&pg["names"]).iter().map(|x| esc(s(x))).collect();
-        let sh = shards_of(pg);
-        let sh = if sh.is_empty() { String::new() } else { l!(", fragments {}", ", shards {}", sh.join(", ")) };
-        qa.push((
-            l!("Quelles sont les meilleures runes pour {n} {} ?", "What are the best runes for {n} {}?", en_role(role)),
-            l!(
-                "La page complète la plus jouée est {}{sh} : {} de victoires sur {} parties, choisie dans {} des pages relevées.",
-                "The most played full page is {}{sh}: {} win rate over {} games, picked in {} of recorded pages.",
-                names.join(", "),
-                pct(f(&pg["wr"])),
-                int(f(&pg["g"])),
-                pct(f(&pg["pick"]))
-            ),
-        ));
-    }
-
     // objets : un panneau, un tableau par groupe (memes colonnes alignees), icones devant les noms
     let st = arr(&d["start"]);
     let boots = arr(&d["items"]["boots"]);
@@ -1789,34 +1834,9 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
             .collect();
         // departs et ordres d'achat : deux listes cote a cote seulement a nombre de lignes egal
         let pair = if !st_rows.is_empty() && st_rows.len() == path_rows.len() { " a-pair" } else { "" };
-        ib.push_str(&format!("<div class=\"a-duo{pair}\"><div>{}</div><div>{}</div></div>", rls(h_start(), &st_rows), rls(h_paths(), &path_rows)).replace("<div></div>", ""));
-        items_panel = panel("h2", "objets", &h_items(name), &t_items_base(ndet, f(&d["n"]["start"]), f(&d["n"]["paths"])), &ib, "");
+        ib.push_str(&format!("<div class=\"a-duo{pair}\"><div>{}</div><div>{}</div></div>", rls(h_start(), &st_rows), rls(&h_paths(f(&d["n"]["paths"])), &path_rows)).replace("<div></div>", ""));
+        items_panel = panel("h2", "objets", &h_items(name), &t_items_base(ndet, f(&d["n"]["start"]), f(&d["n"]["paths"]), core), &ib, "");
     }
-    // FAQ build : seulement si elle ajoute un fait (l'objet fini qui gagne le plus sur au moins 500 parties)
-    let top_wr = core.iter().filter(|x| f(&x["g"]) >= 500.0).max_by(|a, b| f(&a["wr"]).total_cmp(&f(&b["wr"])));
-    if let Some(x) = top_wr {
-        let most = match path1 {
-            Some(p) => l!(
-                "Le chemin le plus joué est {} ({} de victoires sur {} parties).",
-                "The most played path is {} ({} win rate over {} games).",
-                arr(&p["items"]).iter().map(|x| esc(s(&x["name"]))).collect::<Vec<_>>().join(t(" puis ", " then ")),
-                pct(f(&p["wr"])),
-                int(f(&p["g"]))
-            ),
-            None => l!("Les objets les plus construits sont {}.", "The most built items are {}.", core3.join(", ")),
-        };
-        qa.push((
-            timely(&d["scope"], l!("Quel est le meilleur build {n} actuel ?", "What's the current best {n} build?")),
-            l!(
-                "{most} Parmi les objets finis construits dans au moins 500 parties, {} gagne le plus : {} sur {} parties.",
-                "{most} Among completed items built in at least 500 games, {} wins the most: {} over {} games.",
-                esc(s(&x["name"])),
-                pct(f(&x["wr"])),
-                int(f(&x["g"]))
-            ),
-        ));
-    }
-
     // sorts et competences
     let sp: Vec<String> = arr(&d["spells"])
         .iter()
@@ -1848,20 +1868,6 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
         b.push_str(&format!("<div class=\"a-panels a-2 a-build2\">{runes_panel}{}</div>", panel("h2", "competences", h_skills(), &t_skills_base(ndet, f(&d["n"]["skills"]).max(1.0)), &sb, "")));
         b.push_str(&items_panel);
         items_panel.clear();
-        if let Some(k) = sk.first() {
-            let start = lv.map(|lv1| l!(" Les trois premiers niveaux les plus joués : {}.", " Most played first three levels: {}.", s(&lv1["seq"]).chars().take(3).map(|c| c.to_string()).collect::<Vec<_>>().join(", "))).unwrap_or_default();
-            qa.push((
-                l!("Quel ordre de compétences sur {n} ?", "What skill order should {n} use?"),
-                l!(
-                    "{} dans {} des {} parties relevées, pour {} de victoires.{start}",
-                    "{} in {} of the {} recorded games, for a {} win rate.{start}",
-                    order(s(&k["order"])),
-                    pct(f(&k["pick"])),
-                    int(f(&d["n"]["skills"]).max(1.0)),
-                    pct(f(&k["wr"]))
-                ),
-            ));
-        }
     }
 
     // sans sorts ni competences : runes puis objets, l'un sous l'autre
@@ -1900,41 +1906,27 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
         let mu_prose = format!(
             "<div class=\"a-munote\"><h2 id=\"matchups\">{}</h2><input class=\"a-bv-r\" type=\"checkbox\" id=\"mu-more\"><div class=\"a-munote-t\">{}</div><label for=\"mu-more\">{}</label></div>",
             h_mu(name),
-            t_mu_intro(key, name, cx.lane.gold_at(0), mixed),
+            t_mu_intro(key, name, cx.lane.gold_at(0), mixed).replacen("<p>", &format!("<p>{} ", mu_scope(&cx.lane.scope)), 1),
             t("Lire la suite", "Read more")
         );
         // cartes des matchups (reference) ; les listes restent classees par la borne basse a 95 %
         top.push_str(&mu_cards(&ps, &cs, k, key, name, role, ewr));
         top.push_str(&mu_prose);
-        let nc = named(&cs);
-        if !nc.is_empty() {
-            let w: Vec<String> = nc.iter().take(3).map(|o| l!("{} ({} de victoires pour {n} sur {} parties)", "{} ({n} wins {} over {} games)", esc(&o.name), pct(o.wr), int(o.g))).collect();
-            qa.push((
-                l!("Quels face-à-face sont les plus durs pour {n} ?", "Which matchups are hardest for {n}?"),
-                l!(
-                    "Parmi les adversaires affrontés plus de {} fois en voie : {}. La liste complète est sur la page <a href=\"/champion/{}/counters\">counters</a>.",
-                    "Among opponents faced more than {} times in lane: {}. The full list is on the <a href=\"/champion/{}/counters\">counters</a> page.",
-                    int(NAME_MIN),
-                    w.join(", "),
-                    esc(key)
-                ),
-            ));
-        }
     }
     if let Some(a) = how_to_play(name, &cx.lane, ewr, sk.first(), path1) {
-        qa.push((l!("Comment jouer {n} {} ?", "How to play {n} {}?", en_role(role)), a));
+        b.push_str(&l!("<h2 id=\"jouer\">Comment jouer {n} {}</h2><p>{a}</p>", "<h2 id=\"jouer\">How to play {n} {}</h2><p>{a}</p>", en_role(role)));
     }
 
     // autres postes
+    let main_role = arr(&d["roles"]).iter().max_by(|a, b| f(&a["pr"]).total_cmp(&f(&b["pr"]))).map(|r| s(&r["role"])).unwrap_or("");
     let others: Vec<String> = arr(&d["roles"])
         .iter()
         .filter(|r| s(&r["role"]) != role && !role_fr(s(&r["role"])).is_empty())
         .map(|r| {
             l!(
-                "<a href=\"/champion/{}/ranked/{}\">{n} {}</a> (tier {}, {} de victoires, {} de taux de sélection)",
-                "<a href=\"/champion/{}/ranked/{}\">{n} {}</a> (tier {}, {} win rate, {} pick rate)",
-                esc(key),
-                s(&r["role"]),
+                "<a href=\"{}\">{n} {}</a> (tier {}, {} de victoires, {} de taux de sélection)",
+                "<a href=\"{}\">{n} {}</a> (tier {}, {} win rate, {} pick rate)",
+                role_href(key, s(&r["role"]), main_role),
                 en_role(s(&r["role"])),
                 esc(s(&r["tier"])),
                 pct(f(&r["wr"])),
@@ -1964,35 +1956,18 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
         b.push_str(&l!("<h2>{}</h2><p>Hors classé, {}.</p>", "<h2>{}</h2><p>Outside ranked: {}.</p>", h_modes(name), modes.join(t(" ; ", "; "))));
     }
 
-    let wr_q = l!(
-        "{} {} sur {} parties classées, tier {}{}.",
-        "{} {} over {} ranked games, tier {}{}.",
-        pct(ewr),
-        en_role(role),
-        int(f(&e["g"])),
-        esc(s(&e["tier"])),
-        match e["dwr"].as_f64() {
-            Some(x) if x >= 0.5 => l!(", en hausse de {} sur la dernière journée", ", up {} over the last day", points(x)),
-            Some(x) if x <= -0.5 => l!(", en baisse de {} sur la dernière journée", ", down {} over the last day", points(x)),
-            _ => String::new(),
-        }
-    );
-    let wr_ask = if crate::i18n::en() { format!("What is {} win rate?", poss(name)) } else { format!("Quel est le winrate {} ?", de(name)) };
-    qa.insert(1.min(qa.len()), (wr_ask, wr_q));
-    b.push_str(&faq(name, &qa));
-
     b.push_str(&links(
         &if crate::i18n::en() { format!("After the {n} build") } else { format!("Après le build {}", de(name)) },
         &[
             l!("<a href=\"/champion/{}/counters\">Qui bat {n} {} : counters et conseils</a>", "<a href=\"/champion/{}/counters\">Who beats {n} {}: counters and tips</a>", esc(key), en_role(role)),
             l!("<a href=\"/tierlist/ranked/{role}\">Tier list {rf} : les champions les mieux classés</a>", "<a href=\"/tierlist/ranked/{role}\">{rf} tier list: the top-rated champions</a>"),
-            t("<a href=\"/\">L'application ATMapp</a>, qui affiche l'écart d'or par voie pendant la partie", "<a href=\"/\">The ATMapp app</a>, which shows the gold gap per lane during the game").to_string(),
+            t("<a href=\"/overlays\">L'application ATMapp pour Windows</a>, bientôt disponible", "<a href=\"/overlays\">The ATMapp Windows app</a>, coming soon").to_string(),
         ],
     ));
 
     let ksn = ks.first().map(|k| s(&k["name"]).to_string()).unwrap_or_default();
     let first = path1.and_then(|p| arr(&p["items"]).first()).or(core.first()).map(|x| s(&x["name"]).to_string()).unwrap_or_default();
-    let mut m = Meta::new(path, t_title(name, rft), t_desc(name, en_role(role), ewr, f(&e["g"]), s(&e["tier"]), &ksn, &first));
+    let mut m = Meta::new(path, t_title(name, rft, &pn(&d["scope"]["patch"])), t_desc(name, en_role(role), &pn(&d["scope"]["patch"]), ewr, f(&e["g"]), s(&e["tier"]), &ksn, &first));
     m.h1 = t_h1(name, rf);
     m.image = format!("/api/splash/{}", s(&d["champ"]));
     m.pic = head_pic(s(&d["champ"]));
@@ -2001,7 +1976,7 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     m.aside = head_splash(s(&d["champ"]));
     // banniere d'origine : nom, « Build Classé Jungle » et la portee reelle des donnees (jamais un seul patch si cumule)
     let sc = &d["scope"];
-    let scope_lbl = if sc["legacy"] == true { l!("patchs {} à {}", "patches {} to {}", esc(s(&sc["from"])), esc(s(&sc["patch"]))) } else { format!("patch {}", esc(s(&sc["patch"]))) };
+    let scope_lbl = if sc["legacy"] == true { l!("patchs {} à {} cumulés", "patches {} to {} combined", pn(&sc["from"]), pn(&sc["patch"])) } else { format!("patch {}", pn(&sc["patch"])) };
     m.bn_name = l!("{n}<span class=\"a-bn-x\">Build, runes et counters {}, {scope_lbl}</span>", "{n}<span class=\"a-bn-x\">Build, runes and counters {}, {scope_lbl}</span>", en_role(role));
     // sous le nom : les competences, puis la reponse courte (main_html) ; onglets en bas de la carte (plus bas)
     m.bn_sub = abilities_row(cx);
@@ -2011,7 +1986,7 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let b0 = format!("{}{}{top}{}{grids}{}{}{rest}", kpi_strip(e, cx), build_card(d, cx), otp_block(&cx.otp, name), otp_tables(cx, name), trend_charts(cx, name));
     m.bn_pills = champ_tabs(&b0);
     // barre de filtres : la portee des donnees en pastille et une icone de reglages (vue interactive)
-    let chip = if sc["legacy"] == true { format!("{} → {}", esc(s(&sc["from"])), esc(s(&sc["patch"]))) } else { esc(s(&sc["patch"])) };
+    let chip = if sc["legacy"] == true { format!("{} → {}", pn(&sc["from"]), pn(&sc["patch"])) } else { pn(&sc["patch"]) };
     let (lab_patch, lab_live) = if crate::i18n::en() { (format!("Patches: {chip}. Change patch, rank or sort"), "Change patch, rank or sort") } else { (format!("Patchs : {chip}. Changer de patch, de rang ou de tri"), "Changer de patch, de rang ou de tri") };
     let compact = format!("<button type=\"button\" class=\"a-fchip\" data-live aria-label=\"{lab_patch}\">{chip}<i aria-hidden=\"true\">▾</i></button><button type=\"button\" class=\"a-ficon\" data-live aria-label=\"{lab_live}\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"6\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg></button>");
     b = format!("{}{b0}", build_controls(d, cx, &b0).replace(live_btn(), &compact).replace(tabs_nav(), &format!("{}{}", role_pills(d, role), tabs_nav())));
@@ -2034,122 +2009,94 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
     let (rf, rft) = (role_fr(role), rf_t(role));
     let n = esc(name);
     let (cs, ps) = (lane.counters(), lane.prey());
-    let counters: Vec<&Opp> = cs.iter().take(10).copied().collect();
+    let counters: Vec<&Opp> = cs.iter().take(8).copied().collect();
     let prey: Vec<&Opp> = ps.iter().take(8).copied().collect();
     let (nc, np) = (named(&cs), named(&ps));
     let window = lane.weak_band();
     let mut b = String::new();
-    let mut qa: Vec<(String, String)> = vec![];
 
+    // les deux classements cote a cote (refonte-pages.css .rf-rk, comme /studio) : meme nombre de lignes, n°1 sur son splash
+    let mx = |v: &[f64]| v.iter().cloned().fold(1.0, f64::max);
+    let row = |o: &Opp, wr: f64, top: f64, sub: String| RkRow {
+        icons: rf_ci(&o.img, 28),
+        name: format!("<a href=\"{}\">{}</a>", mu_url(key, &o.key, role), esc(&o.name)),
+        sub,
+        bar: Some(wr / top),
+        val: pct(wr),
+        art: rf_splash(&o.img),
+    };
     if !counters.is_empty() {
-        let sub = l!(
-            "<p>Classés par la borne basse de l'intervalle de confiance à 95 % du winrate de l'adversaire, sur au moins {} parties de voie : un counter mesuré sur peu de parties ne passe pas devant un counter bien mesuré.</p>",
-            "<p>Ranked by the lower bound of the 95% confidence interval of the opponent's win rate, over at least {} lane games: a counter measured on few games can't jump ahead of a well-measured one.</p>",
-            int(MU_ROW_MIN)
-        );
-        let has_gold = counters.iter().any(|o| o.g10.is_some());
-        let wcol = l!("Victoires contre {n}", "Win rate vs {n}");
-        let mut head = vec![
-            ("Champion", ""),
-            (wcol.as_str(), " class=\"n\""),
-            (t("Borne basse à 95 %", "95% lower bound"), " class=\"n\" data-pri=\"2\""),
-            (t("Écart avec son winrate habituel (points)", "Gap to usual win rate (points)"), " class=\"n\" data-pri=\"2\""),
-            (t("Parties", "Games"), " class=\"n\" data-pri=\"2\""),
-        ];
-        if has_gold {
-            head.push((t("Avance en or à 10 min", "Gold lead at 10 min"), " class=\"n\" data-pri=\"3\""));
-        }
-        head.push((t("Face-à-face", "Matchup"), " data-pri=\"3\""));
-        let rows: Vec<String> = counters
+        let top = mx(&counters.iter().map(|o| 100.0 - o.wr).collect::<Vec<_>>());
+        let rows_c: Vec<RkRow> = counters
             .iter()
             .map(|o| {
-                let gap = diff(100.0 - o.wr, o.base);
-                let mut r = format!(
-                    "<tr>{}{}<td class=\"n\" data-v=\"{}\" data-pri=\"2\">{}</td><td class=\"n a-sgn\" data-v=\"{gap}\" data-pri=\"2\">{}</td>{}",
-                    champ_th(&o.img, &o.key, &o.name),
-                    wr_td(100.0 - o.wr, o.g, None),
-                    o.lbf,
-                    pct(o.lbf),
-                    spt(gap),
-                    games_td(o.g, " data-pri=\"2\"")
-                );
-                if has_gold {
-                    r.push_str(&match o.g10 {
-                        Some(g) => format!("<td class=\"n\" data-v=\"{}\" data-pri=\"3\"><span class=\"a-cell\"><span>{}</span><i class=\"a-dv\" style=\"--d:{:.2}\" aria-hidden=\"true\"></i></span></td>", -g, gold(-g), (-g / 500.0).clamp(-1.0, 1.0)),
-                        None => "<td class=\"n\" data-v=\"0\" data-pri=\"3\"></td>".into(),
-                    });
-                }
-                r.push_str(&l!("<td data-pri=\"3\"><a class=\"a-more\" href=\"{}\">{} contre {n}</a></td></tr>", "<td data-pri=\"3\"><a class=\"a-more\" href=\"{}\">{} vs {n}</a></td></tr>", mu_url(key, &o.key, role), esc(&o.name)));
-                r
+                let gold = o.g10.map(|g| l!(" · {} or à 10 min", " · {} gold at 10 min", gold(-g))).unwrap_or_default();
+                row(o, 100.0 - o.wr, top, l!("{} parties · borne basse {}{gold}", "{} games · lower bound {}{gold}", int(o.g), pct(o.lbf)))
             })
             .collect();
-        b.push_str(&panel("h2", "counters", &ch_counters(name, role), &sub, &tbl(&ch_counters(name, role), &head, &rows, ""), ""));
+        let top = mx(&prey.iter().map(|o| o.wr).collect::<Vec<_>>());
+        let rows_p: Vec<RkRow> = prey.iter().map(|o| row(o, o.wr, top, l!("{} parties · borne basse {}", "{} games · lower bound {}", int(o.g), pct(o.lb)))).collect();
+        let wa = l!("victoires contre {n}", "win rate vs {n}");
+        let wb = if crate::i18n::en() { format!("{n} win rate") } else { format!("victoires {}", de(name)) };
+        let pair = if rows_p.is_empty() {
+            format!("<div class=\"rf-pair\">{}</div>", super::hubs::rk(&ch_beat(name), &wa, &rows_c, "dn"))
+        } else {
+            super::hubs::rk_pair((&ch_beat(name), &wa, rows_c, "dn"), (&ch_dom(name), &wb, rows_p, "up"), 8)
+        };
+        b.push_str(&format!(
+            "<h2 id=\"counters\">{}</h2>{}{pair}",
+            ch_counters(name, role, !prey.is_empty()),
+            l!(
+                "<p class=\"rf-lead\">Classés par la borne basse de l'intervalle de confiance à 95 % du winrate, sur au moins {} parties de voie : un counter mesuré sur peu de parties ne passe pas devant un counter bien mesuré.</p>",
+                "<p class=\"rf-lead\">Ranked by the lower bound of the 95% confidence interval of the win rate, over at least {} lane games: a counter measured on few games can't jump ahead of a well-measured one.</p>",
+                int(MU_ROW_MIN)
+            )
+        ));
         if !nc.is_empty() {
-            let li: Vec<String> = nc.iter().take(3).map(|o| l!("{} ({} de victoires sur {} parties)", "{} ({} win rate over {} games)", esc(&o.name), pct(100.0 - o.wr), int(o.g))).collect();
-            qa.push((
-                l!("Qui counter {n} {} ?", "Who counters {n} {}?", en_role(role)),
-                l!("Parmi les adversaires affrontés plus de {} fois en voie, classés par borne basse : {}.", "Among opponents faced more than {} times in lane, ranked by lower bound: {}.", int(NAME_MIN), li.join(", ")),
-            ));
             let best = nc.iter().max_by(|a, b| diff(100.0 - a.wr, a.base).total_cmp(&diff(100.0 - b.wr, b.base)));
             if let Some(o) = best.filter(|o| diff(100.0 - o.wr, o.base) >= 1.0) {
-                qa.push((
-                    l!("Quel champion gagne le plus contre {n} par rapport à son niveau habituel ?", "Which champion gains the most against {n} compared to their usual win rate?"),
-                    l!(
-                        "{} gagne {} contre {n}, soit {} de plus que son winrate habituel de {}, sur {} parties de voie.",
-                        "{} wins {} against {n}, {} above a usual win rate of {}, over {} lane games.",
-                        esc(&o.name),
-                        pct(100.0 - o.wr),
-                        points(diff(100.0 - o.wr, o.base)),
-                        pct(o.base),
-                        int(o.g)
-                    ),
+                b.push_str(&l!(
+                    "<p>{} progresse le plus face à {n} : {} de victoires dans ce duel, soit {} de plus que son winrate habituel de {}, sur {} parties de voie.</p>",
+                    "<p>{} gains the most from this matchup: {} against {n}, {} above a usual win rate of {}, over {} lane games.</p>",
+                    esc(&o.name),
+                    pct(100.0 - o.wr),
+                    points(diff(100.0 - o.wr, o.base)),
+                    pct(o.base),
+                    int(o.g)
                 ));
             }
         }
     }
 
-    if !prey.is_empty() {
-        let wcol = if crate::i18n::en() { format!("{n} win rate") } else { format!("Victoires {}", de(name)) };
-        let rows: Vec<String> = prey
-            .iter()
-            .map(|o| {
-                l!(
-                    "<tr>{}{}<td class=\"n\" data-v=\"{}\" data-pri=\"2\">{}</td>{}<td data-pri=\"3\"><a class=\"a-more\" href=\"{}\">{n} contre {}</a></td></tr>",
-                    "<tr>{}{}<td class=\"n\" data-v=\"{}\" data-pri=\"2\">{}</td>{}<td data-pri=\"3\"><a class=\"a-more\" href=\"{}\">{n} vs {}</a></td></tr>",
-                    champ_th(&o.img, &o.key, &o.name),
-                    wr_td(o.wr, o.g, None),
-                    o.lb,
-                    pct(o.lb),
-                    games_td(o.g, ""),
-                    mu_url(key, &o.key, role),
-                    esc(&o.name)
-                )
-            })
-            .collect();
-        let head = [(t("Adversaire", "Opponent"), ""), (wcol.as_str(), " class=\"n\""), (t("Borne basse à 95 %", "95% lower bound"), " class=\"n\" data-pri=\"2\""), (t("Parties", "Games"), " class=\"n\""), (t("Face-à-face", "Matchup"), " data-pri=\"3\"")];
-        b.push_str(&panel("h2", "domine", &ch_prey(name), "", &tbl(&ch_prey(name), &head, &rows, ""), ""));
-        if !np.is_empty() {
-            let li: Vec<String> = np.iter().take(3).map(|o| l!("{} ({} pour {n} sur {} parties)", "{} ({} for {n} over {} games)", esc(&o.name), pct(o.wr), int(o.g))).collect();
-            qa.push((
-                l!("Quels adversaires sont les plus faciles pour {n} ?", "Which opponents are easiest for {n}?"),
-                l!("Ceux contre qui {n} gagne le plus sûrement en voie, sur plus de {} parties : {}.", "The ones {n} beats most reliably in lane, over more than {} games: {}.", int(NAME_MIN), li.join(", ")),
-            ));
-        }
-    }
-
     // comment jouer contre : regles tirees des chiffres seulement, phase de voie (niveaux 1 a 10)
     let mut rules = vec![];
-    let mut short = vec![];
     if let Some(w) = &window {
         rules.push(c_rule_duel_weak(name, &w.0, w.1, w.2));
-        short.push(l!("prendre l'échange aux niveaux {} ({} des kills pour {n})", "trade at levels {} ({} of kills for {n})", band(&w.0), pct(w.1)));
     }
     if let Some(s2) = lane.strong_band() {
         rules.push(c_rule_duel_strong(name, &s2.0, s2.1, s2.2));
-        short.push(l!("éviter le duel aux niveaux {} ({} des kills pour {n})", "avoid fighting at levels {} ({} of kills for {n})", band(&s2.0), pct(s2.1)));
     }
-    if let Some(g10) = lane.gold_at(0).filter(|g| g.abs() >= 100.0) {
-        rules.push(c_rule_gold(name, g10, lane.gold_at(1)));
+    // aucune tranche de niveaux nette : l'ecart reel, pour que la section dise quand meme ce que montrent les duels
+    let lb = lane.lane_bands();
+    if window.is_none() && lane.strong_band().is_none() && !lb.is_empty() {
+        let (lo, hi) = lb.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x.1), b.max(x.1)));
+        let tot: f64 = lb.iter().map(|x| x.2).sum();
+        rules.push(l!(
+            "Aucun niveau ne fait la différence : des niveaux 1 à 10, {n} gagne entre {} et {} de ses duels ({} duels).",
+            "No level makes the difference: from level 1 to 10, {n} wins between {} and {} of duels ({} duels).",
+            pct(lo),
+            pct(hi),
+            int(tot)
+        ));
+    }
+    match lane.gold_at(0) {
+        Some(g10) if g10.abs() >= 100.0 => rules.push(c_rule_gold(name, g10, lane.gold_at(1))),
+        Some(g10) => rules.push(l!(
+            "À 10 minutes, {n} n'a que {} d'écart moyen avec son adversaire de voie : ni avance ni retard à exploiter tôt.",
+            "At 10 minutes, {n} is only {} away from the lane opponent on average: no early lead or deficit to exploit.",
+            pieces(g10)
+        )),
+        None => {}
     }
     if lane.fb.1 >= 200.0 {
         let fb = lane.fb.0 / lane.fb.1 * 100.0;
@@ -2161,38 +2108,18 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
         b.push_str(&format!("<h2>{}</h2>", ch_howto(name)));
         b.push_str(&c_howto_intro(name, lane.g()));
         b.push_str(&format!("<ul>{}</ul>", rules.iter().map(|r| format!("<li>{r}</li>")).collect::<String>()));
-        let a = if short.is_empty() {
-            rules[0].clone()
-        } else {
-            let tot: f64 = lane.lane_bands().iter().map(|x| x.2).sum();
-            let txt = short.join(t(" et ", " and "));
-            let mut c = txt.chars();
-            let txt = c.next().map(|x| x.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
-            l!("{txt}, d'après {} duels de voie relevés.", "{txt}, based on {} recorded lane duels.", int(tot))
-        };
-        qa.push((l!("Comment jouer contre {n} {} ?", "How to play against {n} {}?", en_role(role)), a));
     }
-    let items: Vec<&(String, f64, f64, String)> = lane.items.iter().filter(|x| x.1 >= 100.0).take(8).collect();
-    if !items.is_empty() {
-        let rows: Vec<String> = items.iter().map(|x| format!("<tr>{}{}{}</tr>", name_th(&icon("item", &x.3, 28, ""), &esc(&x.0)), games_td(x.1, ""), wr_td(x.2 / x.1 * 100.0, x.1, None))).collect();
-        let tb = tbl(&ch_items(name), &[(t("Objet", "Item"), ""), (t("Parties", "Games"), " class=\"n\""), (t("Victoires de l'adversaire", "Opponent win rate"), " class=\"n\"")], &rows, "");
-        b.push_str(&panel("h3", "objets-contre", &ch_items(name), "", &tb, "").replacen("class=\"a-panel\"", "class=\"a-panel a-narrow\"", 1));
-    }
-
     b.push_str(&format!("<h2>{}</h2>", ch_self(name)));
     b.push_str(&c_self(key, name, role, f(&e["wr"]), f(&e["g"]), nc.first().copied()));
-
-    let trend = match e["dwr"].as_f64() {
-        Some(x) if x >= 0.5 => l!(" Winrate en hausse de {} sur la dernière journée.", " Win rate up {} over the last day.", points(x)),
-        Some(x) if x <= -0.5 => l!(" Winrate en baisse de {} sur la dernière journée.", " Win rate down {} over the last day.", points(x)),
-        _ => String::new(),
-    };
-    let lvl_q = if crate::i18n::en() { format!("How strong is {n} right now?") } else { format!("Quel est le niveau {} en ce moment ?", de(name)) };
-    qa.push((
-        timely(&d["scope"], lvl_q),
-        l!("Tier {} {} : {} de victoires sur {} parties classées.{trend}", "Tier {} {}: {} win rate over {} ranked games.{trend}", esc(s(&e["tier"])), en_role(role), pct(f(&e["wr"])), int(f(&e["g"]))),
-    ));
-    b.push_str(&faq(name, &qa));
+    let items: Vec<&(String, f64, f64, String)> = lane.items.iter().filter(|x| x.1 >= 100.0).take(8).collect();
+    if !items.is_empty() {
+        let top = mx(&items.iter().map(|x| x.2 / x.1 * 100.0).collect::<Vec<_>>());
+        let rows: Vec<RkRow> = items
+            .iter()
+            .map(|x| RkRow { icons: icon("item", &x.3, 28, ""), name: esc(&x.0), sub: l!("{} parties", "{} games", int(x.1)), bar: Some(x.2 / x.1 * 100.0 / top), val: pct(x.2 / x.1 * 100.0), art: String::new() })
+            .collect();
+        b.push_str(&format!("<div class=\"rf-pair\" id=\"objets-contre\">{}</div>", super::hubs::rk(&ch_items(name), t("victoires de l'adversaire", "opponent win rate"), &rows, "")));
+    }
 
     let mut next = vec![
         l!("<a href=\"/champion/{}\">Build {n} {rf} : runes et objets</a>", "<a href=\"/champion/{}\">{n} {rf} build: runes and items</a>", esc(key)),
@@ -2203,12 +2130,33 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
     }
     b.push_str(&links(&if crate::i18n::en() { format!("After the {n} counters") } else { format!("Après les counters {}", de(name)) }, &next));
 
-    let mut m = Meta::new(format!("/champion/{key}/counters"), c_title(name, rft, role), c_desc(name, role, e, &nc, window.as_ref()));
+    let mut m = Meta::new(format!("/champion/{key}/counters"), c_title(name, rft, &pn(&d["scope"]["patch"])), c_desc(name, role, e, &nc, window.as_ref()));
     m.image = format!("/api/splash/{key}");
     m.h1 = c_h1(name, role);
-    m.pic = head_pic(s(&d["champ"]));
-    m.answer = jg(c_answer(name, role, &scope_in(&d["scope"]), e, &nc, &counters, np.first().copied(), window.as_ref()), role);
-    m.fresh = fresh_ranked(&d["scope"], f(&e["g"]));
+    // bandeau (refonte-pages.css .rf-hero) : splash du champion, liens Build / Counters / Tier list ; tuiles dessous
+    let champ = s(&d["champ"]);
+    m.amb = rf_splash(champ);
+    m.hero = true;
+    let (k, build, tl) = (esc(key), l!("Build {n}", "{n} build"), l!("Tier list {rf}", "{rf} tier list"));
+    m.aside = format!(
+        "<nav class=\"rf-ctl\" aria-label=\"{}\"><a href=\"/champion/{k}\">{build}</a><a href=\"/champion/{k}/counters\" aria-current=\"page\">Counters</a><a href=\"/tierlist/ranked/{role}\">{tl}</a></nav>",
+        t("Pages du champion", "Champion pages")
+    );
+    let mut kp = vec![
+        (rf_ci(champ, 36), l!("{n} {}", "{n} {}", en_role(role)), l!("{} <small>de victoires</small>", "{} <small>win rate</small>", pct(f(&e["wr"])))),
+        (String::new(), l!("Tier {}", "Tier {}", en_role(role)), esc(s(&e["tier"]))),
+        (String::new(), t("Parties analysées", "Games analysed").into(), int(f(&e["g"]))),
+    ];
+    if let Some(o) = nc.first() {
+        kp.push((rf_ci(&o.img, 36), t("Counter le plus sûr", "Safest counter").into(), format!("{} <small>{}</small>", esc(&o.name), pct(100.0 - o.wr))));
+    }
+    if let Some(w) = &window {
+        kp.push((String::new(), t("Fenêtre d'échange", "Trading window").into(), l!("niv. {} <small>{} des kills pour {n}</small>", "lvl {} <small>{} of kills for {n}</small>", esc(&w.0), pct(w.1))));
+    }
+    m.tiles = rf_kpi(&kp);
+    let msc = if lane.scope.is_null() { &d["scope"] } else { &lane.scope };
+    m.answer = jg(c_answer(name, role, &scope_in(msc), e, &nc, &counters, np.first().copied(), window.as_ref()), role);
+    m.fresh = format!("{} {}", fresh_ranked(&d["scope"], f(&e["g"])), mu_scope(&lane.scope)).trim_end().to_string();
     let crumb = if crate::i18n::en() { format!("{name} counters") } else { format!("Counters {}", de(name).replace("&amp;", "&")) };
     m.crumbs = vec![(l!("Build {name} {rf}", "{name} {rf} build"), format!("/champion/{key}")), (crumb, m.path.clone())];
     m.body = jg(b, role);
@@ -2217,7 +2165,7 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
 
 // ---------------------------------------------------------------- page ARAM, Arena, Mayhem
 
-fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, ranked: Option<(f64, String, String)>) -> Meta {
+fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, ranked: Option<(f64, String, String)>, near: &[(String, String, f64)]) -> Meta {
     let key = s(&d["key"]);
     let name = s(&d["name"]);
     let e = &d["entry"];
@@ -2231,15 +2179,11 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
     let an = |x: &Value| esc(s(&x["name"]).trim_end_matches('.'));
     let aug3: Vec<String> = augs.iter().take(3).map(an).collect();
     let mut b = String::new();
-    let mut qa: Vec<(String, String)> = vec![];
 
     if !augs.is_empty() {
         let rows: Vec<String> = augs.iter().map(|x| format!("<tr>{}{}{}</tr>", name_th(&icon("aug", &vid(&x["id"]), 28, ""), &an(x)), rate_td(Some(f(&x["pick"])), 100.0, ""), games_td(f(&x["g"]), ""))).collect();
         let tb = tbl(&mh_augs(name), &[("Augment", ""), h_pick(), (t("Parties", "Games"), " class=\"n\"")], &rows, "");
         b.push_str(&panel("h2", "augments", &mh_augs(name), "", &tb, ""));
-        let li: Vec<String> = augs.iter().take(3).map(|x| format!("{} ({})", an(x), pct(f(&x["pick"])))).collect();
-        let ans = if crate::i18n::en() { format!("The most picked by {n} players: {}.", li.join(", ")) } else { format!("Les plus choisis par les joueurs {} : {}.", de(name), li.join(", ")) };
-        qa.push((l!("Quels augments prendre sur {n} en {mf} ?", "Which augments to take on {n} in {mf}?"), ans));
     }
     if !core.is_empty() {
         let wr = core.iter().any(|x| x.get("wr").is_some());
@@ -2252,22 +2196,57 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
                 format!("<tr>{}{}{w}{}</tr>", name_th(&icon("item", &vid(&x["id"]), 28, ""), &esc(s(&x["name"]))), rate_td(Some(f(&x["pick"])), 100.0, ""), games_td(f(&x["g"]), ""))
             })
             .collect();
-        let best = core.iter().filter(|x| f(&x["g"]) >= 30.0 && x.get("wr").is_some()).max_by(|a, b| f(&a["wr"]).partial_cmp(&f(&b["wr"])).unwrap_or(std::cmp::Ordering::Equal));
-        let foot = best.map(|x| m_items_best(name, s(&x["name"]), f(&x["wr"]), f(&x["g"]))).unwrap_or_default();
+        let best = core.iter().filter(|x| f(&x["g"]) >= 100.0 && x.get("wr").is_some()).max_by(|a, b| f(&a["wr"]).partial_cmp(&f(&b["wr"])).unwrap_or(std::cmp::Ordering::Equal));
+        let mut foot = best.map(|x| m_items_best(name, s(&x["name"]), f(&x["wr"]), f(&x["g"]))).unwrap_or_default();
+        // l'objet le plus construit face a celui des trois premiers qui gagne le plus (ARAM, Mayhem : winrate permis)
+        let top3: Vec<&Value> = core.iter().filter(|x| x["boots"] != true).take(3).collect();
+        if let (true, Some(a), Some(w)) = (wr, top3.first(), top3.iter().max_by(|a, b| f(&a["wr"]).total_cmp(&f(&b["wr"])))) {
+            foot.push_str(&if s(&a["name"]) == s(&w["name"]) {
+                l!(
+                    "<p>{} est à la fois l'objet le plus construit ({} des parties) et celui des trois premiers qui gagne le plus ({}).</p>",
+                    "<p>{} is both the most built item ({} of games) and the top winner of the first three ({}).</p>",
+                    esc(s(&a["name"])),
+                    pct(f(&a["pick"])),
+                    pct(f(&a["wr"]))
+                )
+            } else {
+                l!(
+                    "<p>{} est l'objet le plus construit ({} des parties, {} de victoires), mais {} gagne plus souvent : {} sur {} parties.</p>",
+                    "<p>{} is the most built item ({} of games, {} win rate), but {} wins more often: {} over {} games.</p>",
+                    esc(s(&a["name"])),
+                    pct(f(&a["pick"])),
+                    pct(f(&a["wr"])),
+                    esc(s(&w["name"])),
+                    pct(f(&w["wr"])),
+                    int(f(&w["g"]))
+                )
+            });
+        }
         b.push_str(&panel("h2", "objets-mode", &mh_items(name, mf), "", &tbl(&mh_items(name, mf), &head, &rows, ""), &foot));
-        let li: Vec<String> = core
-            .iter()
-            .filter(|x| x["boots"] != true)
-            .take(3)
-            .map(|x| if wr { l!("{} (construit dans {} des parties, {} de victoires)", "{} (built in {} of games, {} win rate)", esc(s(&x["name"])), pct(f(&x["pick"])), pct(f(&x["wr"]))) } else { format!("{} ({})", esc(s(&x["name"])), pct(f(&x["pick"]))) })
-            .collect();
-        qa.push((
-            if arena { l!("Quels objets construire sur {n} en Arena ?", "What items to build on {n} in Arena?") } else { l!("Quel est le meilleur build {n} en {mf} ?", "What's the best {n} build in {mf}?") },
-            l!("Objets les plus construits sur {} parties, hors bottes : {}.", "Most built items over {} games, boots aside: {}.", int(f(&e["g"])), li.join(", ")),
-        ));
     }
     if arena {
         b.push_str(m_no_wr());
+    }
+    // ARAM, Mayhem : taille de l'echantillon et marge du winrate (intervalle de Wilson a 95 %)
+    let (g, w) = (f(&e["g"]), f(&e["g"]) * f(&e["wr"]) / 100.0);
+    if !arena && g >= 30.0 {
+        let (lo, hi) = (wilson_lb(w, g), 100.0 - wilson_lb(g - w, g));
+        let verdict = if lo > 50.0 {
+            l!("même au bas de la fourchette, {n} gagne plus d'une partie sur deux.", "even at the low end, {n} wins more than half of these games.")
+        } else if hi < 50.0 {
+            l!("même au haut de la fourchette, {n} reste sous la moitié de parties gagnées.", "even at the high end, {n} stays below half of games won.")
+        } else {
+            l!("la fourchette contient 50 %, donc l'écart à une partie sur deux n'est pas encore tranché.", "the range includes 50%, so the gap from an even win rate isn't settled yet.")
+        };
+        b.push_str(&l!(
+            "<h2>Winrate {} en {mf} : échantillon et marge</h2><p>{} de victoires sur {} parties. Avec cet échantillon, l'intervalle de confiance à 95 % va de {} à {} : {verdict}</p>",
+            "<h2>{} {mf} win rate: sample size and margin</h2><p>{} win rate over {} games. With this sample, the 95% confidence interval runs from {} to {}: {verdict}</p>",
+            if crate::i18n::en() { n.clone() } else { de(name) },
+            pct(f(&e["wr"])),
+            int(g),
+            pct(lo),
+            pct(hi)
+        ));
     }
     if let (Some((i, tot)), false) = (pos, arena) {
         b.push_str(&format!("<h2>{}</h2>", mh_tier(name, mf)));
@@ -2279,27 +2258,14 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
             i + 1,
             pct(f(&e["pr"]))
         ));
-        let q = if crate::i18n::en() { format!("How strong is {n} in {mf}?") } else { format!("Quel est le niveau {} en {mf} ?", de(name)) };
-        qa.push((q, l!("Tier {}, {}e sur {tot} champions, {what} sur {} parties.", "Tier {}, #{} of {tot} champions, {what} over {} games.", esc(s(&e["tier"])), i + 1, int(f(&e["g"])))));
-    }
-    if let Some((wr, role, roles)) = &ranked {
-        b.push_str(&l!("<h2>{}</h2><p>En classé, {n} se joue {roles}.</p>", "<h2>{}</h2><p>In ranked, {n} is played {roles}.</p>", mh_ranked(name)));
-        if !arena {
-            let d = diff(f(&e["wr"]), *wr);
-            qa.push((
-                l!("Plus de victoires en {mf} qu'en classé pour {n} ?", "Does {n} win more in {mf} than in ranked?"),
-                l!(
-                    "{} : {} de victoires en {mf} contre {} en classé {}.",
-                    "{}: {} win rate in {mf} against {} in ranked games {}.",
-                    if d >= 0.5 { t("Oui", "Yes") } else if d <= -0.5 { t("Non", "No") } else { t("À peu près le même", "About the same") },
-                    pct(f(&e["wr"])),
-                    pct(*wr),
-                    en_role(role)
-                ),
-            ));
+        if !near.is_empty() {
+            let li: Vec<String> = near.iter().map(|(w, c, x)| format!("{w} {} ({})", esc(c), pct(*x))).collect();
+            b.push_str(&l!("<p>Voisins au classement : {}.</p>", "<p>Neighbours in the ranking: {}.</p>", li.join(t(" ; ", "; "))));
         }
     }
-    b.push_str(&faq(name, &qa));
+    if let Some((_, _, roles)) = &ranked {
+        b.push_str(&l!("<h2>{}</h2><p>En classé, {n} se joue {roles}.{}</p>", "<h2>{}</h2><p>In ranked, {n} is played {roles}.{}</p>", mh_ranked(name), item_swap(core, arr(&d["rankedCore"]), mf)));
+    }
     if crate::i18n::en() {
         b.push_str(&links(
             &format!("After the {n} {mf} build"),
@@ -2333,8 +2299,9 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
 
 /// page d'un mode (ARAM, Arena, Mayhem) avec sa regle d'indexation
 fn mode_page(app: &App, key: &str, mode: &str) -> Option<Meta> {
-    let d = app.tier.champion(key, mode, None, &app.dd)?;
+    let mut d = app.tier.champion(key, mode, None, &app.dd)?;
     let ck = s(&d["key"]).to_string();
+    d["rankedCore"] = app.tier.champion(key, "ranked", None, &app.dd).map_or(Value::Null, |x| x["items"]["core"].clone());
     let tl = app.tier.tierlist(mode, None, &app.dd);
     let all = arr(&tl["champs"]);
     let pos = all.iter().position(|c| s(&c["key"]) == ck).map(|p| (p, all.len()));
@@ -2344,17 +2311,28 @@ fn mode_page(app: &App, key: &str, mode: &str) -> Option<Meta> {
     let ranked = rr.first().map(|c| {
         let roles: Vec<String> = rr
             .iter()
-            .map(|c| l!("<a href=\"/champion/{}/ranked/{}\">{}</a> (tier {}, {} de victoires)", "<a href=\"/champion/{}/ranked/{}\">{}</a> (tier {}, {} win rate)", esc(&ck), s(&c["role"]), en_role(s(&c["role"])), esc(s(&c["tier"])), pct(f(&c["wr"]))))
+            .map(|x| l!("<a href=\"{}\">{}</a> (tier {}, {} de victoires)", "<a href=\"{}\">{}</a> (tier {}, {} win rate)", role_href(&ck, s(&x["role"]), s(&c["role"])), en_role(s(&x["role"])), esc(s(&x["tier"])), pct(f(&x["wr"]))))
             .collect();
         (f(&c["wr"]), s(&c["role"]).to_string(), roles.join(", "))
     });
-    let mut m = other_mode(&d, mode, format!("/champion/{ck}/{mode}"), pos, ranked);
+    // champions juste au-dessus et au-dessous dans la tier list du mode
+    let near: Vec<(String, String, f64)> = pos
+        .map(|(p, _)| {
+            [(p.checked_sub(1), t("juste au-dessus,", "just above,")), (Some(p + 1), t("juste en dessous,", "just below,"))]
+                .into_iter()
+                .filter_map(|(i, w)| i.and_then(|i| all.get(i)).map(|c| (w.to_string(), s(&c["name"]).to_string(), f(&c["wr"]))))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut m = other_mode(&d, mode, format!("/champion/{ck}/{mode}"), pos, ranked, if mode == "arena" { &[] } else { &near });
     // barre de controles (avant le compte des mots : son bouton y etait deja, rendu par live_button)
     let modes: Vec<&str> = ["aram", "arena", "mayhem"].into_iter().filter(|x| *x == mode || mode_entry(app, x, &ck).is_some()).collect();
     m.body = format!("{}{}", champ_controls(&ck, mode, &modes, &[], &m.body), m.body);
     let sc = app.tier.scope();
     let cur_ok = tl["patch"] == current_patch(app);
-    let enough = f(&d["entry"]["g"]) >= ARAM_MIN && prose_words(&m) >= 300;
+    // ARAM : sans leur bloc FAQ ces pages passent sous 300 mots, mais leur demande est mesuree (« jinx aram », releve
+    // du 16/12/2026) : le compte des mots ne vaut que pour Arena et Mayhem.
+    let enough = f(&d["entry"]["g"]) >= ARAM_MIN && (mode == "aram" || prose_words(&m) >= 300);
     let arena_ok = mode != "arena" || (sc["legacy"] != true && tl["patch"] == sc["patch"]);
     m.index = cur_ok && enough && arena_ok;
     m.updated = stamp(app);
@@ -2443,6 +2421,7 @@ pub(crate) mod tests {
             duels: vec![("1-2".into(), 400.0, 380.0), ("3-5".into(), 900.0, 700.0), ("6-8".into(), 500.0, 650.0), ("14-18".into(), 30.0, 2.0)],
             fb: (2400.0, 5000.0),
             items: vec![("Sablier de Zhonya".into(), 900.0, 470.0, "3157".into()), ("Voile de la banshee".into(), 420.0, 230.0, String::new())],
+            scope: Value::Null,
         }
     }
     fn check(m: &Meta) {
@@ -2454,7 +2433,7 @@ pub(crate) mod tests {
         for bad in ['—', '–', '“', '”', '’'] {
             assert!(!h.contains(bad) && !m.title.contains(bad) && !m.desc.contains(bad), "{bad}");
         }
-        assert!(!h.contains("FAQPage") && m.faq.is_empty());
+        assert!(!h.contains("FAQPage") && !h.contains("a-faq"));
         for bad in ["-0,0", "pts", "1 pièces", "partie de ARAM", "sorts dans l'ordre", "14 à 18", "11 à 13"] {
             assert!(!h.contains(bad) && !m.desc.contains(bad), "{bad} : {h}");
         }
@@ -2506,18 +2485,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn counters_nommes_au_dessus_de_1000() {
-        let m = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &lane_fx());
+    fn counters_nommes_au_dessus_du_seuil() {
+        // Champ0 : pire winrate pour Ahri, mais 120 parties (sous NAME_MIN) : dans le tableau, jamais nomme
+        let mut fx = lane_fx();
+        fx.opps[0] = Opp::new("C0", "Champ0", 80.0, 80.0 * 0.40, 50.0, None);
+        let m = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &fx);
         check(&m);
-        // Champ0 (300 parties) a le pire winrate pour Ahri mais ne peut pas etre nomme ; Champ5 (1 050) si
         assert!(!m.answer.contains("Champ0") && !m.desc.contains("Champ0"), "{}", m.answer);
-        assert!(m.answer.contains("Champ5") && m.body.contains("Comment jouer contre Ahri"), "{}", m.answer);
-        assert!(m.title.starts_with("Counter Ahri Mid"));
-        // aucun counter a 1 000 parties : le plus solide est cite avec ses parties, sans superlatif
+        assert!(m.answer.contains("Champ") && m.body.contains("Comment jouer contre Ahri"), "{}", m.answer);
+        assert!(m.title.starts_with("Counter Ahri Mid") && m.desc.starts_with("Meilleurs counters d'Ahri"), "{} / {}", m.title, m.desc);
+        // aucun counter au seuil : le plus solide est cite avec ses parties, sans superlatif
         let mut small = lane_fx();
-        small.opps.retain(|o| o.g < 1000.0);
+        small.opps = (0..4).map(|i| Opp::new(&format!("C{i}"), &format!("Champ{i}"), 80.0, 80.0 * 0.44, 50.0, None)).collect();
         let m = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &small);
-        assert!(m.answer.starts_with("Aucun adversaire affronté plus de 1\u{202f}000 fois") && !m.answer.contains("le plus net"), "{}", m.answer);
+        assert!(m.answer.starts_with("Aucun adversaire de voie à plus de 100 parties") && !m.answer.contains("le plus net"), "{}", m.answer);
     }
 
     #[test]
@@ -2531,7 +2512,7 @@ pub(crate) mod tests {
             let mut d = champ(name, role, wr, 90.0);
             d["entry"] = serde_json::json!({ "tier": "S", "wr": wr + 3.0, "g": 425, "pr": 13.0 });
             for mode in ["aram", "arena"] {
-                no_gender(&text(&other_mode(&d, mode, format!("/champion/{name}/{mode}"), Some((3, 120)), Some((wr, role.to_string(), "au top".into())))));
+                no_gender(&text(&other_mode(&d, mode, format!("/champion/{name}/{mode}"), Some((3, 120)), Some((wr, role.to_string(), "au top".into())), &[])));
             }
         }
     }
@@ -2541,16 +2522,16 @@ pub(crate) mod tests {
         let mut d = champ("Jinx", "BOTTOM", 52.0, 90.0);
         d["entry"] = serde_json::json!({ "tier": "S", "wr": 54.1, "g": 425, "pr": 13.0 });
         d["items"]["core"] = serde_json::json!((0..10).map(|i| serde_json::json!({ "name": format!("Objet numéro {i}"), "pick": 60.0 - i as f64 * 5.0, "wr": 50.0 + i as f64 * 0.4, "g": 250 - i * 20, "boots": i == 0 })).collect::<Vec<_>>());
-        let m = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "en bot (tier S, 51,0 % de victoires)".into())));
+        let m = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "en bot (tier S, 51,0 % de victoires)".into())), &[]);
         check(&m);
         assert!(m.answer.contains("3,1 points de plus"), "{}", m.answer);
         // bottes hors de la meta et de la reponse
         assert!(!m.desc.contains("numéro 0") && m.desc.contains("numéro 1"), "{}", m.desc);
         // Arena : taux de selection seulement
-        let a = other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None);
+        let a = other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]);
         assert!(!main_html(&a).contains("place moyenne") && !main_html(&a).contains("premières places"));
         let low = { let mut x = d.clone(); x["entry"]["wr"] = serde_json::json!(48.0); x };
-        assert!(other_mode(&low, "aram", "/x".into(), Some((3, 120)), None).answer.contains("d'ARAM"));
+        assert!(other_mode(&low, "aram", "/x".into(), Some((3, 120)), None, &[]).answer.contains("d'ARAM"));
     }
 
     /// pages en anglais : aucun reste de francais dans le texte visible (les noms des donnees de test sont francais)
@@ -2575,14 +2556,14 @@ pub(crate) mod tests {
             fr(&ranked(&champ("Lee Sin", "JUNGLE", 47.0, 90.0), &cx, "/champion/LeeSin".into(), true));
             let c = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &lane_fx());
             check(&c);
-            assert!(c.title.starts_with("Ahri Mid counters") && c.answer.contains("Champ5"), "{}", c.title);
+            assert!(c.title.starts_with("Ahri Mid counters") && c.answer.contains("Champ") && c.desc.starts_with("Best counters to Ahri"), "{} | {}", c.title, c.desc);
             fr(&c);
             let mut d = champ("Jinx", "BOTTOM", 52.0, 90.0);
             d["entry"] = serde_json::json!({ "tier": "S", "wr": 54.1, "g": 425, "pr": 13.0 });
-            let a = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "in bot lane".into())));
+            let a = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "in bot lane".into())), &[]);
             assert!(a.answer.contains("3.1 points higher"), "{}", a.answer);
             fr(&a);
-            fr(&other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None));
+            fr(&other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]));
         });
         // le francais ne bouge pas hors de la portee anglaise
         assert!(points(2.1) == "2,1 points" && band("1-2") == "1 et 2");
@@ -2590,12 +2571,16 @@ pub(crate) mod tests {
 
     #[test]
     fn petits_outils() {
+        let it = |l: &[&str]| l.iter().map(|n| serde_json::json!({ "name": n })).collect::<Vec<_>>();
+        let (x, y) = (it(&["A", "B", "C", "D", "E"]), it(&["C", "B", "A", "F", "G"]));
+        assert_eq!(item_swap(&x, &y, "ARAM"), " Parmi les cinq objets les plus construits, D et E remplacent F et G quand on passe du classé à l'ARAM.");
+        assert!(item_swap(&x, &x, "ARAM").contains("les mêmes") && item_swap(&x[..4], &y, "ARAM").is_empty());
         assert_eq!(mu_url("Zed", "Ahri", "MIDDLE"), "/matchup/ahri-vs-zed/mid");
         assert_eq!(mu_url("Ahri", "Zed", "BOTTOM"), "/matchup/ahri-vs-zed/adc");
         assert_eq!(band("1-2"), "1 et 2");
         assert_eq!(band("14-18"), "14 à 18");
         assert_eq!((gold(-0.3), gold(12.4), pieces(1.0), pieces(-70.0)), ("0".into(), "+12".into(), "1 pièce d'or".into(), "70 pièces d'or".into()));
-        assert_eq!((points(1.34), points(2.1), points(-0.04), spt(-0.04)), ("1,3 point".into(), "2,1 points".into(), "0 point".into(), "0".into()));
+        assert_eq!((points(1.34), points(2.1), points(-0.04)), ("1,3 point".into(), "2,1 points".into(), "0 point".into()));
         // ecart calcule sur les chiffres affiches (49,5 et 50,9 -> 1,4)
         assert_eq!(points(diff(50.94, 49.46)), "1,4 point");
         assert!(wilson_lb(600.0, 1000.0) > wilson_lb(65.0, 100.0));

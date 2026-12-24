@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#111316">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATMapp : stats, builds et overlay League of Legends</title>
-<meta name="description" content="ATMapp : profils de joueurs, tierlist, builds, runes, matchups et overlay en jeu pour League of Legends. Données des parties classées, mises à jour chaque jour.">
+<title>ATMapp : stats, builds et tier list League of Legends</title>
+<meta name="description" content="ATMapp : profils de joueurs, tierlist, builds, runes et matchups pour League of Legends. Données des parties classées, mises à jour chaque jour. Appli Windows bientôt disponible.">
 <script>/* appli Windows (Tauri) ou site ouvert sur ce PC : barre laterale ; site en ligne : barre du haut. Avant le premier affichage. */
 if (window.__TAURI__ || window.__TAURI_INTERNALS__ || /^(127\.|localhost$|\[::1\])/.test(location.hostname)) document.documentElement.classList.add('app');</script>
 <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/refonte-watch.css">
 <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
@@ -43,6 +44,8 @@ if (window.__TAURI__ || window.__TAURI_INTERNALS__ || /^(127\.|localhost$|\[::1\
       <a href="/tierlist/arena"><span class="a-dd-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg></span><span><b>Arena</b><small>Les duos, à la place moyenne</small></span></a>
     </div></details>
     <a href="/matchups" data-nav="matchups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Matchups</a>
+    <a href="/patch" data-nav="patch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zm9 1.5V8h3.5M8 12h8v2H8zm0 4h8v2H8z"/></svg>Patchs</a>
+    <a href="/watch" data-nav="watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/></svg>Regarder</a>
     <a href="/ladder" data-nav="ladder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-4 4.9V15h3v2H8v-2h3v-3.1A5 5 0 0 1 7 7zM4 5h2v2a3 3 0 0 1-2-2zm14 0h2a3 3 0 0 1-2 2zM8 19h8v2H8z"/></svg>Classement</a>
     <a href="/studio" data-nav="studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zm9 1.5V8h3.5zM8 17h2v-5H8zm3 0h2V9h-2zm3 0h2v-3h-2z"/></svg>Stats du patch</a>
     <a href="/pros" data-nav="pros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg>Équipes pros</a>
@@ -54,7 +57,6 @@ if (window.__TAURI__ || window.__TAURI_INTERNALS__ || /^(127\.|localhost$|\[::1\
       <a href="/live/local" data-nav="live"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2l1.4-1.4a8 8 0 0 1 0-11.4zm14.2 0-1.4 1.4a8 8 0 0 1 0 11.4l1.4 1.4a10 10 0 0 0 0-14.2z"/></svg>Partie en direct</a>
       <a href="/multi" data-nav="multi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20a7 7 0 0 1 14 0zm14.5 0a8.9 8.9 0 0 0-2.3-5.6A5.5 5.5 0 0 1 22 20z"/></svg>Recherche multiple</a>
       <a href="/duel" data-nav="duel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l7 7-2 2-7-7V3zm16 0v2l-7 7-2-2 7-7zM6 15l3 3-2 2-3-3zm12 0 2 2-3 3-2-2z"/></svg>Duel</a>
-      <a href="/watch" data-nav="watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/></svg>Regarder</a>
       <a href="/search" data-nav="search" class="a-nav-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Chercher un joueur</a>
       <a href="/collections" data-nav="collections" class="a-apponly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>Collections</a>
     </div>
@@ -82,5 +84,6 @@ function place(){if(m.matches){t.insertBefore(n,a);r.appendChild(f);}else{t.afte
 place();m.addEventListener('change',place);})();</script>
 <script defer src="/app.js"></script>
 <script defer src="/client.js"></script>
+<script defer src="/patch-alert.js"></script>
 </body>
 </html>

@@ -85,6 +85,7 @@ document.addEventListener('click', (e) => {
   // changer de langue recharge la page (le serveur rend l'autre langue)
   if (a && a.hasAttribute('hreflang')) return;
   if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || /^\/(api|rec)\//.test(a.pathname) || /\.[a-z0-9]+$/i.test(a.pathname)) return;
+  if (a.search) return; // lien avec parametres (filtre de rang ?rank=) : page complete du serveur
   e.preventDefault(); go(a.pathname);
 });
 function readId(form) {
@@ -224,7 +225,7 @@ async function api(path, keep) {
     throw e;
   }
   if (!keep && my !== NAV) return STALE();
-  if (!r.ok || j.error) { const e = new Error(j.error || `${TX('Erreur', 'Error')} ${r.status}`); e.retry = j.retry; throw e; }
+  if (!r.ok || j.error) { const e = new Error(j.error || `${TX('Erreur', 'Error')} ${r.status}`); e.retry = j.retry; e.status = r.status; throw e; }
   if (API_KEEP.test(path)) apiMem.set(path, { at: Date.now(), j });
   return j;
 }
@@ -358,7 +359,7 @@ async function widget(el, mode) {
   // liste vide : pas de bloc (jamais « pas de donnees »)
   if (!d.champs.length) { el.hidden = true; return; }
   const arena = mode === 'arena';
-  el.innerHTML = `<a class="w-title" href="/tierlist/${mode}">${esc(d.patch || '')} ${arena ? TX('Tier list Arena', 'Arena tier list') : 'Tier list & builds'} <span aria-hidden="true">›</span></a>
+  el.innerHTML = `<a class="w-title" href="/tierlist/${mode}">${esc(patchLbl(d.patch))} ${arena ? TX('Tier list Arena', 'Arena tier list') : 'Tier list & builds'} <span aria-hidden="true">›</span></a>
     <table class="tl small"><thead><tr><th>Champion</th><th>Tier</th><th>${arena ? TX('Place moy.', 'Avg. place') : TX('Winrate', 'Win rate')}</th><th>${TX('Pickrate', 'Pick rate')}</th></tr></thead><tbody>
     ${d.champs.slice(0, 5).map((c) => `<tr data-href="${champLink(c, mode)}"><td class="ch"><a href="${champLink(c, mode)}">${champImg(c.champ)}<b>${esc(c.name)}</b>${roleIcon(c.role)}</a></td><td>${tierBadge(c.tier)}</td>
       <td>${arena ? `<b class="num">${nf(c.pl, 2)}</b><small>${nf(c.top1, 1)}${PC} top 1</small>` : `<b class="num">${nf(c.wr, 1)}${PC}</b><small>${dwr(c.dwr)}</small>`}</td><td><b class="num">${nf(c.pr, 1)}${PC}</b></td></tr>`).join('')}
@@ -499,18 +500,20 @@ const TL_RANKS = EN ? [['', 'Emerald+'], ['platine', 'Platinum and below'], ['to
 const RK_ICON = { '': ['EMERALD'], platine: ['PLATINUM'], tous: ['IRON', 'GOLD', 'CHALLENGER'] };
 // filtre de rang : une pastille par tranche, avec l'embleme du rang (plus de liste deroulante)
 const rkChips = (id, sc, cur) => `<div class="a-rankf" id="${id}" role="group" aria-label="${TX('Rang', 'Rank')}">${rankOpts(sc).map(([k, l]) => `<button type="button" class="a-rkc" data-v="${k}"${k === cur ? ' aria-pressed="true"' : ' aria-pressed="false"'} title="${l}">${RK_ICON[k].map((r) => `<img src="/ranks/mini/${r}.svg" alt="" width="20" height="18">`).join('')}<span>${l}</span></button>`).join('')}</div>`;
-const rkWire = (el, cb) => { if (el) el.addEventListener('click', (e) => { const b = e.target.closest('.a-rkc'); if (!b) return; tlRank = b.dataset.v; try { localStorage.setItem('atm-tlrank', tlRank); } catch (x) { /* ignore */ } cb(); }); };
+const rkWire = (el, cb) => { if (el) el.addEventListener('click', (e) => { const b = e.target.closest('button.a-rkc'); if (!b || b.getAttribute('aria-pressed') === 'true' || el.querySelectorAll('.a-rkc').length < 2) return; tlRank = b.dataset.v; try { localStorage.setItem('atm-tlrank', tlRank); } catch (x) { /* ignore */ } cb(); }); };
 const rankOpts = (sc) => (sc && sc.legacy ? [] : TL_RANKS);
 let tlRank = (() => { try { return localStorage.getItem('atm-tlrank') || ''; } catch (e) { return ''; } })();
 // patch choisi ('' = patch par defaut : l'actuel des qu'il a assez de parties, sinon le precedent)
 let tlPatch = (() => { try { return localStorage.getItem('atm-patch') || ''; } catch (e) { return ''; } })();
 const BAND_FR = EN ? { emerald_plus: 'Emerald and above', other: 'below Emerald', all: 'all ranks' } : { emerald_plus: 'Émeraude et plus', other: 'sous Émeraude', all: 'tous rangs' };
 // ce que couvrent les chiffres classes : « Patch 16.24, Émeraude et plus »
-const scopeTxt = (sc) => (!sc ? '' : sc.legacy ? TX(`Patchs ${esc(sc.from)} à ${esc(sc.patch)} cumulés, tous rangs`, `Patches ${esc(sc.from)} to ${esc(sc.patch)} combined, all ranks`) : `Patch ${esc(sc.patch)}, ${BAND_FR[sc.band] || TX('tous rangs', 'all ranks')}`);
+// numero officiel d'un patch de l'API pour l'affichage (meme regle que tier.rs patch_label) : "16.24" -> "26.24"
+const patchLbl = (p) => { const m = /^(1[4-9])\.(\d+)/.exec(p || ''); return m ? `${+m[1] + 10}.${m[2]}` : String(p || ''); };
+const scopeTxt = (sc) => (!sc ? '' : sc.legacy ? TX(`Patchs ${esc(patchLbl(sc.from))} à ${esc(patchLbl(sc.patch))} cumulés, tous rangs`, `Patches ${esc(patchLbl(sc.from))} to ${esc(patchLbl(sc.patch))} combined, all ranks`) : `Patch ${esc(patchLbl(sc.patch))}, ${BAND_FR[sc.band] || TX('tous rangs', 'all ranks')}`);
 // libelle du rang de la tierlist ; l'ancien cumul couvre tous les rangs
 const rankLabel = (sc) => (sc && sc.legacy && (tlRank === '' || tlRank === 'tous') ? TX('Tous les rangs', 'All ranks') : (TL_RANKS.find((r) => r[0] === tlRank) || TL_RANKS[0])[1]);
 // options du choix de patch (vue du script et page du serveur)
-const patchOpts = (sc) => sc.patches.map((p) => [p.patch, TX(`Patch ${p.patch} (${nf(p.g)} parties)`, `Patch ${p.patch} (${nf(p.g)} games)`)]).concat(sc.legacyPatches ? [['cumul', TX(`Patchs ${sc.legacyPatches.replace('-', ' à ')} cumulés`, `Patches ${sc.legacyPatches.replace('-', ' to ')} combined`)]] : []);
+const patchOpts = (sc) => sc.patches.map((p) => [p.patch, TX(`Patch ${patchLbl(p.patch)} (${nf(p.g)} parties)`, `Patch ${patchLbl(p.patch)} (${nf(p.g)} games)`)]).concat(sc.legacyPatches ? [['cumul', TX(`Patchs ${sc.legacyPatches.split('-').map(patchLbl).join(' à ')} cumulés`, `Patches ${sc.legacyPatches.split('-').map(patchLbl).join(' to ')} combined`)]] : []);
 // choix du patch : par defaut, patchs collectes, ancien cumul
 function patchSelect(sc) {
   if (!sc || !(sc.patches || []).length) return '';
@@ -633,7 +636,7 @@ async function tierlist(mode, roleSel) {
     : ranked ? (role ? `Tier list ${ROLE_TITLE[role]} LoL : meilleurs picks en classé | ATMapp` : 'Tier list LoL : meilleurs champions par poste | ATMapp') : `Tier list ${MODES[mode]} LoL : meilleurs champions | ATMapp`;
   const upd = d.updated ? new Date(d.updated * 1000).toLocaleString(LOC, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   // ligne de portee : exactement ce que l'API a renvoye (patch, rangs, parties)
-  const scope = [ranked ? `${scopeTxt(d.scope)}${d.scope && !d.scope.legacy && tlRank && tlRank !== 'tous' ? ` (${rankLabel(d.scope)})` : ''}` : TX(`Parties ${MODES[mode]}`, `${MODES[mode]} games`) + (d.patch ? ', patch ' + esc(d.patch) : ''), TX(`${nf(d.matches)} parties`, `${nf(d.matches)} games`), upd ? TX(`mis à jour le ${upd}`, `updated ${upd}`) : ''].filter(Boolean).join(' · ');
+  const scope = [ranked ? `${scopeTxt(d.scope)}${d.scope && !d.scope.legacy && tlRank && tlRank !== 'tous' ? ` (${rankLabel(d.scope)})` : ''}` : TX(`Parties ${MODES[mode]}`, `${MODES[mode]} games`) + (d.patch ? ', patch ' + esc(patchLbl(d.patch)) : ''), TX(`${nf(d.matches)} parties`, `${nf(d.matches)} games`), upd ? TX(`mis à jour le ${upd}`, `updated ${upd}`) : ''].filter(Boolean).join(' · ');
   const cur = (b) => (b ? ' aria-current="page"' : '');
   const h1 = EN
     ? (ranked ? (role ? `LoL ${ROLE_TITLE[role]} tier list: best ranked champions` : 'LoL tier list: the best champions in all five roles') : `${MODES[mode]} tier list: best champions`)
@@ -649,7 +652,7 @@ async function tierlist(mode, roleSel) {
   view.innerHTML = `<article class="a-page">
     <h1>${esc(h1)}</h1>
     <p class="fresh">${scope}.</p>
-    ${modeOld(mode) ? `<p class="fresh">${TX(`Le mode ${MODES[mode]} n'est plus dans le jeu depuis le patch ${esc(modeOld(mode))} : ce sont les données de ce patch-là.`, `${MODES[mode]} left the game in patch ${esc(modeOld(mode))}, so these are the stats from that patch.`)}</p>` : ''}
+    ${modeOld(mode) ? `<p class="fresh">${TX(`Le mode ${MODES[mode]} n'est plus dans le jeu depuis le patch ${esc(patchLbl(modeOld(mode)))} : ce sont les données de ce patch-là.`, `${MODES[mode]} left the game in patch ${esc(patchLbl(modeOld(mode)))}, so these are the stats from that patch.`)}</p>` : ''}
     <div class="a-controls" data-tl-controls>
       <nav class="a-tabs" aria-label="${TX('Mode de jeu', 'Game mode')}">${modeTabs().map(([k, l]) => `<a href="/tierlist${k === 'ranked' ? '' : '/' + k}"${cur(k === mode)}>${l}</a>`).join('')}</nav>
       ${ranked ? `<nav class="a-seg" aria-label="${TX('Poste', 'Role')}"><a href="/tierlist"${cur(!role)}>${TX('Tous', 'All')}</a>${Object.keys(ROLE_FR).map((r) => { const l = r === 'BOTTOM' ? 'ADC' : ROLE_FR[r]; return `<a class="a-rb" href="/tierlist/ranked/${r}" data-l="${l}"${cur(r === role)}>${roleBtn(r, l)}</a>`; }).join('')}</nav>` : ''}
@@ -722,8 +725,12 @@ async function championPage(key, mode, role) {
     body += `<div class="a-panels a-2 a-build2">${runesP}${skP}</div>`;
     const st = (d.start || []).map((x) => rl(x.items.map((i) => icn('item', i.id, 32)).join(''), esc(x.items.map((i) => i.name + (i.n > 1 ? ' x' + i.n : '')).join(' + ')), x));
     const pa = (d.paths || []).map((x) => rl(x.items.map((i) => icn('item', i.id, 32)).join('<i class="a-then" aria-hidden="true">›</i>'), esc(x.items.map((i) => i.name).join(TX(' puis ', ' then '))), x));
-    const duo = `<div class="a-duo${st.length && st.length === pa.length ? ' a-pair' : ''}">${st.length ? `<div>${rls(TX('Objets de départ', 'Starting items'), st)}</div>` : ''}${pa.length ? `<div>${rls(TX("Ordre d'achat des trois premiers objets", 'First three items, in order'), pa)}</div>` : ''}</div>`;
-    body += aPanel('objets', TX(`Objets ${de(d.name)} : départ, ordre d'achat, bottes`, `${de(d.name)} items: starters, build order, boots`), '', tilesI(TX('Objets finis les plus construits', 'Most built finished items'), d.items.core) + tilesI(TX('Bottes', 'Boots'), d.items.boots) + duo);
+    const duo = `<div class="a-duo${st.length && st.length === pa.length ? ' a-pair' : ''}">${st.length ? `<div>${rls(TX('Objets de départ', 'Starting items'), st)}</div>` : ''}${pa.length ? `<div>${rls(TX(`Ordre d'achat des trois premiers objets (${nf(d.n.paths)} parties)`, `Build order of the first three items (${nf(d.n.paths)} games)`), pa)}</div>` : ''}</div>`;
+    // ordre d'achat masque sous 100 chemins (tier.rs PATHS_MIN) ; biais du winrate des objets finis tard (seo/champion.rs t_items_wr)
+    const PATHS_MIN = 100, np = (d.n && d.n.paths) || 0;
+    const itNote = (!pa.length && d.n && d.n.start >= 10 ? TX(`L'ordre d'achat s'affiche à partir de ${PATHS_MIN} parties avec trois objets finis, il y en a ${nf(np)} sur ce poste. `, `Build order shows from ${PATHS_MIN} games with three completed items; this role has ${nf(np)}. `) : '')
+      + TX("Le winrate d'un objet fini tard est gonflé : on l'achète surtout dans les parties longues, souvent déjà gagnées.", "Late items have an inflated win rate: they're mostly bought in long games that are often already won.");
+    body += aPanel('objets', TX(`Objets ${de(d.name)} : départ, ordre d'achat, bottes`, `${de(d.name)} items: starters, build order, boots`), itNote, tilesI(TX('Objets finis les plus construits', 'Most built finished items'), d.items.core) + tilesI(TX('Bottes', 'Boots'), d.items.boots) + duo);
     // « Bon contre / Contre par » juste sous l'en-tete, puis le build des OTP (#otp-slot, rempli par otpShelf),
     // dans l'ordre de la page du serveur (seo/champion.rs)
     const k = Math.min(d.matchups.strong.length, d.matchups.weak.length, 5);
@@ -755,7 +762,7 @@ async function championPage(key, mode, role) {
   const cur = (b) => (b ? ' aria-current="page"' : '');
   const tot = d.roles.reduce((n, r) => n + (r.pr || 0), 0) || 1;
   const filters = d.scope ? `<div class="a-push">${rankOpts(d.scope).length ? `${rkChips('chrank', d.scope, tlRank)}` : ''}${patchSelect(d.scope).replace('<select id="tlpatch"', '<select class="a-select" id="tlpatch"')}</div>` : '';
-  const scope = d.scope ? TX(`${scopeTxt(d.scope)} : ${nf(d.scope.games)} parties.`, `${scopeTxt(d.scope)}: ${nf(d.scope.games)} games.`) : TX(`Données cumulées jusqu'au patch ${esc(d.patch || '?')}.`, `Combined data up to patch ${esc(d.patch || '?')}.`);
+  const scope = d.scope ? TX(`${scopeTxt(d.scope)} : ${nf(d.scope.games)} parties.`, `${scopeTxt(d.scope)}: ${nf(d.scope.games)} games.`) : TX(`Données cumulées jusqu'au patch ${esc(patchLbl(d.patch) || '?')}.`, `Combined data up to patch ${esc(patchLbl(d.patch) || '?')}.`);
   const roleN = e.role === 'BOTTOM' ? 'ADC' : ROLE_FR[e.role] || '';
   view.innerHTML = `<article class="a-page">
     <div class="a-hero a-bn"><span class="a-portrait">${icn('champion', d.champ, 64)}</span>
@@ -1296,10 +1303,10 @@ async function profile(reg, id, tab, count, fresh) {
       requestAnimationFrame(() => scrollTo(0, y));
       return;
     }
-    profAuto.t = setTimeout(poll, j && j.pending ? 2000 : j && j.retry ? Math.max(5, j.retry) * 1000 : 60000);
+    profAuto.t = setTimeout(poll, j && j.pending ? 4000 : j && j.retry ? Math.max(5, j.retry) * 1000 : 60000);
   };
   // parties encore en route (premier affichage) : elles arrivent toutes les 2 s
-  profAuto.t = setTimeout(poll, d.pending ? 2000 : 60000);
+  profAuto.t = setTimeout(poll, d.pending ? 4000 : 60000);
   fb.addEventListener('click', () => {
     if (freshLeft(reg, id) > 0) return;
     try { localStorage.setItem(freshKey(reg, id), String(Date.now())); } catch (e) { /* ignore */ }
@@ -1488,24 +1495,27 @@ const DUEL = [
   [TX('Morts avant 14 min', 'Deaths before 14 min'), (s) => s.early, (v) => nf(v, 1), -1],
   [TX('Kills en solo', 'Solo kills'), (s) => s.solo, (v) => nf(v, 1), 1],
 ];
+// bandeau-formulaire des outils (duel, recherche multiple) : refonte-pages.css .rf-hero.rf-tool, splash d'un champion
+const toolHero = (champ, title, lead, form) => `<header class="rf-hero rf-tool" style="--rf-img:url(/api/splash/${encodeURIComponent(champ)})"><div class="rf-hero-t"><h1 tabindex="-1">${title}</h1><div class="answer"><p>${lead}</p></div>${form}</div></header>`;
 async function duel(reg, a, b) {
   const [J1, J2, VS] = [TX('Joueur 1', 'Player 1'), TX('Joueur 2', 'Player 2'), TX('contre', 'vs')], PH = TX(' : Pseudo#TAG', ': Name#TAG');
-  const form = `<form class="a-pform" id="duelForm" autocomplete="off"><label class="sr-only" for="dA">${J1}</label><input class="a-input" id="dA" name="a" placeholder="${J1}${PH}" value="${esc(a || '')}"><span class="a-pform-x">${VS}</span><label class="sr-only" for="dB">${J2}</label><input class="a-input" id="dB" name="b" placeholder="${J2}${PH}" value="${esc(b || '')}"><button class="a-btn primary" type="submit">${TX('Comparer', 'Compare')}</button></form>`;
+  const form = `<form class="rf-form" id="duelForm" autocomplete="off"><label class="sr-only" for="dA">${J1}</label><input class="a-input" id="dA" name="a" placeholder="${J1}${PH}" value="${esc(a || '')}"><span class="rf-x2">${VS}</span><label class="sr-only" for="dB">${J2}</label><input class="a-input" id="dB" name="b" placeholder="${J2}${PH}" value="${esc(b || '')}"><button class="a-btn primary" type="submit">${TX('Comparer', 'Compare')}</button><p class="rf-form-e" id="duelErr" role="status"></p></form>`;
+  const lead = TX('Victoires, KDA, or à 15 min, farm, vision et morts en début de partie, sur les dernières parties classées de chacun.', "Win rate, KDA, gold at 15 min, farm, vision and early deaths, from each player's recent ranked games.");
+  const page = (champ, err, body) => { view.innerHTML = `<article class="seo">${toolHero(champ, TX('Duel de joueurs', 'Player duel'), lead, form)}${body || ''}</article>`; if (err) $('#duelErr').textContent = err; bind(); };
   const bind = () => { const df = $('#duelForm'); attachSuggest(df.a, () => {}); attachSuggest(df.b, () => {}); df.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target, ok = (v) => /^.{1,32}#.{1,8}$/.test(v.trim());
-    if (!ok(f.a.value) || !ok(f.b.value)) { problem(TX('Il manque un joueur', 'A player is missing'), TX('Écrire les deux Riot ID complets, avec le #tag.', 'Enter both full Riot IDs, including the #tag.'), false); view.insertAdjacentHTML('afterbegin', form); bind(); return; }
+    if (!ok(f.a.value) || !ok(f.b.value)) { $('#duelErr').textContent = TX('Il manque un joueur : écrire les deux Riot ID complets, avec le #tag.', 'A player is missing: enter both full Riot IDs, including the #tag.'); return; }
     go(`/duel/${region}/${idPath(f.a.value)}/${idPath(f.b.value)}`);
   }); };
-  const head = `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${TX('Duel de joueurs', 'Player duel')}</h1><p>${TX('Victoires, KDA, or à 15 min, farm, vision et morts en début de partie, sur les dernières parties classées de chacun.', "Win rate, KDA, gold at 15 min, farm, vision and early deaths, from each player's recent ranked games.")}</p></div></header>`;
-  if (!a || !b) { view.innerHTML = `${head}${form}`; bind(); return; }
+  if (!a || !b) { page('Annie'); return; }
   loading(`${a.split('#')[0]} ${VS} ${b.split('#')[0]}`, TX('Analyse des deux joueurs en cours.', 'Analyzing both players.'));
   let A, B;
   try { [A, B] = await Promise.all([api(`/api/profile?region=${reg}&id=${encodeURIComponent(a)}`), api(`/api/profile?region=${reg}&id=${encodeURIComponent(b)}`)]); }
-  catch (e) { problem(TX('Duel impossible', "Couldn't load the duel"), e.message, false); view.insertAdjacentHTML('afterbegin', form); bind(); return; }
+  catch (e) { page('Annie', `${TX('Duel impossible', "Couldn't load the duel")} : ${e.message}`); return; }
   cache[`${reg}|${a}|20`] = A; cache[`${reg}|${b}|20`] = B;
   let sa = 0, sb = 0;
-  // valeur meilleure en --ink, l'autre en --muted ; barre divergente vers le meilleur (pas de couleur victoire/defaite entre deux joueurs)
+  // valeur meilleure en --ink, l'autre en --muted ; barre vers le meilleur en or, l'autre en gris (pas de couleur victoire/defaite entre deux joueurs)
   const rows = DUEL.map(([lab, f, fmt, dir]) => {
     const va = f(A.report.stats), vb = f(B.report.stats);
     let win = 0;
@@ -1513,17 +1523,17 @@ async function duel(reg, a, b) {
     if (win === 1) sa++; if (win === 2) sb++;
     const tot = Math.abs(va || 0) + Math.abs(vb || 0) || 1;
     const pa = Math.round((Math.abs(va || 0) / tot) * 100), pb = 100 - pa;
-    return `<tr><td class="n ${win === 1 ? 'best' : ''}">${va == null ? '' : fmt(va)}</td><td class="a-duel-b l" aria-hidden="true"><i style="width:${pa}%"></i></td><th scope="row">${lab}</th><td class="a-duel-b" aria-hidden="true"><i style="width:${pb}%"></i></td><td class="${win === 2 ? 'best' : ''}">${vb == null ? '' : fmt(vb)}</td></tr>`;
+    return `<li><b class="num${win === 1 ? ' best' : ''}">${va == null ? '' : fmt(va)}</b><span class="rf-db l" aria-hidden="true"><i class="${win === 1 ? 'best' : ''}" style="width:${pa}%"></i></span><span>${lab}</span><span class="rf-db" aria-hidden="true"><i class="${win === 2 ? 'best' : ''}" style="width:${pb}%"></i></span><b class="num${win === 2 ? ' best' : ''}">${vb == null ? '' : fmt(vb)}</b></li>`;
   }).join('');
   const sA = A.ranks.find((r) => r.queue === 'Solo/Duo'), sB = B.ranks.find((r) => r.queue === 'Solo/Duo');
   const verdict = EN
     ? (sa === sb ? `Tied, ${sa} each` : `${sa > sb ? A.name : B.name} leads on ${Math.max(sa, sb)} of ${sa + sb} stats`)
     : sa === sb ? `Égalité, ${sa} partout` : `${sa > sb ? A.name : B.name} devant sur ${Math.max(sa, sb)} stats sur ${sa + sb}`;
-  const who = (P_, id, s) => `<a class="a-duel-p" href="/p/${reg}/${idPath(id)}"><img src="${img('profileicon', P_.icon)}" alt="" width="40" height="40"><span><b>${esc(P_.name)}</b><small>${esc(rankTxt(s))}${P_.report.role_fr ? ' · ' + esc(P_.report.role_fr) : ''}</small></span></a>`;
-  view.innerHTML = `${head}${form}<section class="a-panel" aria-labelledby="p-duel"><header class="a-panel-h"><div><h2 class="a-panel-t" id="p-duel">${esc(verdict)}</h2><p class="a-panel-s">${TX(`sur les ${A.report.stats.n} et ${B.report.stats.n} dernières parties classées ; pour les morts avant 14 min, le plus bas l'emporte`, `last ${A.report.stats.n} and ${B.report.stats.n} ranked games; for deaths before 14 min, lower wins`)}</p></div></header>
-    <div class="a-duel-h">${who(A, a, sA)}<span class="a-pform-x">${VS}</span>${who(B, b, sB)}</div>
-    <div class="a-panel-b"><table class="a-tbl a-duel"><caption>${TX('Comparaison stat par stat', 'Stat-by-stat comparison')}</caption><thead><tr><th scope="col" class="n">${esc(A.name)}</th><th></th><th scope="col">Stat</th><th></th><th scope="col">${esc(B.name)}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
-  bind();
+  const who = (P_, id, s) => `<a href="/p/${reg}/${idPath(id)}"><img src="${img('profileicon', P_.icon)}" alt="" width="44" height="44"><span><b>${esc(P_.name)}</b><small>${esc(rankTxt(s))}${P_.report.role_fr ? ' · ' + esc(P_.report.role_fr) : ''}</small></span></a>`;
+  // bandeau : le champion le plus joue du joueur 1, s'il est connu
+  const champ = ((A.report.champs || [])[0] || {}).champ || 'Annie';
+  page(champ, '', `<section class="rf-sec" aria-labelledby="p-duel"><h2 id="p-duel">${esc(verdict)}</h2><p>${TX(`Sur les ${A.report.stats.n} et ${B.report.stats.n} dernières parties classées. Pour les morts avant 14 min, le plus bas l'emporte. La barre penche vers le meilleur des deux, sans couleur de victoire ou de défaite.`, `Over the last ${A.report.stats.n} and ${B.report.stats.n} ranked games. For deaths before 14 min, lower wins. The bar leans toward the better of the two, with no win or loss color.`)}</p>
+    <div class="rf-duel"><div class="rf-duel-h">${who(A, a, sA)}<span>${VS}</span>${who(B, b, sB)}</div><ol aria-label="${TX('Comparaison stat par stat', 'Stat-by-stat comparison')}">${rows}</ol></div></section>`);
 }
 
 // ---------------------------------------------------------------- en direct
@@ -1544,43 +1554,48 @@ async function live(reg, id, local) {
     bind(); return;
   }
   const solo = (p) => p.ranks.find((r) => r.queue === 'Solo/Duo');
+  // meme affichage que /watch (variante B, choix d'Edwin) : portrait de l'ecran de chargement, stats du joueur dessous
   const row = (p, i) => {
     const r = solo(p), hidden = !p.puuid || /caché|hidden/i.test(p.name);
     const pts = p.mastery && p.mastery.points;
-    return `<tr data-i="${i}"${p.me ? ' class="me"' : ''}>
-      <th scope="row"><span class="a-lv-c">${portrait(p.champ, 32)}<span class="a-lv-sp">${p.spells.map((x) => `<img src="${img('spell', x)}" alt="" width="16" height="16">`).join('')}</span></span></th>
-      <td>${hidden ? `<span class="a-g">${TX('Profil masqué', 'Hidden profile')}</span>` :`<a class="a-lv-n" href="/p/${reg}/${idPath(p.name + '#' + p.tag)}">${esc(p.name)}</a>`}<small class="a-g">${esc(p.champ_name || '')}${pts ? ` · ${nf(pts)} pts` : ''}</small>${r ? `<small class="a-g a-mob">${esc(TIER[r.tier] || r.tier)}${apex(r.tier) ? '' : ' ' + r.div} · ${nf(r.lp)} LP</small>` : ''}</td>
-      <td data-pri="2">${r ? `<span class="a-lv-r"><img src="/ranks/${r.tier}.png" alt="" width="20" height="20">${esc(TIER[r.tier] || r.tier)}${apex(r.tier) ? '' : ' ' + r.div}</span><small class="a-g num">${nf(r.lp)} LP</small>` : `<span class="a-g">${TX('Non classé', 'Unranked')}</span>`}</td>
-      <td class="a-lv-wl" data-pri="2">${r ? `${wlBar(r.w, r.l)}${wrB(r.w, r.w + r.l, 'a-lv-wr')}` : ''}</td>
-      <td data-f="champ"></td>
-      <td data-f="form" data-pri="3"></td>
-    </tr>`;
+    const st = (lab, v, f) => `<div${f ? ` data-f="${f}"` : ''}><dt>${lab}</dt><dd>${v}</dd></div>`;
+    return `<li data-i="${i}"${p.me ? ' class="me"' : ''}>
+      <div class="rl-art"${p.champ ? ` style="--rw-ld:url('/api/loading/${encodeURIComponent(p.champ)}')"` : ''}>
+        <span class="rl-sp">${p.spells.map((x) => `<img src="${img('spell', x)}" alt="" width="20" height="20">`).join('')}</span>
+        <span class="rl-id">${hidden ? `<i>${TX('Profil masqué', 'Hidden profile')}</i>` : `<a href="/p/${reg}/${idPath(p.name + '#' + p.tag)}">${esc(p.name)}</a>`}<small>${esc(p.champ_name || '')}${pts ? ` · ${nf(pts)} pts` : ''}</small></span>
+      </div>
+      <dl class="rl-st">
+        ${st(TX('Rang', 'Rank'), r ? `<span class="a-lv-r"><img src="/ranks/${r.tier}.png" alt="" width="20" height="20">${esc(TIER[r.tier] || r.tier)}${apex(r.tier) ? '' : ' ' + r.div} <span class="num">${nf(r.lp)} LP</span></span>` : `<span class="a-g">${TX('Non classé', 'Unranked')}</span>`)}
+        ${r ? st(TX('Saison', 'Season'), `${wlBar(r.w, r.l)}${wrB(r.w, r.w + r.l, 'a-lv-wr')}`) : ''}
+        ${hidden ? '' : st(TX('Sur ce champion', 'On this champion'), '<span class="a-g">…</span>', 'champ') + st(TX('Récemment', 'Recent'), '<span class="a-g">…</span>', 'form')}
+      </dl>
+    </li>`;
   };
   const team = (tid) => {
     const ps = g.players.map((p, i) => [p, i]).filter(([p]) => p.team === tid);
     const bans = (g.bans || []).filter((x) => x.team === tid && x.champ);
     const tn = tid === 100 ? TX('Équipe bleue', 'Blue team') : TX('Équipe rouge', 'Red team');
-    return `<section class="a-panel a-lv-t" aria-labelledby="lv${tid}"><header class="a-panel-h"><div><h2 class="a-panel-t" id="lv${tid}">${tn}</h2><p class="a-panel-s" data-team-kda="${tid}"></p></div>
-      ${bans.length ? `<div class="a-panel-c a-lv-bans" aria-label="${TX('Champions bannis', 'Banned champions')}">${bans.map((x) => portrait(x.champ, 24)).join('')}</div>` : ''}</header>
-      <div class="a-panel-b"><table class="a-tbl a-lv"><caption>${tn}</caption><thead><tr><th scope="col">Champion</th><th scope="col">${TX('Joueur', 'Player')}</th><th scope="col" data-pri="2">${TX('Rang', 'Rank')}</th><th scope="col" data-pri="2">${TX('Saison', 'Season')}</th><th scope="col">${TX('Sur ce champion', 'On this champion')}</th><th scope="col" data-pri="3">${TX('Récemment', 'Recent')}</th></tr></thead>
-      <tbody>${ps.map(([p, i]) => row(p, i)).join('')}</tbody></table></div></section>`;
+    return `<section class="rl-t" aria-labelledby="lv${tid}"><header class="rl-h"><h2 id="lv${tid}">${tn}</h2><p data-team-kda="${tid}"></p>
+      ${bans.length ? `<div class="a-lv-bans" aria-label="${TX('Champions bannis', 'Banned champions')}">${bans.map((x) => portrait(x.champ, 24)).join('')}</div>` : ''}</header>
+      <ol class="rl-ls ${tid === 100 ? 'blue' : 'red'}">${ps.map(([p, i]) => row(p, i)).join('')}</ol></section>`;
   };
   const gmin = Math.max(1, Math.round((g.length || 0) / 60));
+  const tids = [...new Set(g.players.map((p) => p.team))];
   view.innerHTML = `${head(esc(g.mode), TX(`Partie de ${esc(g.name)} · commencée il y a ${gmin} min${g.local ? ' · lue sur ce PC' : ''}`, `${de(esc(g.name))} game · started ${gmin} min ago${g.local ? ' · read from this PC' : ''}`))}${form}
-    <div class="a-lv-g">${team(100)}${team(200)}</div>`;
+    <div class="rl-g">${tids.map(team).join('<div class="rw-vs" aria-hidden="true"><span>VS</span></div>')}</div>`;
   bind();
   // lignes chargees 2 par 2 (la cle Riot limite le rythme) ; KDA d'equipe mis a jour au fil de l'eau
-  const kdas = { 100: [], 200: [] };
+  const kdas = {};
   const fill = async (i) => {
-    const p = g.players[i], el = view.querySelector(`tr[data-i="${i}"]`);
+    const p = g.players[i], el = view.querySelector(`li[data-i="${i}"]`);
     if (!el || !p.puuid || /caché|hidden/i.test(p.name)) return;
     let c; try { c = await api(`/api/pcard?region=${g.region || reg}&puuid=${encodeURIComponent(p.puuid)}&champ=${encodeURIComponent(p.champ || '')}&mastery=${(p.mastery && p.mastery.points) || 0}`); } catch (e) { c = null; }
     if (!document.body.contains(el) || !c || !c.n) return;
-    el.querySelector('[data-f="champ"]').innerHTML = c.champ.g
+    el.querySelector('[data-f="champ"] dd').innerHTML = c.champ.g
       ? `${wrB(c.champ.w, c.champ.g)} <small class="a-g">${TX('sur', 'over')} ${plur(c.champ.g, 'partie')}</small><small class="a-g">${nf(c.champ.kda[0], 1)} / ${nf(c.champ.kda[1], 1)} / ${nf(c.champ.kda[2], 1)}</small>`
       : `<span class="a-g">${TX('Pas joué ces dernières parties', 'Not played in recent games')}</span>`;
-    el.querySelector('[data-f="form"]').innerHTML = `<span class="a-form sm" role="img" aria-label="${TX(`${c.form.filter(Boolean).length} V sur les ${c.form.length} dernières`, `${c.form.filter(Boolean).length}W in the last ${c.form.length}`)}">${c.form.slice().reverse().map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span><small class="a-g">${c.role ? ROLE_FR[c.role] || '' : ''}</small>${c.tags.length ? `<span class="a-lv-tags">${c.tags.map((t) => `<span class="a-chip ${t.c === 'good' || t.c === 'g' ? 'good' : t.c === 'bad' || t.c === 'b' ? 'bad' : ''}">${esc(t.t)}</span>`).join('')}</span>` : ''}`;
-    kdas[p.team].push(c.kda);
+    el.querySelector('[data-f="form"] dd').innerHTML =`<span class="a-form sm" role="img" aria-label="${TX(`${c.form.filter(Boolean).length} V sur les ${c.form.length} dernières`, `${c.form.filter(Boolean).length}W in the last ${c.form.length}`)}">${c.form.slice().reverse().map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span><small class="a-g">${c.role ? ROLE_FR[c.role] || '' : ''}</small>${c.tags.length ? `<span class="a-lv-tags">${c.tags.map((t) => `<span class="a-chip ${t.c === 'good' || t.c === 'g' ? 'good' : t.c === 'bad' || t.c === 'b' ? 'bad' : ''}">${esc(t.t)}</span>`).join('')}</span>` : ''}`;
+    (kdas[p.team] = kdas[p.team] || []).push(c.kda);
     const tk = view.querySelector(`[data-team-kda="${p.team}"]`);
     if (tk) { const L = kdas[p.team]; const m = [0, 1, 2].map((j) => L.reduce((x, y) => x + y[j], 0) / L.length); tk.textContent = `${TX('KDA récent', 'Recent KDA')} ${nf((m[0] + m[2]) / Math.max(0.5, m[1]), 2)}${L.length < 5 ? TX(` (${L.length} joueurs sur 5)`, ` (${L.length} of 5 players)`) : ''}`; }
   };
@@ -1634,6 +1649,8 @@ new MutationObserver(() => {
 // s'ouvre qu'au clic sur le bouton [data-live] rendu par le serveur, puis reste choisie pour la visite.
 const SSR_PAGES = ['', 'champion', 'tierlist', 'matchup', 'matchups', 'studio', 'ladder', 'pros', 'a-propos', 'contact', 'conditions', 'confidentialite', 'mentions-legales'];
 const SSR_ONLY = ['', 'a-propos', 'contact', 'conditions', 'confidentialite', 'mentions-legales'];
+// premiers segments d'adresse que le site sait afficher (seo.rs SPA + pages du serveur) ; tout autre : 404
+const KNOWN_PAGES = SSR_PAGES.concat(['p', 'game', 'live', 'multi', 'duel', 'watch', 'search', 'settings', 'overlays', 'recordings', 'champselect', 'collections', 'patch']);
 let liveView = false, ssrFirst = true;
 function ssrWire() {
   view.querySelectorAll('[data-live]').forEach((b) => b.addEventListener('click', () => { liveView = true; route(); }));
@@ -1642,6 +1659,28 @@ function ssrWire() {
   // videos de Challengers : jamais dans la page du serveur (pas de nom de createur pour les moteurs), chargees ici
   const vs = view.querySelector('#vid-slot[data-champ]');
   if (vs) videoShelf(view, vs.dataset.champ, vs.dataset.name);
+  // page 404 : grande barre de recherche (meme comportement que la recherche du haut)
+  const nfs = view.querySelector('form[data-nf]');
+  if (nfs) {
+    nfs.region.innerHTML = regionOptions();
+    attachSuggest(nfs.id, (p, reg) => { setRegion(reg); go(`/p/${reg}/${idPath(p.name + '#' + p.tag)}`); });
+    nfs.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(nfs); if (id) { setRegion(nfs.region.value); go(`/p/${region}/${idPath(id)}`); } });
+  }
+  // detail d'un patch : filtres des tableaux des fichiers du jeu (type, poste, nom)
+  const pf = view.querySelector('form[data-pf]');
+  if (pf) {
+    pf.hidden = false;
+    const run = () => {
+      const ty = pf.t.value, r = pf.r.value, q = pf.q.value.trim().toLowerCase();
+      view.querySelectorAll('table.pt tbody').forEach((tb) => {
+        let any = false;
+        tb.querySelectorAll('tr[data-t]').forEach((tr) => { const ok = !ty || tr.dataset.t === ty; tr.hidden = !ok; any = any || ok; });
+        tb.hidden = !any || (r && tb.dataset.r !== r) || (q && !(tb.dataset.n || '').includes(q));
+      });
+    };
+    pf.addEventListener('input', run);
+    pf.addEventListener('submit', (e) => e.preventDefault());
+  }
 }
 async function ssrPage(first) {
   if (first && view.querySelector('article.seo')) {
@@ -1697,8 +1736,10 @@ function route() {
   $('#topSearch').region.value = pageReg;
   if (typeof sideActive === 'function') sideActive();
   const pub = typeof publicSite !== 'undefined' && publicSite;
+  // adresse inconnue (ou 404 rendue par le serveur) : la page 404 du serveur, jamais le tableau de bord
+  if (!KNOWN_PAGES.includes(page) || (ssrFirstLoad && view.querySelector('form[data-nf]'))) return ssrPage(ssrFirstLoad);
   // matchups et stats du patch : la page du serveur est la seule vue, aussi dans l'appli
-  if (page === 'matchup' || page === 'matchups' || page === 'studio') return ssrPage(ssrFirstLoad);
+  if (page === 'matchup' || page === 'matchups' || page === 'studio' || page === 'patch') return ssrPage(ssrFirstLoad);
   // /ladder/<serveur>/<file> n'a pas de page serveur (seul /ladder en a une) : vue du script
   // appli sans compte relie : l'accueil du site (recherche, tier list, classement) ; « Relier ton compte » en haut
   if (!page && !pub && typeof meGet === 'function' && !meGet()) return ssrPage(ssrFirstLoad);
@@ -1865,3 +1906,75 @@ function homeRoles(root) {
     if (t) t.textContent = t.textContent.replace(/—.*$/, `— ${r ? (a.textContent.trim()) : TX('tous les postes', 'all roles')}`);
   });
 }
+
+// barre du haut trop etroite : fondu a droite tant qu'il reste des liens a faire defiler
+(() => {
+  const n = document.getElementById('a-nav');
+  if (!n) return;
+  const upd = () => n.classList.toggle('a-nav-more', n.scrollWidth > n.clientWidth + 1 && n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+  n.addEventListener('scroll', upd, { passive: true });
+  addEventListener('resize', upd);
+  upd();
+  if (document.fonts) document.fonts.ready.then(upd);
+  addEventListener('load', upd);
+})();
+
+// accueil : « Comparer deux autres champions » ouvre directement la page du duel (/matchup/a-vs-b/poste)
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest && e.target.closest('.a-hm-cmp');
+  if (!f) return;
+  e.preventDefault();
+  let map = {}; try { map = JSON.parse(f.dataset.champs || '{}'); } catch (x) { /* ignore */ }
+  const a = map[(f.querySelector('#hm-a').value || '').trim().toLowerCase()];
+  const b = map[(f.querySelector('#hm-b').value || '').trim().toLowerCase()];
+  const err = f.querySelector('.a-hm-err');
+  if (!a || !b || a[0] === b[0]) {
+    if (err) { err.hidden = false; err.textContent = TX('Choisis deux champions différents dans la liste.', 'Pick two different champions from the list.'); }
+    return;
+  }
+  const [x, y] = [a[0], b[0]].sort();
+  location.href = `${location.pathname.startsWith('/fr') ? '/fr' : ''}/matchup/${x}-vs-${y}/${a[1]}`;
+});
+
+// accueil : liste des champions avec leur portrait (la datalist native n'affiche pas d'icones)
+document.addEventListener('focusin', (e) => {
+  const inp = e.target.closest && e.target.closest('.a-hm-cmp input');
+  if (!inp || inp.dataset.ac) return;
+  inp.dataset.ac = '1';
+  inp.removeAttribute('list');
+  const f = inp.form;
+  let map = {}; try { map = JSON.parse(f.dataset.champs || '{}'); } catch (x) { /* ignore */ }
+  const names = [...f.querySelectorAll('datalist option')].map((o) => o.value);
+  const ul = document.createElement('ul');
+  ul.className = 'a-ac'; ul.hidden = true; ul.setAttribute('role', 'listbox');
+  inp.parentNode.appendChild(ul);
+  let act = -1;
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase();
+    const hits = names.filter((n) => n.toLowerCase().includes(q))
+      .sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 8);
+    act = -1;
+    ul.innerHTML = hits.map((n) => {
+      const id = (map[n.toLowerCase()] || [])[2];
+      return `<li role="option" data-v="${esc(n)}">${id ? `<img src="/api/img/champion/${esc(id)}.png" width="28" height="28" alt="" loading="lazy">` : ''}<span>${esc(n)}</span></li>`;
+    }).join('');
+    ul.hidden = !hits.length;
+  };
+  const pick = (v) => { inp.value = v; ul.hidden = true; };
+  inp.addEventListener('input', draw);
+  inp.addEventListener('focus', draw);
+  inp.addEventListener('blur', () => setTimeout(() => { ul.hidden = true; }, 150));
+  ul.addEventListener('mousedown', (ev) => { const li = ev.target.closest('li'); if (li) { ev.preventDefault(); pick(li.dataset.v); } });
+  inp.addEventListener('keydown', (ev) => {
+    const li = [...ul.children];
+    if (ul.hidden || !li.length) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      act = (act + (ev.key === 'ArrowDown' ? 1 : -1) + li.length) % li.length;
+      li.forEach((x, i) => x.classList.toggle('on', i === act));
+      li[act].scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'Enter' && act >= 0) { ev.preventDefault(); pick(li[act].dataset.v); }
+    else if (ev.key === 'Escape') ul.hidden = true;
+  });
+  draw();
+});

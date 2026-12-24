@@ -27,3 +27,4 @@ riotkey*.txt
 # Obsidian (reglages perso de chacun)
 .obsidian/
 .trash/
+_preview/

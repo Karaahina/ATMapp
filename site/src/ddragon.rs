@@ -126,6 +126,26 @@ impl Dd {
         true
     }
 
+    /// dossier cache du site (patch.rs y range ses comparaisons de patchs)
+    pub fn cache_dir(&self) -> &std::path::Path {
+        &self.cache
+    }
+    /// toutes les versions publiees par Data Dragon, de la plus recente a la plus ancienne
+    pub async fn versions(&self) -> Vec<String> {
+        self.get_json(&format!("{DD}/api/versions.json")).await.and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
+    }
+    /// un fichier d'une version donnee (`data/<lang>/<file>`), sans cache : patch.rs garde le resultat de la comparaison
+    pub async fn data_file(&self, ver: &str, lang: &str, file: &str) -> Option<Value> {
+        self.get_json(&format!("{DD}/cdn/{ver}/data/{lang}/{file}")).await
+    }
+    async fn get_json(&self, url: &str) -> Option<Value> {
+        let r = self.http.get(url).timeout(Duration::from_secs(60)).send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        r.json().await.ok()
+    }
+
     async fn json_cached(&self, url: &str, file: &str) -> Option<Value> {
         let path = self.cache.join("dd").join(file);
         if let Ok(r) = self.http.get(url).send().await {

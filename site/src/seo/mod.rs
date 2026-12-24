@@ -12,6 +12,7 @@ pub(crate) mod champion;
 mod hubs;
 mod legal;
 mod matchup;
+mod patch;
 mod tierlist;
 
 pub use champion::{champion, counters};
@@ -19,6 +20,7 @@ pub use hubs::{home, ladder, matchups_hub, pros, studio};
 pub(crate) use hubs::warm_home;
 pub use legal::{about, contact, legal, mentions};
 pub use tierlist::tierlist;
+pub use patch::{patch_hub, patch_latest, patch_page};
 
 use crate::i18n::{href, t};
 use crate::App;
@@ -26,6 +28,7 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 type St = State<Arc<App>>;
@@ -56,34 +59,44 @@ fn band_fr(b: &str) -> &'static str {
 /// ce que couvrent les chiffres classes (champ `scope` des donnees) : « patch 16.24, Émeraude et plus »,
 /// ou pour l'ancien agregat « patchs 14.24 à 16.24 cumulés, tous rangs »
 pub(crate) fn scope_short(sc: &Value) -> String {
-    let p = esc(s(&sc["patch"]));
+    let p = pn(&sc["patch"]);
     if sc["legacy"] == true {
-        l!("patchs {} à {p} cumulés, tous rangs", "patches {} to {p} combined, all ranks", esc(s(&sc["from"])))
+        l!("patchs {} à {p} cumulés, tous rangs", "patches {} to {p} combined, all ranks", pn(&sc["from"]))
+    } else if sc["window"] == true {
+        l!("patchs {} et {p}, {}", "patches {} and {p}, {}", pn(&sc["from"]), band_fr(s(&sc["band"])))
     } else {
         format!("patch {p}, {}", band_fr(s(&sc["band"])))
     }
 }
 /// meme chose dans une phrase : « du patch 16.24, Émeraude et plus », « des patchs 14.24 à 16.24 cumulés, tous rangs »
 pub(crate) fn scope_in(sc: &Value) -> String {
-    let w = if sc["legacy"] == true { t("des", "across") } else { t("du", "in") };
+    let w = if sc["legacy"] == true || sc["window"] == true { t("des", "across") } else { t("du", "in") };
     format!("{w} {}", scope_short(sc))
 }
 /// ligne de fraicheur des pages classees : patch, groupe de rangs et parties de la vue par defaut. La date est
 /// ajoutee par main_html depuis Meta::updated, la meme que dateModified et le lastmod du sitemap.
 pub(crate) fn fresh_ranked(sc: &Value, games: f64) -> String {
     if sc["legacy"] == true {
-        l!("Données cumulées de {} parties classées des patchs {} à {}, tous rangs.", "Combined data from {} ranked games, patches {} to {}, all ranks.", int(games), esc(s(&sc["from"])), esc(s(&sc["patch"])))
+        l!("Données cumulées de {} parties classées des patchs {} à {}, tous rangs.", "Combined data from {} ranked games, patches {} to {}, all ranks.", int(games), pn(&sc["from"]), pn(&sc["patch"]))
+    } else if sc["window"] == true {
+        l!("Données des patchs {} et {}, {} : {} parties classées.", "Patches {} and {} data, {}: {} ranked games.", pn(&sc["from"]), pn(&sc["patch"]), band_fr(s(&sc["band"])), int(games))
     } else {
-        l!("Données du patch {}, {} : {} parties classées.", "Patch {} data, {}: {} ranked games.", esc(s(&sc["patch"])), band_fr(s(&sc["band"])), int(games))
+        l!("Données du patch {}, {} : {} parties classées.", "Patch {} data, {}: {} ranked games.", pn(&sc["patch"]), band_fr(s(&sc["band"])), int(games))
     }
 }
-/// « en ce moment », « actuel », « du moment » : seulement quand les chiffres couvrent un seul patch
-pub(crate) fn timely(sc: &Value, t: String) -> String {
-    if sc["legacy"] != true {
-        return t;
+/// numero officiel d'un patch de l'API, echappe, pour l'affichage (tier::patch_label) : "16.24" -> "26.24"
+pub(crate) fn pn(v: &Value) -> String {
+    esc(&crate::tier::patch_label(s(v)))
+}
+/// periode d'une vue en titre : « Patch 26.24 », ou pour l'ancien agregat « Patchs 24.24 à 26.24 cumulés »
+pub(crate) fn scope_title(sc: &Value) -> String {
+    if sc["legacy"] == true {
+        l!("Patchs {} à {} cumulés", "Patches {} to {} combined", pn(&sc["from"]), pn(&sc["patch"]))
+    } else if sc["window"] == true {
+        l!("Patchs {} et {}", "Patches {} and {}", pn(&sc["from"]), pn(&sc["patch"]))
+    } else {
+        format!("Patch {}", pn(&sc["patch"]))
     }
-    // anglais : « right now », « current », « currently » (memes regles pour les textes anglais)
-    t.replace(" en ce moment", "").replace(" actuel", "").replace("du moment", "de ces parties").replace(" right now", "").replace(" currently", "").replace(" current", "")
 }
 /// patch le plus recent collecte (les modes d'un autre patch ne sont plus dans le jeu)
 pub(crate) fn current_patch(app: &App) -> Value {
@@ -92,13 +105,18 @@ pub(crate) fn current_patch(app: &App) -> Value {
 /// ligne de fraicheur des modes (ARAM, Arena, Mayhem), qui cumulent tous les patchs depuis le debut de la collecte
 fn fresh_line(patch: &str, games: f64) -> String {
     let first = FIRST_PATCH.read().unwrap().clone();
-    let window = if first.is_empty() || first == patch { l!("jusqu'au patch {}", "up to patch {}", esc(patch)) } else { l!("depuis le patch {} jusqu'au patch {}", "from patch {} to patch {}", esc(&first), esc(patch)) };
+    let label = |p: &str| esc(&crate::tier::patch_label(p));
+    let window = if first.is_empty() || first == patch { l!("jusqu'au patch {}", "up to patch {}", label(patch)) } else { l!("depuis le patch {} jusqu'au patch {}", "from patch {} to patch {}", label(&first), label(patch)) };
     l!("Données cumulées de {} parties collectées {window}.", "Combined data from {} games collected {window}.", int(games))
 }
-fn not_found_text() -> (&'static str, &'static str) {
+fn not_found_text(path: &str) -> (&'static str, String) {
     (
-        t("Page introuvable", "Page not found"),
-        t("Cette adresse ne correspond à aucune page d'ATMapp. Retour à <a href=\"/\">l'accueil</a> ou à la <a href=\"/tierlist\">tier list</a>.", "This address doesn't match any ATMapp page. Back to the <a href=\"/\">home page</a> or the <a href=\"/tierlist\">tier list</a>."),
+        t("Cette page n'existe pas", "This page doesn't exist"),
+        l!(
+            "L'adresse {} ne mène à aucune page d'ATMapp. Chercher un joueur ou un champion, ou repartir d'une page ci-dessous.",
+            "The address {} doesn't lead to any ATMapp page. Search for a player or a champion, or start again from a page below.",
+            esc(path)
+        ),
     )
 }
 fn crumb_home() -> &'static str {
@@ -463,31 +481,15 @@ pub(crate) fn champ_th(img_id: &str, key: &str, name: &str) -> String {
         esc(name)
     )
 }
-/// Questions frequentes : un <details> par question (la premiere ouverte), jamais une grille
-pub(crate) fn faq_html(q: &[(String, String)]) -> String {
-    if q.is_empty() {
-        return String::new();
-    }
-    let mut b = format!("<section class=\"a-faq\"><h2>{}</h2>", t("Questions fréquentes", "Frequently asked questions"));
-    for (i, (q, a)) in q.iter().enumerate() {
-        b.push_str(&format!("<details{}><summary><h3>{q}</h3></summary><p>{a}</p></details>", if i == 0 { " open" } else { "" }));
-    }
-    b.push_str("</section>");
-    b
-}
-/// Questions frequentes sous un titre propre a la page (meme rendu que faq_html)
-pub(crate) fn faq_titled(title: &str, q: &[(String, String)]) -> String {
-    faq_html(q).replacen(&format!("<h2>{}</h2>", t("Questions fréquentes", "Frequently asked questions")), &format!("<h2>{title}</h2>"), 1)
-}
 /// deux portraits accoles d'un duel (alt vide : les noms sont ecrits a cote)
 pub(crate) fn pair_pics(ia: &str, ib: &str, px: u32) -> String {
     format!("<span class=\"a-pair\">{}{}</span>", icon("champion", ia, px, ""), icon("champion", ib, px, ""))
 }
-/// moitie d'image d'une tuile de duel ou image d'une carte : splash du champion (Data Dragon, via /api/splash)
 /// version Data Dragon des adresses de splash : remplacee par render() (image immuable par champion et version)
 pub(crate) const DDV: &str = "@ddv@";
-pub(crate) fn splash_img(id: &str) -> String {
-    format!("<img src=\"/api/splash/{}?v={DDV}\" width=\"1215\" height=\"717\" alt=\"\" loading=\"lazy\" decoding=\"async\">", esc(id))
+/// image d'une carte (accueil) : vignette 380 x 380 du skin de base, 40 Ko au lieu des 115 a 220 Ko du splash entier
+pub(crate) fn tile_img(key: i64) -> String {
+    format!("<img src=\"/api/skin/tile/{key}/{key}000\" width=\"380\" height=\"380\" alt=\"\" loading=\"lazy\" decoding=\"async\">")
 }
 /// identifiant d'icone d'une donnee (nombre ou texte), vide s'il manque
 pub(crate) fn vid(v: &Value) -> String {
@@ -568,9 +570,6 @@ pub(crate) struct Meta {
     pub body: String,
     /// fil d'Ariane (sans l'accueil), aussi en JSON-LD BreadcrumbList
     pub crumbs: Vec<(String, String)>,
-    /// questions-reponses reelles de la page (JSON-LD FAQPage, seulement si non vide)
-    #[allow(dead_code)] // plus de FAQPage (aucun gain depuis 2026-05) ; champ garde pour les tests existants
-    pub faq: Vec<(String, String)>,
     pub updated: Option<i64>,
     pub index: bool,
     /// type schema.org de la page : WebPage, AboutPage (/a-propos), ContactPage (/contact)
@@ -590,6 +589,10 @@ pub(crate) struct Meta {
     pub top: String,
     /// image de partage et de Discover (og:image) : splash du champion (1215 x 717) ; vide = logo du site
     pub image: String,
+    /// refonte des hubs (refonte-pages.css) : splash flou en fond de page (`/api/splash/X`), et si `hero`, H1 et
+    /// reponse courte dans un bandeau a l'image de ce splash (m.aside a droite), tuiles dessous
+    pub amb: String,
+    pub hero: bool,
 }
 impl Meta {
     pub fn new(path: impl Into<String>, title: impl Into<String>, desc: impl Into<String>) -> Self {
@@ -602,7 +605,6 @@ impl Meta {
             fresh: String::new(),
             body: String::new(),
             crumbs: vec![],
-            faq: vec![],
             updated: None,
             index: true,
             page_type: "WebPage",
@@ -615,6 +617,8 @@ impl Meta {
             bn_pills: String::new(),
             top: String::new(),
             image: String::new(),
+            amb: String::new(),
+            hero: false,
         }
     }
 }
@@ -632,6 +636,12 @@ pub(crate) fn origin(h: &HeaderMap) -> String {
         return format!("http://{host}");
     }
     PUBLIC_ORIGIN.into()
+}
+
+/// image de la page pour le partage et les resultats (og:image, primaryImageOfPage) : la sienne, sinon le splash de
+/// son bandeau ; None : le logo (pages sans image)
+fn share_image(m: &Meta) -> Option<&str> {
+    [m.image.as_str(), m.amb.split('?').next().unwrap_or("")].into_iter().find(|x| !x.is_empty())
 }
 
 fn json_ld(o: &str, m: &Meta) -> String {
@@ -652,6 +662,9 @@ fn json_ld(o: &str, m: &Meta) -> String {
     }
     if let Some(t) = m.updated {
         page["dateModified"] = json!(date_iso(t));
+    }
+    if let Some(i) = share_image(m) {
+        page["primaryImageOfPage"] = json!({ "@type": "ImageObject", "url": format!("{o}{i}") });
     }
     let mut graph = vec![org, site];
     // l'accueil n'a pas de fil d'Ariane (une liste d'un seul element n'apporte rien)
@@ -701,9 +714,15 @@ fn main_html(m: &Meta) -> String {
         return format!("<article class=\"{cls}\">{bn}{}{}</article>", live_button(&m.path), m.body);
     }
     let h1 = if m.pic.is_empty() && m.badge.is_empty() { format!("<h1>{}</h1>", m.h1) } else { format!("<div class=\"a-head\">{}<h1>{}</h1>{}</div>", m.pic, m.h1, m.badge) };
-    let head = format!("{h1}{answer}{fresh}{}", m.tiles);
-    let head = if m.aside.is_empty() { head } else { format!("<div class=\"a-hero\"><div class=\"a-hero-t\">{head}</div>{}</div>", m.aside) };
-    format!("<article class=\"{cls}\">{c}{}{head}{}{}</article>", m.top, live_button(&m.path), m.body)
+    let amb = if m.amb.is_empty() { String::new() } else { format!("<div class=\"rf-amb\" style=\"--rf-img:url({})\" aria-hidden=\"true\"></div>", esc(&m.amb)) };
+    let head = if m.hero {
+        format!("<header class=\"rf-hero\" style=\"--rf-img:url({})\"><div class=\"rf-hero-t\">{h1}{answer}</div>{}</header>{}{fresh}", esc(&m.amb), m.aside, m.tiles)
+    } else {
+        let head = format!("{h1}{answer}{fresh}{}", m.tiles);
+        if m.aside.is_empty() { head } else { format!("<div class=\"a-hero\"><div class=\"a-hero-t\">{head}</div>{}</div>", m.aside) }
+    };
+    let live = if m.hero { String::new() } else { live_button(&m.path) };
+    format!("<article class=\"{cls}\">{amb}{c}{}{head}{live}{}</article>", m.top, m.body)
 }
 /// Bouton vers la vue interactive (selecteurs de patch, de rang, tri) : rendu par le serveur pour que la page
 /// ne bouge pas au chargement ; le script n'affiche cette vue qu'au clic, jamais a la place du contenu.
@@ -725,13 +744,27 @@ fn live_button(path: &str) -> String {
     format!("<p class=\"ssr-live\"><button type=\"button\" class=\"btn ghost\" data-live>{label}</button></p>")
 }
 
+/// rangee de tuiles chiffres des hubs refaits (refonte-pages.css) : (icone ou vide, libelle, valeur en HTML)
+pub(crate) fn rf_kpi(t: &[(String, String, String)]) -> String {
+    let li: String = t.iter().map(|(ic, l, v)| format!("<li>{ic}<span>{l}</span><b class=\"num\">{v}</b></li>")).collect();
+    format!("<ul class=\"rf-kpi\">{li}</ul>")
+}
+/// icone de champion (identifiant Data Dragon) des hubs refaits
+pub(crate) fn rf_ci(id: &str, px: u32) -> String {
+    format!("<img class=\"rf-ci\" src=\"/api/img/champion/{}.png\" width=\"{px}\" height=\"{px}\" alt=\"\" loading=\"lazy\">", esc(id))
+}
+/// adresse du splash d'un champion, pour le fond et le bandeau des hubs refaits
+pub(crate) fn rf_splash(id: &str) -> String {
+    format!("/api/splash/{}?v={DDV}", esc(id))
+}
+
 /// feuilles servies ensemble sous /site.css, dans cet ordre (lib.rs site_css)
-pub(crate) const CSS_FILES: [&str; 2] = ["tokens.css", "ui.css"];
+pub(crate) const CSS_FILES: [&str; 4] = ["tokens.css", "ui.css", "patch.css", "refonte-pages.css"];
 
 /// version des fichiers statiques (date de modification la plus recente) : ajoutee a leurs adresses (?v=),
 /// pour qu'ils soient gardes en cache un an et recharges des qu'ils changent
 pub(crate) fn asset_ver(web: &std::path::Path) -> String {
-    let t = ["app.js", "client.js"]
+    let t = ["app.js", "client.js", "patch-alert.js"]
         .iter()
         .chain(CSS_FILES.iter())
         .filter_map(|f| std::fs::metadata(web.join(f)).and_then(|m| m.modified()).ok())
@@ -740,6 +773,41 @@ pub(crate) fn asset_ver(web: &std::path::Path) -> String {
         .max()
         .unwrap_or(0);
     format!("{t:x}")
+}
+
+/// chemins indexables (ceux du sitemap), recalcules toutes les 10 min au plus
+fn indexed_paths(app: &App) -> Arc<HashSet<String>> {
+    static C: std::sync::Mutex<Option<(std::time::Instant, Arc<HashSet<String>>)>> = std::sync::Mutex::new(None);
+    if let Some((t, v)) = C.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if t.elapsed().as_secs() < 600 {
+            return v.clone();
+        }
+    }
+    let v: Arc<HashSet<String>> = Arc::new(sitemap_urls(app).into_iter().map(|x| x.0).collect());
+    *C.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+/// rel="nofollow" sur les liens internes vers une page non indexee (profils, duels sous le seuil, postes secondaires,
+/// Arena, filtres ?rank=). Le 23/12/2026, 6 556 des 7 838 adresses liees par les pages du sitemap etaient dans ce cas :
+/// Google en avait explore des le 14/12, alors que la tier list et des counters lui etaient encore inconnus.
+fn nofollow(html: &str, indexed: &HashSet<String>) -> String {
+    let mut out = String::with_capacity(html.len() + 4096);
+    let mut rest = html;
+    while let Some(i) = rest.find("<a ") {
+        let end = rest[i..].find('>').map_or(rest.len(), |j| i + j);
+        let tag = &rest[i..end];
+        out.push_str(&rest[..i]);
+        out.push_str(tag);
+        let href = tag.split_once("href=\"/").and_then(|(_, r)| r.split_once('"')).map(|(h, _)| format!("/{h}"));
+        if let Some(h) = href.filter(|h| !h.starts_with("//") && !tag.contains(" rel=")) {
+            if !indexed.contains(h.split('#').next().unwrap_or("")) {
+                out.push_str(" rel=\"nofollow\"");
+            }
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// index.html avec le titre, la description, l'adresse canonique, le JSON-LD et le contenu de la page
@@ -767,7 +835,10 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
         t("en_US", "fr_FR")
     );
     let robots = if m.index { "<meta name=\"robots\" content=\"max-image-preview:large\">\n" } else { "<meta name=\"robots\" content=\"noindex, follow\">\n" };
-    let (img, card) = if m.image.is_empty() { (format!("{o}/logo-full.png"), "summary") } else { (format!("{o}{}", m.image), "summary_large_image") };
+    let (img, card) = match share_image(&m) {
+        Some(i) => (format!("{o}{i}"), "summary_large_image"),
+        None => (format!("{o}/logo-full.png"), "summary"),
+    };
     let ld = if m.index && code == StatusCode::OK { json_ld(&o, &m) } else { String::new() };
     let head = format!(
         "<title>{t}</title>\n<meta name=\"description\" content=\"{d}\">\n{robots}<link rel=\"canonical\" href=\"{u}\">\n\
@@ -780,7 +851,7 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
     );
     let v = asset_ver(&app.web);
     let mut out = html;
-    for f in ["/site.css", "/app.js", "/client.js"] {
+    for f in ["/site.css", "/app.js", "/client.js", "/patch-alert.js"] {
         out = out.replacen(&format!("\"{f}\""), &format!("\"{f}?v={v}\""), 1);
     }
     if let (Some(a), Some(b)) = (out.find("<title>"), out.find("</title>")) {
@@ -804,6 +875,7 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
     out = out.replacen(&format!("<html lang=\"{lang}\">"), &format!("<html lang=\"{lang}\" data-wr=\"{}\" data-wr-min=\"{WR_MIN_GAMES}\" data-sc=\"{}\">", scale.join(" "), sc.join(" ")), 1);
     // contenu de la page dans <main> : lu par les moteurs, remplace par l'interface des que le script tourne
     out = out.replacen("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\"></main>", &format!("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\">{}</main>", main_html(&m)), 1);
+    out = nofollow(&out, &indexed_paths(app));
     // page francaise : tous les liens internes passent sous /fr (avant d'ajouter le selecteur de langue)
     out = if en { crate::i18n::en_links(&out) } else { crate::i18n::fr_links(&out) };
     // selecteur de langue dans l'en-tete : la meme page dans l'autre langue (app.js le tient a jour en navigation)
@@ -840,12 +912,59 @@ pub async fn matchup_norole(st: St, h: HeaderMap, axum::extract::Path(pair): axu
     matchup::page(st, h, axum::extract::Path((pair, "-".into()))).await
 }
 
+/// Page introuvable (HTTP 404, non indexee) : meme gabarit que « Chercher un joueur » (refonte-pages.css .rf-hero),
+/// grande barre de recherche (branchee par app.js), n°1 de chaque poste et pages du site
 pub(crate) fn not_found(app: &App, h: &HeaderMap) -> Response {
-    let (t, p) = not_found_text();
-    let mut m = Meta::new("/", format!("{t} | {BRAND}"), t);
-    m.h1 = t.into();
-    m.answer = p.into();
+    // adresse demandee, posee par le middleware de langue (lib.rs lang) avant la reecriture de /fr
+    let path = h.get("x-atm-path").and_then(|v| v.to_str().ok()).map(|p| urlencoding::decode(p).map(|x| x.into_owned()).unwrap_or_else(|_| p.to_string())).unwrap_or_else(|| "/".into());
+    let (title, p) = not_found_text(&path);
+    let mut m = Meta::new("/", format!("{title} | {BRAND}"), title);
+    m.h1 = title.into();
+    m.answer = p;
     m.index = false;
+    m.hero = true;
+    m.amb = rf_splash("Bard");
+    let ph = t("Joueur#TAG, champion, équipe pro", "Player#TAG, champion, pro team");
+    m.aside = format!(
+        "<form class=\"rf-big\" data-nf role=\"search\" autocomplete=\"off\"><input class=\"a-input\" name=\"id\" data-global=\"1\" placeholder=\"{ph}\" aria-label=\"{ph}\"><select class=\"a-select\" name=\"region\" aria-label=\"{}\"><option value=\"euw1\">EUW</option></select><button class=\"a-btn primary\" type=\"submit\">{}</button></form>",
+        t("Serveur", "Server"),
+        t("Rechercher", "Search")
+    );
+    let tl = app.tier.tierlist("ranked", None, &app.dd);
+    let champs = arr(&tl["champs"]);
+    let tops: String = ROLES
+        .iter()
+        .filter_map(|(r, rn)| champs.iter().find(|c| s(&c["role"]) == *r && tierlist::headline(c)).map(|c| (rn, c)))
+        .map(|(rn, c)| {
+            format!(
+                "<li><a href=\"/champion/{}\">{}<span>{}<small>{} · {}</small></span></a></li>",
+                esc(s(&c["key"])),
+                rf_ci(s(&c["champ"]), 32),
+                esc(s(&c["name"])),
+                l!("n°1 {rn}", "#1 {rn}"),
+                pct(f(&c["wr"]))
+            )
+        })
+        .collect();
+    let mut b = String::new();
+    if !tops.is_empty() {
+        b.push_str(&format!(
+            "<section class=\"rf-sec\"><h2>{}</h2><p>{}</p><ul class=\"rf-links\">{tops}</ul></section>",
+            t("Les n°1 de chaque poste", "The #1 in each role"),
+            l!("Tier list classée : {}.", "Ranked tier list: {}.", scope_title(&tl["scope"]))
+        ));
+    }
+    let pages = [
+        ("/tierlist", t("Tier list", "Tier list"), t("les champions de chaque poste", "the champions of each role")),
+        ("/matchups", "Matchups", t("deux champions face à face", "two champions head to head")),
+        ("/ladder", t("Classement", "Ladder"), t("Challenger et Grand Maître", "Challenger and Grandmaster")),
+        ("/patch", t("Patchs", "Patches"), t("buffs, nerfs et changements", "buffs, nerfs and changes")),
+        ("/watch", t("Regarder", "Watch"), t("parties en cours du top", "live games from the top of the ladder")),
+        ("/duel", "Duel", t("deux joueurs stat par stat", "two players stat by stat")),
+    ];
+    let li: String = pages.iter().map(|(u, n, d)| format!("<li><a href=\"{u}\"><span>{n}<small>{d}</small></span></a></li>")).collect();
+    b.push_str(&format!("<section class=\"rf-sec\"><h2>{}</h2><ul class=\"rf-links\">{li}</ul></section>", t("Pages du site", "Site pages")));
+    m.body = b;
     render_status(app, h, m, StatusCode::NOT_FOUND)
 }
 
@@ -856,11 +975,26 @@ pub async fn spa(State(app): St, h: HeaderMap, uri: axum::http::Uri) -> Response
     if !SPA.contains(&first) {
         return not_found(&app, &h);
     }
-    let mut m = Meta::new(
-        uri.path().to_string(),
-        t("ATMapp : stats, builds et overlay League of Legends", "ATMapp: League of Legends stats, builds and overlay"),
-        t("Profils de joueurs, tierlist, builds, matchups et overlay en jeu pour League of Legends.", "Player profiles, tier list, builds, matchups and in-game overlay for League of Legends."),
-    );
+    // titre et description propres aux pages d'outil qu'on partage (toujours non indexees)
+    let (title, desc) = match first {
+        "watch" => (
+            t("Parties en cours du top LoL, par serveur | ATMapp", "Live LoL games from the top of each server | ATMapp"),
+            t("Les parties en cours des 20 meilleurs joueurs d'un serveur League of Legends : les 10 champions de chaque partie, équipe par équipe.", "Live games from the 20 best players on a League of Legends server: the 10 champions of each game, team by team."),
+        ),
+        "multi" => (
+            t("Recherche multiple LoL : analyse ton salon | ATMapp", "LoL multi-search: scout your lobby | ATMapp"),
+            t("Collez les messages du salon ou des Riot ID, jusqu'à 10 joueurs : rang Solo/Duo, saison, dernières parties et poste de chacun.", "Paste the lobby chat or Riot IDs, up to 10 players: Solo/Duo rank, season, recent games and role for each one."),
+        ),
+        "duel" => (
+            t("Duel LoL : deux joueurs comparés stat par stat | ATMapp", "LoL duel: two players compared stat by stat | ATMapp"),
+            t("Deux joueurs League of Legends côte à côte : victoires, KDA, or à 15 min, farm, vision et morts en début de partie, sur leurs parties classées.", "Two League of Legends players side by side: win rate, KDA, gold at 15 min, farm, vision and early deaths over their ranked games."),
+        ),
+        _ => (
+            t("ATMapp : stats, builds et tier list League of Legends", "ATMapp: League of Legends stats, builds and tier list"),
+            t("Profils de joueurs, tierlist, builds et matchups pour League of Legends. Appli Windows bientôt disponible.", "Player profiles, tier list, builds and matchups for League of Legends. Windows app coming soon."),
+        ),
+    };
+    let mut m = Meta::new(uri.path().to_string(), title, desc);
     m.index = false;
     render(&app, &h, m)
 }
@@ -954,7 +1088,7 @@ fn sitemap_urls(app: &App) -> Vec<(String, Option<i64>)> {
         }
         modes.push((m, up(&t)));
     }
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     for c in arr(&ranked["champs"]) {
         let k = s(&c["key"]).to_string();
         if k.is_empty() || !seen.insert(k.clone()) || !champion::indexable_champion(&app, &k, "ranked") {
@@ -971,7 +1105,8 @@ fn sitemap_urls(app: &App) -> Vec<(String, Option<i64>)> {
     for p in matchup::sitemap_matchups(&app) {
         urls.push((p, ru));
     }
-    let mut dedup = std::collections::HashSet::new();
+    urls.extend(patch::sitemap_patches(app));
+    let mut dedup = HashSet::new();
     urls.retain(|u| dedup.insert(u.0.clone()));
     urls
 }
@@ -1004,8 +1139,22 @@ mod tests {
         let c = wr_td(52.94, 500.0, Some(-0.31));
         assert!(c.contains("a-wr3") && c.contains("52,9 %") && c.contains("a-delta down") && c.contains(">−0,3") && c.contains("--d:2.94"), "{c}");
         assert!(wr_td(50.0, 500.0, Some(0.01)).contains("a-delta eq")); // ecart nul : « = »
-        let f = faq_html(&[("Q1 ?".into(), "R1.".into()), ("Q2 ?".into(), "R2.".into())]);
-        assert!(f.contains("<details open><summary><h3>Q1 ?</h3></summary><p>R1.</p></details><details><summary>"));
+    }
+    #[test]
+    fn liens_non_indexes() {
+        let ix: HashSet<String> = ["/", "/tierlist", "/champion/Ahri"].iter().map(|x| x.to_string()).collect();
+        let h = r##"<a href="/">a</a> <a class="x" href="/champion/Ahri#runes">b</a><a href="/p/euw1/x/y" title="t">c</a><a href="/tierlist?rank=or">d</a><a href="#x">e</a><a href="https://x.y/z">f</a><a rel="me" href="/z">g</a>"##;
+        assert_eq!(
+            nofollow(h, &ix),
+            r##"<a href="/">a</a> <a class="x" href="/champion/Ahri#runes">b</a><a href="/p/euw1/x/y" title="t" rel="nofollow">c</a><a href="/tierlist?rank=or" rel="nofollow">d</a><a href="#x">e</a><a href="https://x.y/z">f</a><a rel="me" href="/z">g</a>"##
+        );
+        // image de partage : celle de la page, sinon le splash du bandeau
+        let mut m = Meta::new("/x", "T", "D");
+        assert!(share_image(&m).is_none());
+        m.amb = rf_splash("Ahri");
+        assert_eq!(share_image(&m), Some("/api/splash/Ahri"));
+        m.image = "/api/splash/Zed".into();
+        assert!(json_ld("https://atmapp.lol", &m).contains("\"primaryImageOfPage\":{\"@type\":\"ImageObject\",\"url\":\"https://atmapp.lol/api/splash/Zed\"}"));
     }
     #[test]
     fn page_shell() {
@@ -1054,12 +1203,11 @@ mod tests {
         m.fresh = fresh_ranked(&json!({ "patch": "16.24", "band": "emerald_plus" }), 31000.0);
         m.updated = Some(1797089616);
         let html = main_html(&m);
-        assert!(html.contains("Données du patch 16.24, Émeraude et plus : 31\u{202f}000 parties classées. Dernière mise à jour le 12 décembre 2026."), "{html}");
+        assert!(html.contains("Données du patch 26.24, Émeraude et plus : 31\u{202f}000 parties classées. Dernière mise à jour le 12 décembre 2026."), "{html}");
         assert!(json_ld("https://atmapp.lol", &m).contains("\"dateModified\":\"2026-12-12\""));
         // ancien agregat : cumul dit tel quel, pas de « en ce moment »
         let sc = json!({ "legacy": true, "from": "14.24", "patch": "16.24" });
-        assert_eq!(fresh_ranked(&sc, 700000.0), "Données cumulées de 700\u{202f}000 parties classées des patchs 14.24 à 16.24, tous rangs.");
-        assert_eq!(timely(&sc, "Ahri est-elle forte en ce moment ?".into()), "Ahri est-elle forte ?");
+        assert_eq!(fresh_ranked(&sc, 700000.0), "Données cumulées de 700\u{202f}000 parties classées des patchs 24.24 à 26.24, tous rangs.");
         assert!(!fresh_ranked(&sc, 1.0).contains("pas encore"));
     }
 }

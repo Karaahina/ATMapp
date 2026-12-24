@@ -9,22 +9,22 @@
 <main id="panel">
   <header id="bar">
     <span id="mode">En attente d'une partie</span>
-    <span id="right"><span id="collect"></span><span id="mygold"></span><button id="mini-b" type="button" title="Basculer entre l'overlay complet et la version minimale">Mini</button><button id="grip" type="button" title="Déplacer / fermer l'overlay">⋯</button></span>
+    <span id="right"><span id="collect"></span><span id="mygold"></span><button id="mini-b" type="button" title="Basculer entre l'overlay complet et la version minimale" data-en-title="Switch between the full overlay and the minimal version">Mini</button><button id="grip" type="button" title="Déplacer / fermer l'overlay" data-en-title="Move / close the overlay">⋯</button></span>
   </header>
   <div id="tools">
-    <button id="btn-lock" type="button">Verrouiller</button>
-    <button id="btn-hide" type="button">Masquer</button>
-    <button id="btn-view" type="button" title="Cartes / tableau (F9)">Vue cartes / tableau</button>
-    <button id="btn-ladder" type="button" title="Classement (F10)">Classement</button>
-    <button id="btn-hist" type="button" title="Historique de tes parties">Historique</button>
-    <button id="btn-set" type="button" title="Réglages">Réglages</button>
-    <button id="btn-quit" type="button">Quitter</button>
-    <button id="sz-" type="button" title="Plus petit">A−</button><button id="sz+" type="button" title="Plus grand">A+</button>
-    <button id="op-" type="button" title="Plus transparent">Opacité −</button><button id="op+" type="button" title="Moins transparent">Opacité +</button>
-    <span>Glisse le panneau avec la souris pour le déplacer.</span>
+    <button id="btn-lock" type="button" data-en="Lock">Verrouiller</button>
+    <button id="btn-hide" type="button" data-en="Hide">Masquer</button>
+    <button id="btn-view" type="button" title="Cartes / tableau (F9)" data-en-title="Cards / table (F9)" data-en="Cards / table view">Vue cartes / tableau</button>
+    <button id="btn-ladder" type="button" title="Classement (F10)" data-en-title="Leaderboard (F10)" data-en="Leaderboard">Classement</button>
+    <button id="btn-hist" type="button" title="Historique de tes parties" data-en-title="Your match history" data-en="History">Historique</button>
+    <button id="btn-set" type="button" title="Réglages" data-en-title="Settings" data-en="Settings">Réglages</button>
+    <button id="btn-quit" type="button" data-en="Quit">Quitter</button>
+    <button id="sz-" type="button" title="Plus petit" data-en-title="Smaller">A−</button><button id="sz+" type="button" title="Plus grand" data-en-title="Larger">A+</button>
+    <button id="op-" type="button" title="Plus transparent" data-en-title="More transparent" data-en="Opacity −">Opacité −</button><button id="op+" type="button" title="Moins transparent" data-en-title="Less transparent" data-en="Opacity +">Opacité +</button>
+    <span data-en="Drag the panel with the mouse to move it.">Glisse le panneau avec la souris pour le déplacer.</span>
   </div>
-  <nav id="tabs"><button type="button" data-tab="all">Tout</button><button type="button" data-tab="teams">Équipes</button><button type="button" data-tab="builds">Builds</button><button type="button" data-tab="buys">Achats</button></nav>
-  <div class="blk" id="blk-advice"><button type="button" class="blk-h" data-fold="advice"><i></i>Conseils et builds</button><div id="advice"></div></div>
+  <nav id="tabs"><button type="button" data-tab="all" data-en="All">Tout</button><button type="button" data-tab="teams" data-en="Teams">Équipes</button><button type="button" data-tab="builds">Builds</button><button type="button" data-tab="buys" data-en="Purchases">Achats</button></nav>
+  <div class="blk" id="blk-advice"><button type="button" class="blk-h" data-fold="advice" data-en="<i></i>Tips and builds"><i></i>Conseils et builds</button><div id="advice"></div></div>
   <div id="timers"></div>
   <div id="wp"></div>
   <div id="buffs"></div>
@@ -37,15 +37,16 @@
   <section id="settings"></section>
   <section id="ladder"></section>
   <section id="mini"></section>
-  <button type="button" class="blk-h" id="blk-board" data-fold="details"><i></i>Détails des joueurs <small>stats récentes · meilleurs champions · étiquettes · composition</small></button>
+  <button type="button" class="blk-h" id="blk-board" data-fold="details" data-en="<i></i>Player details <small>recent stats · best champions · tags · team comp</small>"><i></i>Détails des joueurs <small>stats récentes · meilleurs champions · étiquettes · composition</small></button>
   <section id="board"></section>
   <div id="tip" hidden></div>
-  <div class="blk" id="blk-feed"><button type="button" class="blk-h" data-fold="feed"><i></i>Achats en direct</button><section id="feed"></section></div>
-  <p id="empty">Lance une partie : les deux équipes s'affichent ici dès que League envoie les données.</p>
+  <div class="blk" id="blk-feed"><button type="button" class="blk-h" data-fold="feed" data-en="<i></i>Live purchases"><i></i>Achats en direct</button><section id="feed"></section></div>
+  <p id="empty" data-en="Start a game: both teams show up here as soon as League sends the data.">Lance une partie : les deux équipes s'affichent ici dès que League envoie les données.</p>
   <footer id="hint"></footer>
 </main>
 <script src="diag.js"></script>
 <script src="api.js"></script>
+<script src="i18n.js"></script>
 <script src="renderer.js"></script>
 <script src="extras.js"></script>
 <script src="layout.js"></script>
