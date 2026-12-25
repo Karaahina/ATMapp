@@ -264,7 +264,7 @@ fn pieces(x: f64) -> String {
     format!("{} pièce{} d'or", int(r), if r >= 2.0 { "s" } else { "" })
 }
 fn h_gold(a: &str, b: &str) -> String {
-    l!("Écart d'or et de niveau entre {a} et {b}, de 5 à 25 minutes", "{a} vs {b} gold and level diff, 5 to 25 minutes")
+    l!("Écart d'or et de niveau entre {a} et {b}, <em>de 5 à 25 minutes</em>", "{a} vs {b} gold and level diff, <em>5 to 25 minutes</em>")
 }
 fn t_gold(a: &str, b: &str, n: f64, gold: &[(i64, f64, f64)]) -> String {
     let v = pick(&format!("{b}{a}"), 3);
@@ -332,6 +332,9 @@ fn t_verdict(a: &str, b: &str, wr: f64) -> String {
         _ => format!("{w} domine"),
     }
 }
+fn wr_of(a: &str) -> String {
+    if en() { format!("{a} win rate") } else { format!("Taux de victoire {}", de_(a)) }
+}
 fn tile_gold(a: &str) -> String {
     if en() {
         return format!("{a} gold diff at 15 min");
@@ -350,14 +353,23 @@ fn tile_games() -> &'static str {
 fn tile_fb() -> &'static str {
     t("Premier kill du duel", "First kill between them")
 }
-fn chart_label(a: &str, gold: &[(i64, f64, f64)]) -> String {
-    if en() {
-        return format!("{a} gold diff: {}", gold.iter().map(|x| format!("{} at {} min", signed(x.1), x.0)).collect::<Vec<_>>().join(", "));
-    }
-    format!("Écart d'or {} : {}", de_(a), gold.iter().map(|x| format!("{} à {} min", signed(x.1), x.0)).collect::<Vec<_>>().join(", "))
+/// titre d'une section du duel : la question en blanc, le reste a la teinte de la section
+fn h_when() -> &'static str {
+    t("Qui gagne le duel, <em>et à quel moment</em>", "Who wins the matchup, <em>and when</em>")
+}
+/// ancres de la page, sous l'en-tete
+fn nav_labels() -> [(&'static str, &'static str); 6] {
+    [
+        ("quand", t("Qui gagne et quand", "Who wins and when")),
+        ("builds", t("Runes et builds", "Runes and builds")),
+        ("or", t("Or et niveaux", "Gold and levels")),
+        ("fiche", t("Fiche du patch", "Patch stats")),
+        ("counters", "Counters"),
+        ("replays", "Replays"),
+    ]
 }
 fn h_duels(a: &str, b: &str) -> String {
-    l!("Kills entre {a} et {b} selon le niveau de {a}", "Kills between {a} and {b} by {a}'s level")
+    l!("Kills entre {a} et {b} <em>selon le niveau de {a}</em>", "Kills between {a} and {b} <em>by {a}'s level</em>")
 }
 /// lecture des duels de la phase de voie (niveaux 1 a 10, tranches assez fournies) : (niveaux, part de kills de `a`)
 fn t_duels(a: &str, b: &str, d: &[(String, f64, f64, f64)]) -> String {
@@ -711,6 +723,8 @@ struct Extra {
     cb: Value,
     names: Vec<(i64, String)>,
     vids: Vec<Value>,
+    /// skins des deux champions (Dd::skin_ids), pour les images du plan de lane
+    sk: [Vec<i64>; 2],
 }
 impl Extra {
     fn rname(&self, id: i64) -> String {
@@ -718,6 +732,33 @@ impl Extra {
     }
 }
 
+/// titre sans ses mots colores (legende de tableau)
+fn plain(t: &str) -> String {
+    t.replace("<em>", "").replace("</em>", "")
+}
+/// majuscule en tete de phrase
+fn cap(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map(|x| x.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+/// teintes des deux champions, ecartees d'au moins 70 degres : deux champions de la meme couleur restent lisibles sur un
+/// meme graphique
+fn tones(ia: &str, ib: &str) -> (i64, i64) {
+    apart(tone(ia), tone(ib))
+}
+fn apart(a: i64, b: i64) -> (i64, i64) {
+    let d = (b - a + 540).rem_euclid(360) - 180;
+    if d.abs() >= 50 { (a, b) } else { (a, (a + if d < 0 { -70 } else { 70 }).rem_euclid(360)) }
+}
+/// les deux splash face a face, separes en biais (atm.css .mx-i)
+pub(super) fn duel_art(ia: &str, ib: &str, first: bool) -> String {
+    let one = |id: &str, cls: &str| format!("<div class=\"mx-i {cls}\" style=\"--h:{}\"><img src=\"{}\" width=\"1215\" height=\"717\" alt=\"\" {}></div>", tone(id), rf_splash(id), if first { "fetchpriority=\"high\"" } else { "loading=\"lazy\" decoding=\"async\"" });
+    format!("{}{}", one(ia, "l"), one(ib, "r"))
+}
+/// barre partagee en deux : part de `a` a sa teinte, le reste a celle de `b`, repere a 50 %
+fn split_bar(p: f64) -> String {
+    format!("<td class=\"md-bar\"><i style=\"--w:{p:.1}%\"></i></td>")
+}
 /// icone de rune avec son nom en bulle et en texte alternatif
 fn rune_ic(ex: &Extra, id: i64, px: u32) -> String {
     let n = ex.rname(id);
@@ -730,7 +771,7 @@ fn rune_ic(ex: &Extra, id: i64, px: u32) -> String {
 /// les deux cartes partagent leurs rangees (subgrid). La page complete et les sorts viennent de la fiche du champion
 /// a ce poste (tous adversaires) : le duel seul ne les enregistre pas, la carte le dit.
 #[allow(clippy::too_many_arguments)]
-fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, ab: &Abil, side: &str, img: &str, wr_glob: f64, champ: &Value, ex: &Extra) -> String {
+fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, ab: &Abil, side: &str, img: &str, wr_glob: f64, champ: &Value, ex: &Extra, h: i64) -> String {
     if x.is_null() {
         return String::new();
     }
@@ -748,29 +789,30 @@ fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, a
         p.push_str(&t_items(v, &esc(s(&i0["name"])), f(&i0["pick"]), &esc(s(&ib["name"])), f(&ib["wr"]), f(&ib["g"])));
     }
     let head = format!(
-        "<header class=\"a-mb-hd\"><img class=\"a-mb-bg\" src=\"/api/splash/{img}?v={DDV}\" alt=\"\" loading=\"lazy\" decoding=\"async\"><span class=\"a-mb-pt\">{}</span><div><h3><span>{who}</span> · {}</h3><small class=\"a-mb-pill num\">{}</small><p>{p}</p></div></header>",
-        icon("champion", img, 48, ""),
+        "<header class=\"bd-h\"><img class=\"bd-bg\" src=\"/api/splash/{img}?v={DDV}\" width=\"1215\" height=\"717\" alt=\"\" loading=\"lazy\" decoding=\"async\"><span class=\"bd-pt\">{}</span><div><h3>{who} <span>· {}</span></h3><small class=\"bd-pill num\">{}</small></div><p>{p}</p></header>",
+        icon("champion", img, 56, ""),
         role_fr(role),
         l!("{} winrate global", "{} overall win rate", pct(wr_glob)),
     );
-    let rune = |k: &Value, px: u32| format!("{}<span><b>{}</b><small class=\"num\">{} · {} WR</small></span>", icon("rune", &vid(&k["id"]), px, ""), esc(s(&k["name"])), pct(f(&k["pick"])), pct(f(&k["wr"])));
+    let wrs = |wr: f64, g: f64| format!("<span class=\"{}\">{}</span>", wr_class(wr, g), pct(wr));
+    let rune = |k: &Value, px: u32| format!("{}<span><b>{}</b><small class=\"num\">{} · {} WR</small></span>", icon("rune", &vid(&k["id"]), px, ""), esc(s(&k["name"])), pct(f(&k["pick"])), wrs(f(&k["wr"]), f(&k["g"])));
     let runes = match keys.split_first() {
         Some((k0, rest)) => {
-            let alts = if rest.is_empty() { String::new() } else { format!("<ul>{}</ul>", rest.iter().map(|k| format!("<li>{}</li>", rune(k, 28))).collect::<String>()) };
+            let alts = if rest.is_empty() { String::new() } else { format!("<ul class=\"bd-alt\">{}</ul>", rest.iter().map(|k| format!("<li>{}</li>", rune(k, 32))).collect::<String>()) };
             let kid = k0["id"].as_i64().unwrap_or(0);
             // page complete la plus jouee avec cette rune cle (fiche du champion a ce poste)
             let page = arr(&champ["pages"]).iter().find(|pg| kid > 0 && pg["perks"][0].as_i64() == Some(kid));
             let perks: Vec<i64> = page.map(|pg| arr(&pg["perks"]).iter().filter_map(|x| x.as_i64()).collect()).unwrap_or_default();
-            let tree = |t: &Value| format!("<h5>{}{}</h5>", icon("rune", &vid(t), 20, ""), ex.rname(t.as_i64().unwrap_or(0)));
+            let tree = |t: &Value| format!("<h5>{}{}</h5>", icon("rune", &vid(t), 22, ""), ex.rname(t.as_i64().unwrap_or(0)));
             let body = match page.filter(|_| perks.len() >= 9) {
                 Some(pg) => format!(
-                    "<div class=\"a-mb-rp\"><div>{}<div class=\"a-mb-k0\">{}</div><span class=\"a-mb-ri\">{}</span></div><div>{}<span class=\"a-mb-ri\">{}</span><ul class=\"a-mb-sh\">{}</ul></div></div><div class=\"a-mb-k\">{alts}</div><p class=\"a-mb-note\">{}</p>",
+                    "<div class=\"bd-rp\"><div>{}<div class=\"bd-k0\">{}</div><span class=\"bd-ics\">{}</span></div><div>{}<span class=\"bd-ics\">{}</span><ul class=\"bd-sh\">{}</ul></div></div>{alts}<p class=\"bd-note\">{}</p>",
                     tree(&pg["primary"]),
-                    rune(k0, 40),
-                    perks[1..4].iter().map(|id| rune_ic(ex, *id, 32)).collect::<String>(),
+                    rune(k0, 44),
+                    perks[1..4].iter().map(|id| rune_ic(ex, *id, 36)).collect::<String>(),
                     tree(&pg["sub"]),
-                    perks[4..6].iter().map(|id| rune_ic(ex, *id, 32)).collect::<String>(),
-                    perks[6..9].iter().map(|id| format!("<li><img class=\"a-ic\" src=\"/api/img/rune/{id}.png\" width=\"18\" height=\"18\" alt=\"\" loading=\"lazy\">{}</li>", shard_fr(*id))).collect::<String>(),
+                    perks[4..6].iter().map(|id| rune_ic(ex, *id, 36)).collect::<String>(),
+                    perks[6..9].iter().map(|id| format!("<li><img class=\"a-ic\" src=\"/api/img/rune/{id}.png\" width=\"20\" height=\"20\" alt=\"\" loading=\"lazy\">{}</li>", shard_fr(*id))).collect::<String>(),
                     l!(
                         "Page complète la plus jouée avec {} {}, tous adversaires confondus ({} de ces parties).",
                         "Most played full page with {} {}, across all opponents ({} of those games).",
@@ -779,32 +821,32 @@ fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, a
                         pct(f(&pg["pick"]))
                     )
                 ),
-                None => format!("<div class=\"a-mb-k\"><div class=\"a-mb-k0\">{}</div>{alts}</div>", rune(k0, 40)),
+                None => format!("<div class=\"bd-k0\">{}</div>{alts}", rune(k0, 44)),
             };
-            format!("<div class=\"a-mb-sec\"><h4>{}</h4>{body}</div>", l!("Runes contre {vs}", "Runes vs {vs}"))
+            format!("<div class=\"bd-s\"><h4>{}</h4>{body}</div>", l!("Runes contre {vs}", "Runes vs {vs}"))
         }
         None => "<div></div>".into(),
     };
     // sorts d'invocateur (fiche du champion a ce poste) et ordre des competences (ce duel)
     let spells = arr(&champ["spells"]).first().map(|x| {
-        let ics: String = arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 36, spell_fr(s(y)))).collect();
-        format!("<div class=\"a-mb-spl\"><span class=\"a-mb-ics\">{ics}</span><small class=\"num\">{}</small></div>", l!("{} au poste", "{} in role", pct(f(&x["pick"]))))
+        let ics: String = arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 40, spell_fr(s(y)))).collect();
+        format!("<div class=\"bd-sp\"><span class=\"bd-ics\">{ics}</span><small class=\"num\">{}</small></div>", l!("{} au poste", "{} in role", pct(f(&x["pick"]))))
     });
     let order = arr(&x["skills"]).first().filter(|k| !s(&k["order"]).is_empty()).map(|k| {
         let o = s(&k["order"]);
-        let ics = o.chars().map(|c| skill_ic(ab, c)).collect::<Vec<_>>().join("<i aria-hidden=\"true\">→</i>");
+        let ics = o.chars().map(|c| skill_ic(ab, c)).collect::<Vec<_>>().join("<i aria-hidden=\"true\">›</i>");
         format!(
-            "<span class=\"a-mb-ics\">{ics}</span><div class=\"a-mb-max\"><b>Max {}</b><small class=\"num\">{} · {} WR</small></div>",
+            "<span class=\"bd-ics\">{ics}</span><div class=\"bd-mx\"><b>Max {}</b><small class=\"num\">{} · {} WR</small></div>",
             o.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" &gt; "),
             pct(share(f(&k["g"]), g)),
-            pct(f(&k["wr"]))
+            wrs(f(&k["wr"]), f(&k["g"]))
         )
     });
     let skills = if spells.is_none() && order.is_none() {
         "<div></div>".to_string()
     } else {
         format!(
-            "<div class=\"a-mb-sec\"><h4>{}</h4><div class=\"a-mb-sk\">{}{}</div></div>",
+            "<div class=\"bd-s\"><h4>{}</h4><div class=\"bd-sk\">{}{}</div></div>",
             if spells.is_some() { t("Sorts et ordre des compétences", "Spells and skill order") } else { t("Ordre des compétences", "Skill order") },
             spells.unwrap_or_default(),
             order.unwrap_or_default()
@@ -812,29 +854,29 @@ fn build_card(v: usize, x: &Value, who: &str, vs: &str, role: &str, u: &Usual, a
     };
     let start = arr(&x["starts"]).first().map(|st| {
         format!(
-            "<div class=\"a-mb-st\"><h5>{}</h5><span class=\"a-mb-ics\">{}</span><small class=\"num\"><b>{} pick</b> {} WR</small></div>",
+            "<div class=\"bd-st\"><h5>{}</h5><span class=\"bd-ics\">{}</span><small class=\"num\"><b>{} pick</b> {} WR</small></div>",
             t("Départ", "Start"),
             arr(&st["items"]).iter().map(|i| icon("item", &vid(i), 40, "")).collect::<String>(),
             pct(share(f(&st["g"]), g)),
-            pct(f(&st["wr"]))
+            wrs(f(&st["wr"]), f(&st["g"]))
         )
     });
     let core: String = it
         .iter()
         .take(6)
-        .map(|i| format!("<li>{}<small class=\"num\"><b>{}</b> {} WR</small></li>", icon("item", &vid(&i["id"]), 40, &esc(s(&i["name"]))), pct(f(&i["pick"])), pct(f(&i["wr"]))))
+        .map(|i| format!("<li>{}<small class=\"num\"><b>{}</b> {}</small></li>", icon("item", &vid(&i["id"]), 48, &esc(s(&i["name"]))), pct(f(&i["pick"])), wrs(f(&i["wr"]), f(&i["g"]))))
         .collect();
     let equip = if start.is_none() && core.is_empty() {
         "<div></div>".to_string()
     } else {
         format!(
-            "<div class=\"a-mb-sec\"><h4>{}</h4><div class=\"a-mb-eq\">{}{}</div></div>",
+            "<div class=\"bd-s\"><h4>{}</h4><div class=\"bd-eq\">{}{}</div></div>",
             l!("Équipement contre {vs}", "Items vs {vs}"),
             start.unwrap_or_default(),
-            if core.is_empty() { String::new() } else { format!("<div class=\"a-mb-co\"><h5>{}</h5><ul>{core}</ul></div>", t("Objets clés", "Core items")) }
+            if core.is_empty() { String::new() } else { format!("<div class=\"bd-co\"><h5>{}</h5><ul>{core}</ul></div>", t("Objets clés, présence et winrate", "Core items, presence and win rate")) }
         )
     };
-    format!("<section class=\"a-mb {side}\">{head}{runes}{skills}{equip}</section>")
+    format!("<section class=\"bd {side}\" style=\"--h:{h}\">{head}{runes}{skills}{equip}</section>")
 }
 
 /// fiche des deux champions a ce poste (tier, winrate, pickrate, banrate, parties), valeur la plus haute marquee
@@ -846,11 +888,13 @@ fn patch_card(na: &str, nb: &str, role: &str, ia: &str, ib: &str, ea: &Value, eb
     let rank = |t: &str| TIERS.iter().position(|x| *x == t).unwrap_or(0) as f64;
     let row = |label: &str, va: String, vb: String, na_: f64, nb_: f64, cls: (&str, &str)| {
         let (wa, wb) = if na_ > nb_ { (" on", "") } else if nb_ > na_ { ("", " on") } else { ("", "") };
-        format!("<li><b class=\"num a{wa} {}\">{va}</b><span>{label}</span><b class=\"num b{wb} {}\">{vb}</b></li>", cls.0, cls.1)
+        // part de chaque cote dans la barre du milieu (valeurs brutes, sauf le tier)
+        let p = if na_ + nb_ > 0.0 { na_ * 100.0 / (na_ + nb_) } else { 50.0 };
+        format!("<li><b class=\"num a{wa} {}\">{va}</b><span>{label}<i style=\"--w:{p:.1}%\"></i></span><b class=\"num b{wb} {}\">{vb}</b></li>", cls.0, cls.1)
     };
     let (ta, tb) = (s(&ea["tier"]), s(&eb["tier"]));
     let rows = [
-        row("Tier", esc(ta), esc(tb), rank(ta), rank(tb), ("", "")),
+        row("Tier", tier_badge(ta), tier_badge(tb), rank(ta) + 1.0, rank(tb) + 1.0, ("", "")),
         row(t("Winrate au poste", "Win rate in role"), pct(f(&ea["wr"])), pct(f(&eb["wr"])), f(&ea["wr"]), f(&eb["wr"]), (wr_class(f(&ea["wr"]), f(&ea["g"])), wr_class(f(&eb["wr"]), f(&eb["g"])))),
         row("Pickrate", pct(f(&ea["pr"])), pct(f(&eb["pr"])), f(&ea["pr"]), f(&eb["pr"]), ("", "")),
         row("Banrate", pct(f(&ea["br"])), pct(f(&eb["br"])), f(&ea["br"]), f(&eb["br"]), ("", "")),
@@ -867,26 +911,29 @@ fn patch_card(na: &str, nb: &str, role: &str, ia: &str, ib: &str, ea: &Value, eb
             pct(f(&e["br"]))
         )
     };
+    let (ha, hb) = tones(ia, ib);
     format!(
-        "<section class=\"a-mu-pc\" id=\"fiche\"><h2>{}</h2><p>{} ; {}.</p><div class=\"a-mu-cmp\"><div class=\"a-mu-cmp-h\"><span>{}{na}</span><span>{nb}{}</span></div><ul>{rows}</ul></div></section>",
-        l!("{na} et {nb} {} au patch {patch}", "{na} and {nb} {} on patch {patch}", rin(role)),
+        "<section class=\"band wb tone-white md md-pc\" id=\"fiche\" style=\"--h:{ha};--ha:{ha};--hb:{hb}\"><div class=\"wb-t\"><div><h2>{}</h2><p>{}{}{}.</p></div><div class=\"md-cmp\"><div class=\"md-cmp-h\"><span>{}{na}</span><span>{nb}{}</span></div><ul>{rows}</ul></div></div></section>",
+        l!("{na} et {nb} {} <em>au patch {patch}</em>", "{na} and {nb} {} <em>on patch {patch}</em>", rin(role)),
         line(na, ea),
+        t(" ; ", "; "),
         line(nb, eb),
-        icon("champion", ia, 36, ""),
-        icon("champion", ib, 36, "")
+        icon("champion", ia, 40, ""),
+        icon("champion", ib, 40, "")
     )
 }
 
 /// autres counters de chaque champion a ce poste (champions qui le battent le plus souvent), meme nombre de lignes
 /// des deux cotes ; chaque ligne mene a la page de ce duel
-fn counters_card(na: &str, nb: &str, ka: &str, kb: &str, role: &str, ca: &Value, cb: &Value) -> String {
+#[allow(clippy::too_many_arguments)]
+fn counters_card(na: &str, nb: &str, ka: &str, kb: &str, role: &str, ca: &Value, cb: &Value, (ha, hb): (i64, i64)) -> String {
     let weak = |c: &Value, other: &str| -> Vec<Value> { arr(&c["matchups"]["weak"]).iter().filter(|x| !s(&x["key"]).eq_ignore_ascii_case(other)).cloned().collect() };
     let (wa, wb) = (weak(ca, kb), weak(cb, ka));
     let n = wa.len().min(wb.len()).min(5);
     if n == 0 {
         return String::new();
     }
-    let col = |who: &str, me: &str, list: &[Value], side: &str| {
+    let col = |who: &str, me: &str, list: &[Value], h: i64| {
         let li: String = list
             .iter()
             .take(n)
@@ -894,30 +941,30 @@ fn counters_card(na: &str, nb: &str, ka: &str, kb: &str, role: &str, ca: &Value,
                 let k = s(&x["key"]);
                 let w = 100.0 - f(&x["wr"]);
                 format!(
-                    "<li><a href=\"{}\">{}<b>{}</b><span class=\"num {}\">{}</span><small class=\"num\">{}</small></a></li>",
+                    "<li><a href=\"{}\">{}<span><b>{}</b><small class=\"num\">{games}</small></span><span class=\"num {}\">{}</span></a></li>",
                     canonical(k, me, role),
-                    icon("champion", &esc(s(&x["champ"])), 32, ""),
+                    icon("champion", &esc(s(&x["champ"])), 44, ""),
                     esc(s(&x["name"])),
                     wr_class(w, f(&x["g"])),
                     pct(w),
-                    plural(f(&x["g"]), t("partie", "game"))
+                    games = plural(f(&x["g"]), t("partie", "game"))
                 )
             })
             .collect();
-        format!("<div class=\"a-mu-ct {side}\"><h3>{}</h3><ul>{li}</ul></div>", l!("Counters de {who}", "{who} counters"))
+        format!("<div class=\"a-panel md-ck\" style=\"--h:{h}\"><h3>{}</h3><ul>{li}</ul></div>", l!("Counters de {who}", "{who} counters"))
     };
     let min = f(&ca["matchups"]["min"]).max(f(&cb["matchups"]["min"]));
     format!(
-        "<section class=\"a-mu-cts\" id=\"counters\"><h2>{}</h2><p>{}</p><div class=\"a-mu-ctg\">{}{}</div></section>",
-        l!("Autres counters de {na} et {nb} {}", "Other {na} and {nb} counters {}", rin(role)),
+        "<section class=\"band md-ct\" id=\"counters\" style=\"--h:{hb}\"><div class=\"band-h\"><h2>{}</h2><p>{}</p></div><div class=\"md-2\">{}{}</div></section>",
+        l!("Autres counters de {na} et {nb} <em>{}</em>", "Other <em>{na} and {nb}</em> counters {}", rin(role)),
         l!(
             "Les champions qui battent le plus souvent chacun des deux {}, avec le winrate du counter sur au moins {} parties.",
             "The champions that beat each of them most often {}, with the counter's win rate over at least {} games.",
             rin(role),
             int(min)
         ),
-        col(na, ka, &wa, "a"),
-        col(nb, kb, &wb, "b")
+        col(na, ka, &wa, ha),
+        col(nb, kb, &wb, hb)
     )
 }
 
@@ -945,64 +992,13 @@ fn replays(na: &str, nb: &str, vids: &[Value]) -> String {
         })
         .collect();
     format!(
-        "<section class=\"a-mu-vd\" id=\"replays\"><h2>{}</h2><p>{}</p><ul>{li}</ul></section>",
-        l!("Replays vidéo de {na} contre {nb}", "{na} vs {nb} video replays"),
+        "<section class=\"band md-vd\" id=\"replays\" style=\"--h:328;--n:{}\"><div class=\"band-h\"><h2>{}</h2><p>{}</p></div><ul>{li}</ul></section>",
+        vids.len().min(4),
+        l!("Replays vidéo <em>de {na} contre {nb}</em>", "{na} vs {nb} <em>video replays</em>"),
         t("Parties de joueurs de haut niveau publiées sur YouTube (nouvel onglet).", "High elo games published on YouTube (opens in a new tab).")
     )
 }
 
-/// graphique de l'ecart d'or et de niveau (du point de vue de a) : deux courbes a l'echelle de leurs valeurs, or en
-/// haut, niveaux en bas ; traits en SVG etire, points et valeurs en HTML. Les chiffres exacts suivent dans un tableau.
-fn mu_chart(a: &str, gold: &[(i64, f64, f64)]) -> String {
-    if gold.len() < 2 {
-        return String::new();
-    }
-    let n = (gold.len() - 1) as f64;
-    // chaque serie dans sa bande verticale (en % de la hauteur), 0 compris dans l'echelle
-    let scale = |vals: Vec<f64>, top: f64, bot: f64| -> Vec<f64> {
-        let lo = vals.iter().cloned().fold(0.0, f64::min);
-        let hi = vals.iter().cloned().fold(0.0, f64::max);
-        let span = (hi - lo).max(1e-9);
-        vals.iter().map(|v| if hi == lo { (top + bot) / 2.0 } else { bot - (v - lo) / span * (bot - top) }).collect()
-    };
-    let gy = scale(gold.iter().map(|x| x.1).collect(), 12.0, 50.0);
-    let ly = scale(gold.iter().map(|x| x.2).collect(), 68.0, 90.0);
-    let px = |i: usize| i as f64 * 100.0 / n;
-    let poly = |ys: &[f64]| ys.iter().enumerate().map(|(i, y)| format!("{:.2},{y:.2}", px(i))).collect::<Vec<_>>().join(" ");
-    let cls = |v: f64| if v > 0.0 { " up" } else if v < 0.0 { " down" } else { "" };
-    let dots: String = gold
-        .iter()
-        .enumerate()
-        .map(|(i, x)| {
-            format!(
-                "<span class=\"a-mc-p g{}\" style=\"--x:{:.2};--y:{:.2}\"><b>{}</b></span><span class=\"a-mc-p l{}\" style=\"--x:{:.2};--y:{:.2}\"><b>{}</b></span><span class=\"a-mc-x\" style=\"--x:{:.2}\">{} min</span>",
-                cls(x.1.round()),
-                px(i),
-                gy[i],
-                signed(x.1),
-                cls((x.2 * 10.0).round()),
-                px(i),
-                ly[i],
-                signed1(x.2),
-                px(i),
-                x.0
-            )
-        })
-        .collect();
-    let grid: String = (0..gold.len()).map(|i| format!("<line class=\"g\" x1=\"{0:.2}\" y1=\"4\" x2=\"{0:.2}\" y2=\"96\"/>", px(i))).collect();
-    format!(
-        "<figure class=\"a-mc\" role=\"img\" aria-label=\"{}\"><ul class=\"a-mc-k\"><li class=\"g\">{}</li><li class=\"l\">{}</li></ul><div class=\"a-mc-a\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\">{grid}<polyline class=\"g\" points=\"{}\"/><polyline class=\"l\" points=\"{}\"/></svg>{dots}</div></figure>",
-        chart_label(a, gold),
-        if en() { format!("{a} gold diff") } else { format!("Écart d'or {}", de_(a)) },
-        if en() { format!("{a} level diff") } else { format!("Écart de niveau {}", de_(a)) },
-        poly(&gy),
-        poly(&ly)
-    )
-}
-
-/// en-tete du duel (reference MATCHUP REFONT 1 (2)) : banniere aux splash arts des deux champions, portraits aux
-/// extremites, jauge du taux de victoire au centre ; puis quatre tuiles (parties, or et niveaux a 15 min, premier
-/// kill ou part de victoires du favori)
 /// kills minimum dans une tranche de niveaux pour en tirer un point fort ou faible
 const WHEN_MIN: f64 = 40.0;
 
@@ -1031,46 +1027,61 @@ fn plan_of(role: &str, ka: &str, kb: &str) -> Option<&'static Value> {
 fn step_lo(at: &str) -> Option<u32> {
     let a = at.to_lowercase();
     let has = |w: &[&str]| w.iter().any(|x| a.contains(x));
-    if has(&["1-2", "niveau 2", "level 2", "invade", "niveau 1", "level 1"]) { Some(1) }
+    // « niveau 11 » et « niveau 16 » d'abord : ils contiennent « niveau 1 »
+    if has(&["niveau 11", "level 11"]) { Some(11) }
+    else if has(&["niveau 16", "level 16"]) { Some(14) }
+    else if has(&["1-2", "niveau 2", "level 2", "invade", "niveau 1", "level 1"]) { Some(1) }
     else if has(&["niveau 3", "level 3"]) { Some(3) }
     else if has(&["niveau 6", "level 6"]) { Some(6) }
     else if has(&["retour", "premier objet", "first back", "first item", "roam", "niveau 9", "level 9"]) { Some(9) }
-    else if has(&["niveau 11", "level 11", "milieu", "mid game", "mid-game"]) { Some(11) }
-    else if has(&["fin", "late", "3 objets", "3 items", "combats", "teamfight", "niveau 16", "level 16"]) { Some(14) }
+    else if has(&["milieu", "mid game", "mid-game"]) { Some(11) }
+    else if has(&["fin", "late", "3 objets", "3 items", "combats", "teamfight"]) { Some(14) }
     else { None }
 }
 
-/// jalons du plan en cartes illustrees (illustration du favori, niveau en grand, ecart d'or au meme moment)
-fn plan_cards(p: &Value, ka: &str, kb: &str, na: &str, nb: &str, gold: &[(i64, f64, f64)]) -> String {
+/// jalons du plan en cartes illustrees (un skin du favori, different sur chaque carte, le moment en grand, ecart d'or au
+/// meme moment)
+fn plan_cards(p: &Value, ka: &str, kb: &str, na: &str, nb: &str, gold: &[(i64, f64, f64)], sk: &[Vec<i64>; 2]) -> String {
     let st: Vec<&Value> = p["steps"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
     let side = |k: &str| if k == ka { Some(("a", na)) } else if k == kb { Some(("b", nb)) } else { None };
+    let mut used = [0usize; 2];
+    let mut art = |k: &str| {
+        let i = (k == kb) as usize;
+        used[i] += 1;
+        match sk[i].get((used[i] - 1) % sk[i].len().max(1)) {
+            Some(id) => format!("<img src=\"/api/skin/tile/{}/{id}\" width=\"380\" height=\"380\" alt=\"\" loading=\"lazy\" decoding=\"async\">", id / 1000),
+            None => format!("<img src=\"/api/loading/{}\" width=\"308\" height=\"560\" alt=\"\" loading=\"lazy\" decoding=\"async\">", esc(k)),
+        }
+    };
     let items: String = st.iter().map(|x| {
         let (fav, at_) = (s(&x["fav"]), s(&x["at"]));
         let lo = step_lo(at_);
         let (lv, mn) = match lo {
             Some(1) => ("1-2", 5), Some(3) => ("3", 10), Some(6) => ("6", 15), Some(9) => ("9", 15), Some(11) => ("11", 20), Some(_) => ("14+", 25), None => ("", 0),
         };
-        let lvh = if lv.is_empty() { String::new() } else { format!("<span class=\"lv num\">{lv}<small>{}</small></span>", if lv == "1-2" { t("Niveaux", "Levels") } else { t("Niveau", "Level") }) };
-        let gd = at(gold, mn).filter(|_| mn > 0).map(|g| format!("<span class=\"gd num {}\">+{} {} · {mn} min</span>",
+        // « Premier objet » : le niveau en petit ; « Niveau 3 » le dit deja
+        let lvh = if lv.is_empty() || at_.contains(|c: char| c.is_ascii_digit()) { String::new() } else { format!("<small class=\"num\">{} {lv}</small>", t("niveau", "level")) };
+        let gd = at(gold, mn).filter(|_| mn > 0).map(|g| format!("<span class=\"gd num {}\"><b>+{} {}</b> · {mn} min</span>",
             if g >= 0.0 { "a" } else { "b" }, int(g.abs().round()), esc(if g >= 0.0 { na } else { nb }))).unwrap_or_default();
-        let (c, art, who) = match side(fav) {
-            Some((c, n)) => (c, format!("--img:url(/api/loading/{})", esc(fav)), format!("{}{}", icon("champion", fav, 24, ""), esc(n))),
-            None => ("eq", format!("--img:url(/api/loading/{});--img2:url(/api/loading/{})", esc(ka), esc(kb)), t("Égal", "Even").to_string()),
+        let (c, pics, who) = match side(fav) {
+            Some((c, n)) => (c, art(fav), esc(n)),
+            None => ("eq", format!("{}{}", art(ka), art(kb)), t("Égal", "Even").to_string()),
         };
-        format!("<li class=\"{c}\" style=\"{art}\">{lvh}{gd}<div class=\"in\"><b>{}</b><span class=\"who\">{who}</span><p>{}</p></div></li>", esc(at_), esc(s(&x["text"])))
+        format!("<li class=\"{c}\"><div class=\"md-pi\">{pics}<b class=\"lv\">{}{lvh}</b></div><span class=\"who\">{who}</span><p>{}</p>{gd}</li>", esc(at_), esc(s(&x["text"])))
     }).collect();
-    format!("<ol class=\"a-jc\" style=\"--n:{}\">{items}</ol>", st.len())
+    format!("<ol class=\"md-j\" style=\"--n:{}\">{items}</ol>", st.len())
 }
 
 /// « Qui gagne le duel, et quand » : part des kills entre les deux a chaque palier de niveaux, puis points forts et
 /// faibles de chacun tires des memes donnees (kills par niveau, ecart d'or, premier kill). Point de vue de a.
-fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str) -> String {
+fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str, sk: &[Vec<i64>; 2]) -> String {
     let me = &m["me"];
     let du = duels(me);
     if du.len() < 3 {
         return String::new();
     }
     let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
+    let (ha, hb) = tones(&ia, &ib);
     let sub = |lv: &str| match lv {
         "1-2" => t("Premiers niveaux", "First levels"),
         "3-5" => t("Avant l'ultime", "Before ultimate"),
@@ -1092,47 +1103,46 @@ fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str)
     let pts: Vec<(f64, f64)> = du.iter().map(|x| { let (lo, hi) = span_of(&x.0); (xl((lo + hi) / 2.0), yp(x.1)) }).collect();
     let line = pts.iter().map(|(x, y)| format!("{:.1},{:.1}", x * 10.0, y * 2.0)).collect::<Vec<_>>().join(" ");
     let area = format!("0,100 0,{:.1} {line} 1000,{:.1} 1000,100", pts[0].1 * 2.0, pts[pts.len() - 1].1 * 2.0);
-    let mut dots = String::new();
+    // « pic » : un champion prend 5 points de plus que son adversaire d'un palier a l'autre ; liste sous l'axe, point plus gros
+    let (mut dots, mut spikes) = (String::new(), String::new());
     for (i, x) in du.iter().enumerate() {
         let few = if x.2 + x.3 < WHEN_MIN { " few" } else { "" };
-        let (who, v) = if x.1 >= 50.0 { ("a", x.1) } else { ("b", 100.0 - x.1) };
-        dots.push_str(&format!("<span class=\"a-cv-p {who}{few}\" style=\"left:{:.2}%;top:{:.2}%\" title=\"{}\"><b class=\"num\">{}</b></span>",
-            pts[i].0, pts[i].1, l!("Niveaux {} ({}) : {} des kills pour {}", "Levels {} ({}): {} of kills for {}", esc(&x.0), sub(&x.0), pct(v), if who == "a" { na } else { nb }), pct(v)));
-        if i > 0 && x.2 + x.3 >= WHEN_MIN && du[i - 1].2 + du[i - 1].3 >= WHEN_MIN {
-            let d = x.1 - du[i - 1].1;
-            if d.abs() >= 5.0 {
-                let (k, nm, img) = if d > 0.0 { ("a", na, &ia) } else { ("b", nb, &ib) };
-                let lo = x.0.split('-').next().unwrap_or("");
-                let edge = if pts[i].0 > 75.0 { " r" } else if pts[i].0 < 25.0 { " l" } else { "" };
-                dots.push_str(&format!("<span class=\"a-cv-f {k}{edge}\" style=\"left:{:.2}%;top:{:.2}%\">{}{}</span>", pts[i].0, pts[i].1,
-                    icon("champion", img, 22, ""), l!("Pic de {nm}, niv. {}", "{nm} spike, lv. {}", esc(lo))));
-            }
+        let d = if i > 0 && x.2 + x.3 >= WHEN_MIN && du[i - 1].2 + du[i - 1].3 >= WHEN_MIN { x.1 - du[i - 1].1 } else { 0.0 };
+        if d.abs() >= 5.0 {
+            let (k, nm, img) = if d > 0.0 { ("a", na, &ia) } else { ("b", nb, &ib) };
+            let lo = x.0.split('-').next().unwrap_or("");
+            spikes.push_str(&format!("<li class=\"{k}\">{}{}</li>", icon("champion", img, 24, ""), l!("Pic de {nm}, niv. {}", "{nm} spike, lv. {}", esc(lo))));
         }
+        let (who, v) = if x.1 >= 50.0 { ("a", x.1) } else { ("b", 100.0 - x.1) };
+        // la courbe arrive ou repart par le cote de la valeur : la valeur passe de l'autre cote du point
+        let near = || [i.checked_sub(1), Some(i + 1)].into_iter().flatten().filter_map(|j| pts.get(j)).map(|p| pts[i].1 - p.1);
+        let (hi, lo) = (near().fold(0.0, f64::max), near().fold(0.0, |a, d| f64::max(a, -d)));
+        let flip = if (who == "a" && hi > 6.0 && hi > lo) || (who == "b" && lo > 6.0 && lo > hi) { " flip" } else { "" };
+        dots.push_str(&format!("<span class=\"cv-p {who}{few}{flip}{}\" style=\"left:{:.2}%;top:{:.2}%\" title=\"{}\"><b class=\"num\">{}</b></span>",
+            if d.abs() >= 5.0 { " sp" } else { "" },
+            pts[i].0, pts[i].1, l!("Niveaux {} ({}) : {} des kills pour {}", "Levels {} ({}): {} of kills for {}", esc(&x.0), sub(&x.0), pct(v), if who == "a" { na } else { nb }), pct(v)));
+    }
+    if !spikes.is_empty() {
+        spikes = format!("<ul class=\"cv-s\">{spikes}</ul>");
     }
     let ticks: String = [(1, ""), (2, ""), (3, ""), (6, t("ultime", "ult")), (9, ""), (11, t("rang 2", "rank 2")), (14, ""), (18, "max")]
         .iter().map(|(lv, s)| format!("<span style=\"left:{:.2}%\"><b>{lv}</b><small>{s}</small></span>", xl(*lv as f64))).collect();
-    let golds: String = [5, 10, 15, 20, 25].iter().filter_map(|&mn| at(gold, mn).map(|g| (mn, g)))
-        .map(|(mn, g)| format!("<li><b class=\"num {}\">{}{}</b><small>{mn} min</small></li>", if g >= 0.0 { "a" } else { "b" }, if g >= 0.0 { "+" } else { "−" }, int(g.abs().round())))
-        .collect();
     let (ka, kb) = (s(&m["imgA"]), s(&m["imgB"]));
     let plan = plan_of(role, ka, kb);
     // les plans citent des chiffres du jour de leur redaction (site/data/plans, 2026-12-15) : le dire, les tableaux
     // de la page suivent les donnees et s'en ecartent. Date a changer quand les plans sont relus.
-    let steps = plan.map(|p| format!("{}<p class=\"fresh\">{}</p>", plan_cards(p, ka, kb, na, nb, gold), l!("Les phrases de ce plan citent les chiffres du {} ; les graphiques et les tableaux de la page suivent les données actuelles.", "The sentences of this plan quote the numbers of {}; the charts and tables on this page follow current data.", date_fr(1797336000)))).unwrap_or_default();
+    let steps = plan.map(|p| format!("{}<p class=\"fresh\">{}</p>", plan_cards(p, ka, kb, na, nb, gold, sk), l!("Les phrases de ce plan citent les chiffres du {} ; les graphiques et les tableaux de la page suivent les données actuelles.", "The sentences of this plan quote the numbers of {}; the charts and tables on this page follow current data.", date_fr(1797336000)))).unwrap_or_default();
     let chart = format!(
-        "<figure class=\"a-cv\" role=\"img\" aria-label=\"{}\"><div class=\"a-cv-a\">\
-<span class=\"a-cv-who a\">{}<span>{}</span></span><span class=\"a-cv-who b\">{}<span>{}</span></span>\
+        "<figure class=\"md-cv\" role=\"img\" aria-label=\"{}\"><div class=\"cv-a\">\
+<span class=\"cv-who a\">{}<span>{}</span></span><span class=\"cv-who b\">{}<span>{}</span></span>\
 <svg viewBox=\"0 0 1000 200\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs>\
-<linearGradient id=\"cv-ga\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" class=\"a\" stop-opacity=\".5\"/><stop offset=\"1\" class=\"a\" stop-opacity=\"0\"/></linearGradient>\
-<linearGradient id=\"cv-gb\" x1=\"0\" y1=\"1\" x2=\"0\" y2=\"0\"><stop offset=\"0\" class=\"b\" stop-opacity=\".5\"/><stop offset=\"1\" class=\"b\" stop-opacity=\"0\"/></linearGradient>\
 <clipPath id=\"cv-ca\"><rect width=\"1000\" height=\"100\"/></clipPath><clipPath id=\"cv-cb\"><rect y=\"100\" width=\"1000\" height=\"100\"/></clipPath></defs>\
-<line class=\"mid\" x1=\"0\" y1=\"100\" x2=\"1000\" y2=\"100\"/><polygon points=\"{area}\" fill=\"url(#cv-ga)\" clip-path=\"url(#cv-ca)\"/>\
-<polygon points=\"{area}\" fill=\"url(#cv-gb)\" clip-path=\"url(#cv-cb)\"/><polyline points=\"{line}\"/></svg>{dots}</div>\
-<div class=\"a-cv-x\">{ticks}</div>{}</figure>{steps}",
+<polygon class=\"a\" points=\"{area}\" clip-path=\"url(#cv-ca)\"/><polygon class=\"b\" points=\"{area}\" clip-path=\"url(#cv-cb)\"/>\
+<line x1=\"0\" y1=\"100\" x2=\"1000\" y2=\"100\"/><polyline points=\"{line}\"/></svg>{dots}</div>\
+<div class=\"cv-x\">{ticks}</div>{spikes}</figure>",
         esc(&du.iter().map(|x| format!("{} {} : {} {}", t("niveaux", "levels"), x.0, na, pct(x.1))).collect::<Vec<_>>().join(", ")),
-        icon("champion", &ia, 40, ""), l!("Au-dessus : {na} prend les kills", "Above: {na} gets the kills"),
-        icon("champion", &ib, 40, ""), l!("En dessous : {nb} prend les kills", "Below: {nb} gets the kills"),
-        if golds.is_empty() || !steps.is_empty() { String::new() } else { format!("<ul class=\"a-cv-g\" aria-label=\"{}\">{golds}</ul>", l!("Écart d'or de {na}", "{na} gold gap")) }
+        icon("champion", &ia, 48, ""), l!("Au-dessus : {na} prend les kills", "Above: {na} gets the kills"),
+        icon("champion", &ib, 48, ""), l!("En dessous : {nb} prend les kills", "Below: {nb} gets the kills")
     );
     // resume en une phrase : avant 6, de 6 a 10, a partir de 11 (kills cumules)
     let span = |lo: &[&str]| -> Option<f64> {
@@ -1157,7 +1167,7 @@ fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str)
     .into_iter()
     .flatten()
     .collect();
-    let lead = if let Some(l) = plan.map(|p| s(&p["lead"])).filter(|l| !l.is_empty()) { format!("<p class=\"a-mw-lead\">{}</p>", esc(l)) } else if parts.is_empty() { String::new() } else { format!("<p>{}.</p>", elide(parts.join(t(" ; ", "; ")), &[na.to_string(), nb.to_string()])) };
+    let lead = if let Some(l) = plan.map(|p| s(&p["lead"])).filter(|l| !l.is_empty()) { format!("<p class=\"md-lead\">{}</p>", esc(l)) } else if parts.is_empty() { String::new() } else { format!("<p class=\"md-lead\">{}.</p>", elide(cap(&parts.join(t(" ; ", "; "))), &[na.to_string(), nb.to_string()])) };
     // points forts : (0 = a, 1 = b, point fort du gagnant, point faible de l'autre)
     // (0 = a, 1 = b, phrase du gagnant, phrase de l'autre, libelle court, valeur cote gagnant, valeur cote perdant)
     let mut facts: Vec<(usize, String, String, String, String, String)> = vec![];
@@ -1211,13 +1221,13 @@ fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str)
         (w + l >= 30.0).then(|| {
             let p = w * 100.0 / (w + l);
             let c = if p >= 53.0 { "a" } else if p <= 47.0 { "b" } else { "eq" };
-            format!("<tr class=\"{c}\"><th scope=\"row\">{}</th><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>", l!("Niveau {lv}", "Level {lv}"), pct(p), pct(100.0 - p))
+            format!("<tr class=\"{c}\"><th scope=\"row\">{}</th><td class=\"num\">{}</td>{}<td class=\"num\">{}</td></tr>", l!("Niveau {lv}", "Level {lv}"), pct(p), split_bar(p), pct(100.0 - p))
         })
     }).collect();
     let lv_table = if lvs.is_empty() {
         String::new()
     } else {
-        format!("<div class=\"a-lvt\"><table><caption>{}</caption><thead><tr><th scope=\"col\">{}</th><th scope=\"col\">{na}</th><th scope=\"col\">{nb}</th></tr></thead><tbody>{lvs}</tbody></table></div>",
+        format!("<div class=\"a-panel md-lv\"><table class=\"md-t\"><caption>{}</caption><thead><tr><th scope=\"col\">{}</th><th scope=\"col\">{na}</th><td></td><th scope=\"col\">{nb}</th></tr></thead><tbody>{lvs}</tbody></table></div>",
             t("Part des kills du duel au niveau exact", "Share of duel kills at the exact level"), t("Niveau", "Level"))
     };
     // panneau « Tips » a deux colonnes : conseils du plan numerotes + chiffres courts tires de nos donnees
@@ -1232,8 +1242,9 @@ fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str)
         }
         let c = if i == 0 { "a" } else { "b" };
         format!(
-            "<div class=\"a-tb {c}\"><h3>{}<span>{}</span></h3>{}{}</div>",
-            icon("champion", key, 28, ""),
+            "<div class=\"a-panel md-tp {c}\" style=\"--h:{}\"><h3>{}<span>{}</span></h3>{}{}</div>",
+            if i == 0 { ha } else { hb },
+            icon("champion", key, 44, ""),
             if tips.is_empty() { l!("{name} dans ce duel", "{name} in this matchup") } else { l!("Si tu joues {name}", "If you play {name}") },
             if tips.is_empty() { String::new() } else { format!("<ol>{tips}</ol>") },
             if good.is_empty() && bad.is_empty() { String::new() } else { format!("<p class=\"s\">{good}{bad}</p>") }
@@ -1241,38 +1252,40 @@ fn when_sec(m: &Value, na: &str, nb: &str, gold: &[(i64, f64, f64)], role: &str)
     };
     let sides = format!("{}{}", card(0, na, ka), card(1, nb, kb));
     format!(
-        "<section class=\"a-mw\" id=\"quand\"><h2>{}</h2>{lead}{chart}{lv_table}{}</section>",
-        l!("Qui gagne le duel, et à quel moment", "Who wins the matchup, and when"),
-        if sides.is_empty() { String::new() } else { format!("<div class=\"a-tips\" style=\"--ia:url(/api/splash/{});--ib:url(/api/splash/{})\">{sides}</div>", esc(ka), esc(kb)) }
+        "<section class=\"md md-w\" id=\"quand\" style=\"--ha:{ha};--hb:{hb}\"><h2>{}</h2>{lead}<div class=\"md-c{}\"><div class=\"a-panel\">{chart}</div>{lv_table}</div>{steps}{}</section>",
+        h_when(),
+        if lv_table.is_empty() { " one" } else { "" },
+        if sides.is_empty() { String::new() } else { format!("<div class=\"md-2\">{sides}</div>") }
     )
 }
 
-fn mu_hero(m: &Value, na: &str, nb: &str, role: &str, gold: &[(i64, f64, f64)]) -> String {
+/// en-tete du duel (images de reference d'Edwin et duel de l'accueil) : les deux splash face a face, H1 en deux grands
+/// noms, taux de victoire de chaque cote, barre partagee, quatre chiffres ; puis la reponse courte et les ancres.
+/// Reperes @crumbs@ et @fresh@ : remplaces par main_html.
+fn mu_hero(m: &Value, na: &str, nb: &str, role: &str, gold: &[(i64, f64, f64)], answer: &str, body: &str) -> String {
     let (ka, kb) = (esc(s(&m["a"])), esc(s(&m["b"])));
     let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
     let (g, wr) = (f(&m["g"]), f(&m["wr"]));
-    let glob = |w: f64| l!("Winrate global : <b class=\"num\">{}</b>", "Overall win rate: <b class=\"num\">{}</b>", pct(w));
+    let (ha, hb) = tones(&ia, &ib);
+    let glob = |w: f64| l!("Winrate global : <b class=\"num {}\">{}</b>", "Overall win rate: <b class=\"num {}\">{}</b>", wr_class(w, 1e9), pct(w));
+    let side = |n: &str, w: f64, all: f64, cls: &str| format!("<div class=\"mx-s {cls}\"><b class=\"num mx-p {}\">{}</b><ul><li>{}</li><li>{}</li></ul></div>", wr_class(w, g), pct(w), wr_of(n), glob(all));
+    // taille des noms : le mot le plus long tient dans sa moitie
+    let n = na.split(' ').chain(nb.split(' ')).map(|w| w.chars().count()).max().unwrap_or(8).max(7);
     let banner = format!(
-        "<section class=\"a-mh\" aria-label=\"{na} vs {nb}\">\
-         <img class=\"a-mh-bg a\" src=\"/api/splash/{ia}?v={DDV}\" alt=\"\" loading=\"lazy\" decoding=\"async\"><img class=\"a-mh-bg b\" src=\"/api/splash/{ib}?v={DDV}\" alt=\"\" loading=\"lazy\" decoding=\"async\">\
-         <a class=\"a-mh-s a\" href=\"/champion/{ka}\"><span class=\"a-mh-pt\">{}</span><span class=\"a-mh-id\"><b>{na}</b><small>{}</small><span class=\"a-mh-role\">{}{}</span></span></a>\
-         <div class=\"a-mh-c\"><span class=\"a-mh-ring\" style=\"--p:{wr:.1}\">{}</span><span class=\"a-mh-v\"><small>{}</small><b class=\"num\">{}</b><span>{}</span><small>{}</small></span><span class=\"a-mh-vs\" aria-hidden=\"true\">VS</span></div>\
-         <a class=\"a-mh-s b\" href=\"/champion/{kb}\"><span class=\"a-mh-id\"><b>{nb}</b><small>{}</small><small>{}</small></span><span class=\"a-mh-pt\">{}</span></a></section>",
-        icon("champion", &ia, 96, ""),
-        glob(f(&m["wrA"])),
-        role_svg(role),
-        role_fr(role),
+        "<header class=\"hx mdx\" style=\"--n:{n}\">{}<div class=\"mdx-in\">@crumbs@<h1><a href=\"/champion/{ka}\" style=\"--h:{ha}\">{na}</a> <i>vs</i> <a href=\"/champion/{kb}\" style=\"--h:{hb}\">{nb}</a> <small>{}</small></h1>\
+         <div class=\"mx-d\">{}<p class=\"mdx-v\">{}{}</p>{}</div><div class=\"mdx-t {}\" style=\"--w:{wr:.1}%\" role=\"img\" aria-label=\"{na} {}, {nb} {}\"></div>",
+        duel_art(&ia, &ib, true),
+        rin(role),
+        side(na, wr, f(&m["wrA"]), "l"),
         role_svg(role),
         t_verdict(na, nb, wr),
+        side(nb, 100.0 - wr, f(&m["wrB"]), "r"),
+        if wr >= 50.0 { "win" } else { "lose" },
         pct(wr),
-        if en() { format!("{na} win rate") } else { format!("Taux de victoire {}", de_(na)) },
-        l!("{} · {} pour {nb}", "{} · {} for {nb}", plural(g, t("partie", "game")), pct(100.0 - wr)),
-        glob(f(&m["wrB"])),
-        l!("Winrate du duel : <b class=\"num\">{}</b>", "Matchup win rate: <b class=\"num\">{}</b>", pct(100.0 - wr)),
-        icon("champion", &ib, 96, "")
+        pct(100.0 - wr)
     );
-    let tile = |l: &str, v: String, c: &str| format!("<li><small>{l}</small><b class=\"num{c}\">{v}</b></li>");
-    let sg = |v: &str| if v.starts_with('-') { " down" } else if v.starts_with('+') { " up" } else { "" };
+    let tile = |l: &str, v: String, c: &str| format!("<li><b class=\"num{c}\">{v}</b><span>{l}</span></li>");
+    let sg = |v: &str| if v.starts_with('-') { " dn" } else if v.starts_with('+') { " up" } else { "" };
     let mut tl = vec![tile(tile_games(), int(g), "")];
     if let Some(x) = gold.iter().find(|x| x.0 == 15) {
         let (gv, lv) = (signed(x.1), signed1(x.2));
@@ -1282,13 +1295,19 @@ fn mu_hero(m: &Value, na: &str, nb: &str, role: &str, gold: &[(i64, f64, f64)]) 
     let me = &m["me"];
     if f(&me["fbn"]) >= 30.0 {
         let p = f(&me["fb"]);
-        let (fw, fp, c) = if p >= 50.0 { (na, p, "a") } else { (nb, 100.0 - p, "b") };
-        tl.push(tile(tile_fb(), format!("{} <span class=\"a-mh-who {c}\">{fw}</span>", pct(fp)), ""));
+        let (fw, fp) = if p >= 50.0 { (na, p) } else { (nb, 100.0 - p) };
+        tl.push(tile(tile_fb(), format!("{} <small>{fw}</small>", pct(fp)), ""));
     } else {
-        let (fw, fp, c) = if wr >= 50.0 { (na, wr, "a") } else { (nb, 100.0 - wr, "b") };
-        tl.push(tile(t("Part de victoires du favori", "Favourite's win share"), format!("{} <span class=\"a-mh-who {c}\">{fw}</span>", pct(fp)), ""));
+        let (fw, fp) = if wr >= 50.0 { (na, wr) } else { (nb, 100.0 - wr) };
+        tl.push(tile(t("Part de victoires du favori", "Favourite's win share"), format!("{} <small>{fw}</small>", pct(fp)), ""));
     }
-    format!("{banner}<ul class=\"a-mh-k\">{}</ul>", tl.concat())
+    let nav: String = nav_labels().iter().filter(|(id, _)| body.contains(&format!("id=\"{id}\""))).map(|(id, l)| format!("<a href=\"#{id}\">{l}</a>")).collect();
+    format!(
+        "{banner}<ul class=\"mdx-k\">{}</ul></div></header><div class=\"mdx-a\"><div class=\"answer\"><p>{answer}</p></div><div>@fresh@<a class=\"a-btn\" href=\"/matchups\">{}</a></div></div><nav class=\"a-seg mdx-n\" aria-label=\"{}\">{nav}</nav>",
+        tl.concat(),
+        t("Rechercher un matchup", "Find a matchup"),
+        t("Sections de la page", "Page sections")
+    )
 }
 
 /// « Comment jouer x contre y » : duels de la phase de voie du point de vue de x, or, depart, ordre des
@@ -1329,7 +1348,7 @@ fn play(v: &Value, x: &str, y: &str, avg: f64) -> String {
     if tips.is_empty() {
         return String::new();
     }
-    format!("<h2>{}</h2><ul>{}</ul>", h_play(x, y), tips.iter().map(|t| format!("<li>{t}</li>")).collect::<String>())
+    format!("<div><h2>{}</h2><ul>{}</ul></div>", h_play(x, y), tips.iter().map(|t| format!("<li>{t}</li>")).collect::<String>())
 }
 
 struct Page {
@@ -1338,7 +1357,7 @@ struct Page {
     h1: String,
     answer: String,
     body: String,
-    /// en-tete du duel (portraits, verdict, barre des victoires, tuiles), sous la ligne de fraicheur
+    /// en-tete du duel (splash, H1, taux de victoire, reponse, ancres), avec les reperes @crumbs@ et @fresh@
     head: String,
 }
 
@@ -1351,52 +1370,67 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
     let (g, wr, sc, du) = (f(&m["g"]), f(&m["wr"]), scope_short(&m["scope"]), scope_in(&m["scope"]));
     let (me, him) = (&m["me"], &m["him"]);
     let gold = curve(me);
-    let mut body = when_sec(m, &na, &nb, &gold, role);
+    let mut body = when_sec(m, &na, &nb, &gold, role, &ex.sk);
     // runes et builds : deux cartes de meme gabarit (quatre blocs chacune), cote a cote
     let (ia, ib) = (esc(s(&m["imgA"])), esc(s(&m["imgB"])));
-    let ca_ = build_card(v, me, &na, &nb, role, ua, &ex.ab_a, "a", &ia, f(&m["wrA"]), &ex.ca, ex);
-    let cb_ = build_card(1 - v, him, &nb, &na, role, ub, &ex.ab_b, "b", &ib, f(&m["wrB"]), &ex.cb, ex);
+    let (ha, hb) = tones(&ia, &ib);
+    let st = format!("--ha:{ha};--hb:{hb}");
+    let ca_ = build_card(v, me, &na, &nb, role, ua, &ex.ab_a, "a", &ia, f(&m["wrA"]), &ex.ca, ex, ha);
+    let cb_ = build_card(1 - v, him, &nb, &na, role, ub, &ex.ab_b, "b", &ib, f(&m["wrB"]), &ex.cb, ex, hb);
     if !ca_.is_empty() || !cb_.is_empty() {
-        body.push_str(&format!("<h2 id=\"builds\">{}</h2><div class=\"a-mbs\">{ca_}{cb_}</div>", l!("Runes et builds : {na} contre {nb}", "Runes and builds: {na} vs {nb}")));
+        body.push_str(&format!("<section class=\"band md-bd\" id=\"builds\" style=\"--h:312\"><h2>{}</h2><div class=\"bds\">{ca_}{cb_}</div></section>", l!("Runes et builds : <em>{na} contre {nb}</em>", "Runes and builds: <em>{na} vs {nb}</em>")));
     }
-    let mut body_or = String::new();
-    // evolution (apres les builds : le graphique ne doit pas repousser les builds sous la ligne de flottaison) de l'ecart d'or et de niveau : graphique pleine largeur, chiffres exacts repliables dessous
+    // or et niveaux a gauche, kills par palier a droite : deux blocs de meme hauteur
+    let mut pair = String::new();
     if !gold.is_empty() {
         let (c1, c2) = (l!("Or de {na}", "{na} gold"), l!("Niveaux de {na}", "{na} levels"));
         let th: String = gold.iter().map(|x| format!("<th scope=\"col\" class=\"n\">{} min</th>", x.0)).collect();
-        // ecart colore par le signe (+ bleu, - rouge : « nous contre eux »)
-        let sg = |v: String| if v.starts_with('-') { " down" } else if v.starts_with('+') { " up" } else { "" };
-        let r1: String = gold.iter().map(|x| { let v = signed(x.1); format!("<td class=\"n a-m-gold{}\" data-m=\"g\" data-v=\"{}\">{v}</td>", sg(v.clone()), x.1) }).collect();
-        let r2: String = gold.iter().map(|x| { let v = signed1(x.2); format!("<td class=\"n a-m-xp{}\" data-m=\"x\" data-v=\"{}\">{v}</td>", sg(v.clone()), x.2) }).collect();
-        let tbl = format!("<table class=\"a-tbl a-tx\"><caption>{}</caption><thead><tr><th scope=\"col\">Minute</th>{th}</tr></thead><tbody><tr><th scope=\"row\">{c1}</th>{r1}</tr><tr><th scope=\"row\">{c2}</th>{r2}</tr></tbody></table>", h_gold(&na, &nb));
-        body_or.push_str(&format!(
-            "<section class=\"a-mu-or\" id=\"or\"><h2>{}</h2><p>{}</p>{}<details class=\"a-mc-d\"><summary>{}</summary>{tbl}</details></section>",
+        let sg = |v: &str| if v.starts_with('-') { "dn" } else if v.starts_with('+') { "up" } else { "" };
+        let r1: String = gold.iter().map(|x| { let v = signed(x.1); format!("<td class=\"n {}\">{v}</td>", sg(&v)) }).collect();
+        let r2: String = gold.iter().map(|x| { let v = signed1(x.2); format!("<td class=\"n {}\">{v}</td>", sg(&v)) }).collect();
+        let ph: Vec<(f64, f64, f64)> = gold.iter().map(|x| (x.0 as f64, x.1, x.2)).collect();
+        pair.push_str(&format!(
+            "<section id=\"or\"><h2>{}</h2>{}<div class=\"a-panel\">{}<table class=\"a-tbl md-g\"><caption>{}</caption><thead><tr><th scope=\"col\">Minute</th>{th}</tr></thead><tbody><tr><th scope=\"row\">{c1}</th>{r1}</tr><tr><th scope=\"row\">{c2}</th>{r2}</tr></tbody></table></div></section>",
             h_gold(&na, &nb),
             t_gold(&na, &nb, f(&me["n"]), &gold),
-            mu_chart(&na, &gold),
-            t("Voir les chiffres minute par minute", "Show the minute by minute numbers")
+            super::home::gold_chart(&ph, &na, &nb),
+            plain(&h_gold(&na, &nb))
         ));
     }
-    body.push_str(&body_or);
-    body.push_str(&patch_card(&na, &nb, role, &ia, &ib, &ex.ca["entry"], &ex.cb["entry"], &super::pn(&m["patch"])));
     let du_ = duels(me);
     if !du_.is_empty() {
         let (c0, c1, c2, c3) = (l!("Niveaux de {na}", "{na} level"), l!("Kills de {na}", "{na} kills"), l!("Kills de {nb}", "{nb} kills"), l!("Part de {na}", "{na} share"));
-        let rows: Vec<String> = du_
+        let rows: String = du_
             .iter()
-            .map(|x| format!("<tr><th scope=\"row\">{}</th><td class=\"n a-g\" data-pri=\"2\">{}</td><td class=\"n a-g\" data-pri=\"2\">{}</td><td class=\"n a-wr {}\" data-v=\"{}\">{}</td><td class=\"a-dvc\"><i class=\"a-dvb\" style=\"--d:{:.1}\"></i></td></tr>", esc(&x.0), int(x.2), int(x.3), wr_class(x.1, x.2 + x.3), x.1, pct(x.1), x.1 - 50.0))
+            .map(|x| format!("<tr class=\"{}\"><th scope=\"row\">{}</th><td class=\"num\">{}</td>{}<td class=\"num\">{}</td><td class=\"num {}\">{}</td></tr>", if x.1 >= 50.0 { "a" } else { "b" }, esc(&x.0), int(x.2), split_bar(x.1), int(x.3), wr_class(x.1, x.2 + x.3), pct(x.1)))
             .collect();
-        let head = [(c0.as_str(), ""), (c1.as_str(), " class=\"n\" data-pri=\"2\""), (c2.as_str(), " class=\"n\" data-pri=\"2\""), (c3.as_str(), " class=\"n\""), (t("<span class=\"sr-only\">Écart à 50 %</span>", "<span class=\"sr-only\">Gap from 50%</span>"), " class=\"a-dvc\"")];
-        body.push_str(&format!("<section class=\"a-mu-du\" id=\"duels\"><h2>{}</h2><p>{}</p>{}</section>", h_duels(&na, &nb), t_duels(&na, &nb, &du_), tbl_rows(&h_duels(&na, &nb), &head, &rows, "")));
+        pair.push_str(&format!(
+            "<section id=\"duels\"><h2>{}</h2>{}<div class=\"a-panel\"><table class=\"md-t\"><caption>{}</caption><thead><tr><th scope=\"col\">{c0}</th><th scope=\"col\">{c1}</th><td></td><th scope=\"col\">{c2}</th><th scope=\"col\">{c3}</th></tr></thead><tbody>{rows}</tbody></table></div></section>",
+            h_duels(&na, &nb),
+            Some(t_duels(&na, &nb, &du_)).filter(|x| !x.is_empty()).unwrap_or_else(|| "<p></p>".into()),
+            plain(&h_duels(&na, &nb))
+        ));
     }
-    body.push_str(&counters_card(&na, &nb, &ka, &kb, role, &ex.ca, &ex.cb));
+    if !pair.is_empty() {
+        body.push_str(&format!("<section class=\"band md md-gd\" style=\"--h:{ha};{st}\">{pair}</section>"));
+    }
+    body.push_str(&patch_card(&na, &nb, role, &ia, &ib, &ex.ca["entry"], &ex.cb["entry"], &super::pn(&m["patch"])));
+    body.push_str(&counters_card(&na, &nb, &ka, &kb, role, &ex.ca, &ex.cb, (ha, hb)));
     body.push_str(&replays(&na, &nb, &ex.vids));
-    body.push_str(&jungle(play(me, &na, &nb, f(&m["wrA"])), role));
-    body.push_str(&jungle(play(him, &nb, &na, f(&m["wrB"])), role));
+    let tips = format!("{}{}", jungle(play(me, &na, &nb, f(&m["wrA"])), role), jungle(play(him, &nb, &na, f(&m["wrB"])), role));
 
-    let mut links = vec![l_build(&ka, &na), l_counters(&ka, &na), l_build(&kb, &nb), l_counters(&kb, &nb)];
-    links.extend(related.iter().map(|(p, x, y, rg, ix, iy)| format!("{}{}", pair_pics(ix, iy, 28), l_related(&esc(p), &esc(x), &esc(y), role, *rg))));
-    body.push_str(&format!("<h2>{}</h2><ul class=\"a-links-l\">{}</ul>", h_links(&na, &nb), links.iter().map(|l| format!("<li>{l}</li>")).collect::<String>()));
+    let ul = |v: Vec<String>| if v.is_empty() { String::new() } else { format!("<ul class=\"md-l\">{}</ul>", v.iter().map(|l| format!("<li>{l}</li>")).collect::<String>()) };
+    let one = |img: &str, l: String| format!("{}{l}", icon("champion", img, 36, ""));
+    let links = format!(
+        "{}{}",
+        ul(vec![one(&ia, l_build(&ka, &na)), one(&ia, l_counters(&ka, &na)), one(&ib, l_build(&kb, &nb)), one(&ib, l_counters(&kb, &nb))]),
+        ul(related.iter().map(|(p, x, y, rg, ix, iy)| format!("{}{}", pair_pics(ix, iy, 36), l_related(&esc(p), &esc(x), &esc(y), role, *rg))).collect())
+    );
+    body.push_str(&format!(
+        "<section class=\"band md-e\" style=\"--h:{ha}\">{}<h2>{}</h2>{links}</section>",
+        if tips.is_empty() { String::new() } else { format!("<div class=\"md-tx\">{tips}</div>") },
+        h_links(&na, &nb)
+    ));
 
     // fin de meta propre a la paire : or a 15 min, palier de duels, premier kill
     let mut tails = vec![];
@@ -1414,13 +1448,14 @@ fn compose(m: &Value, role: &str, ua: &Usual, ub: &Usual, related: &[(String, St
     let mut ns: Vec<String> = vec![na.clone(), nb.clone()];
     ns.extend(related.iter().flat_map(|r| [esc(&r.1), esc(&r.2)]));
     let el = |x: String| elide(x, &ns);
+    let answer = format!("{} {}", t_answer(&na, &nb, role, wr, g, &du, &gold, fb), t_margin(&na, wr, g));
     Page {
         title: el(t_title(ra, rb, role)),
         desc: el(jungle(t_desc(ra, rb, role, wr, g, &sc, &tails), role)),
         h1: t_h1(&na, &nb, role),
-        answer: el(format!("{} {}", t_answer(&na, &nb, role, wr, g, &du, &gold, fb), t_margin(&na, wr, g))),
+        head: el(mu_hero(m, &na, &nb, role, &gold, &answer, &body)),
+        answer: el(answer),
         body: el(body),
-        head: el(mu_hero(m, &na, &nb, role, &gold)),
     }
 }
 
@@ -1456,7 +1491,8 @@ async fn extra(app: &App, m: &Value, role: &str) -> Extra {
     let all: Vec<Value> = app.videos.query(Some(a), Some(b), 400).into_iter().filter(|x| f(&x["ts"]) >= cut).collect();
     let mut vids: Vec<Value> = all.iter().filter(|x| eq(&x["champ"], a) && eq(&x["vs"], b)).take(4).cloned().collect();
     vids.extend(all.iter().filter(|x| eq(&x["champ"], b) && eq(&x["vs"], a)).take(4 - vids.len().min(4)).cloned());
-    Extra { ab_a: app.dd.abilities(s(&m["imgA"])).await, ab_b: app.dd.abilities(s(&m["imgB"])).await, ca: champ(a), cb: champ(b), names, vids }
+    let sk = if plan_of(role, s(&m["imgA"]), s(&m["imgB"])).is_some() { [app.dd.skin_ids(s(&m["imgA"])).await, app.dd.skin_ids(s(&m["imgB"])).await] } else { Default::default() };
+    Extra { sk, ab_a: app.dd.abilities(s(&m["imgA"])).await, ab_b: app.dd.abilities(s(&m["imgB"])).await, ca: champ(a), cb: champ(b), names, vids }
 }
 
 /// page d'un duel. `role` : poste demande dans l'adresse (None = ancienne adresse /matchups/a/b, rendue sans redirection)
@@ -1485,8 +1521,8 @@ async fn render_pair(app: &App, h: &HeaderMap, x: &str, y: &str, role: Option<&s
     p.crumbs = vec![("Matchups".into(), "/matchups".into()), (format!("{} vs {}", s(&m["nameA"]), s(&m["nameB"])), p.path.clone())];
     p.updated = stamp(app);
     p.body = pg.body;
-    p.tiles = pg.head;
-    p.top = format!("<a class=\"a-mu-find\" href=\"/matchups\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"m20 20-4-4\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>{}</a>", crate::i18n::t("Rechercher un matchup", "Find a matchup"));
+    p.pic = pg.head;
+    p.hero = true;
     p.index = indexed_matchups(app).iter().any(|x| x.path == p.path);
     render(app, h, p)
 }
@@ -1545,16 +1581,16 @@ mod tests {
         me["tr"] = json!([30.0, 70.0, 80.0, 40.0]);
         me["lvw"] = json!([60.0, 10.0]);
         me["lvl"] = json!([40.0, 5.0]);
-        let h = when_sec(&json!({ "me": me, "imgA": "Ezreal", "imgB": "Kaisa" }), "Ezreal", "Kai'Sa", &[], "BOTTOM");
+        let h = when_sec(&json!({ "me": me, "imgA": "Ezreal", "imgB": "Kaisa" }), "Ezreal", "Kai'Sa", &[], "BOTTOM", &Default::default());
         assert!(h.contains("70,0") || h.contains("70.0"), "{h}");
         assert!(h.contains("courts") || h.contains("short"));
         assert!(h.contains("<h2>Qui gagne") || h.contains("<h2>Who wins"), "titre de section");
         assert!(h.contains("longs") || h.contains("extended"));
-        assert!(h.contains("a-lvt") && (h.contains("Niveau 1") || h.contains("Level 1")));
+        assert!(h.contains("md-lv") && (h.contains("Niveau 1") || h.contains("Level 1")));
         assert!(!h.contains("Niveau 2") && !h.contains("Level 2"), "niveau 2 sous le seuil de 30 kills");
         // anciennes donnees sans ces champs : pas de tableau
         let old = side(48.0, [0.; 5], [100.; 6], [100.; 6], "x", ["A", "B", "C"]);
-        assert!(!when_sec(&json!({ "me": old, "imgA": "a", "imgB": "b" }), "A", "B", &[], "BOTTOM").contains("a-lvt"));
+        assert!(!when_sec(&json!({ "me": old, "imgA": "a", "imgB": "b" }), "A", "B", &[], "BOTTOM", &Default::default()).contains("md-lv"));
     }
 
     #[test]
@@ -1578,9 +1614,9 @@ mod tests {
             assert!(!all.contains('—') && !all.contains('–'));
             assert!(p.body.contains("/champion/") && p.body.contains("/counters") && !p.body.contains("a-faq"));
             // graphique dessine a l'echelle depuis les valeurs du serveur, tableau a cote ; en-tete du duel
-            assert!(p.body.contains("class=\"a-mc\"") && p.body.contains("<polyline class=\"g\" points=\"0.00,") && p.body.contains("a-tx"), "{}", p.title);
-            assert!(p.body.contains("class=\"a-mb a\"") && p.body.contains("class=\"a-mb b\"") && !p.body.contains("a-bd"), "{}", p.title);
-            assert!(p.head.contains("a-mh-ring") && p.head.contains("a-mh-k") && !p.head.contains("—"));
+            assert!(p.body.contains("class=\"gc\"") && p.body.contains("<rect class=") && p.body.contains("md-g"), "{}", p.title);
+            assert!(p.body.contains("class=\"bd a\"") && p.body.contains("class=\"bd b\""), "{}", p.title);
+            assert!(p.head.contains("<h1><a ") && p.head.contains("mdx-t") && p.head.contains("mdx-k") && p.head.contains("@crumbs@") && p.head.contains(&p.answer) && !p.head.contains("—"));
             // garde-fous des conseils : pas de niveaux de combat d'equipe, pas de « sorts » pour Q/W/E, pas de -0,0
             for bad in ["14 à 18", "11 à 13", "Montez les sorts", "-0,0", "50,0 % des kills", " ils ", "1 pièces"] {
                 assert!(!all.contains(bad), "{bad} : {all}");
@@ -1595,6 +1631,9 @@ mod tests {
         }
         assert_eq!(t_title("Nunu et Willump", "Maître Yi", "JUNGLE"), "Nunu et Willump vs Maître Yi jungle : winrate et or | ATMapp");
         assert_eq!(short("Dr. Mundo"), "Mundo");
+        assert_eq!(["Niveaux 1-2", "Level 11", "Niveau 16", "Niveau 6", "First back"].map(step_lo), [Some(1), Some(11), Some(14), Some(6), Some(9)]);
+        // teintes proches ecartees de 70 degres, de part et d'autre du zero ; teintes deja lointaines gardees
+        assert_eq!((apart(300, 310), apart(10, 350), apart(40, 200)), ((300, 10), (10, 300), (40, 200)));
         assert_eq!(canonical("Zed", "Ahri", "MIDDLE"), "/matchup/ahri-vs-zed/mid");
         assert_eq!(canonical("Zed", "Ahri", "BOTTOM"), "/matchup/ahri-vs-zed/adc");
         assert_eq!(elide("Kills de Ahri et que Irelia".into(), &["Ahri".into(), "Irelia".into()]), "Kills d'Ahri et qu'Irelia");
@@ -1641,16 +1680,16 @@ mod tests {
         ex.ca["pages"][0]["perks"][0] = json!(8112);
         for en in [false, true] {
             let p = crate::i18n::sync_scope(en, || compose(&m, "MIDDLE", &Usual::default(), &Usual::default(), &[], &ex));
-            assert!(p.body.contains("a-mu-pc") && p.body.contains("a-mb-rp") && p.body.contains("a-mb-spl") && p.body.contains("i.ytimg.com/vi/abc/"), "{}", p.body);
+            assert!(p.body.contains("md-pc") && p.body.contains("bd-rp") && p.body.contains("bd-sp") && p.body.contains("i.ytimg.com/vi/abc/"), "{}", p.body);
             // Zed exclu des counters d'Ahri et Ahri de ceux de Zed : 3 lignes de chaque cote (le plus petit des deux)
-            let ct = &p.body[p.body.find("a-mu-cts").unwrap()..];
+            let ct = &p.body[p.body.find("md-ct").unwrap()..];
             let ct = &ct[..ct.find("</section>").unwrap()];
             assert_eq!(ct.matches("<li>").count(), 6, "{ct}");
             assert!(ct.contains("/matchup/ahri-vs-c1/mid") && ct.contains("56,0 %") != en);
             if en {
                 // nouvelles sections seulement (les noms d'objets du gabarit sont en francais)
                 let part = |cls: &str| { let x = &p.body[p.body.find(cls).unwrap()..]; x[..x.find("</section>").unwrap()].to_string() };
-                let txt = ["a-mu-pc", "a-mu-cts", "a-mu-vd", "a-mb-note", "a-mb-spl"].map(part).concat();
+                let txt = ["md-pc", "md-ct", "md-vd", "bd-note", "bd-sp"].map(part).concat();
                 for bad in [" de ", " des ", " en ", "parties", "Counters de", "au poste", "Page compl"] {
                     assert!(!txt.contains(bad), "{bad} : {txt}");
                 }

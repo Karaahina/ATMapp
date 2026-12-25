@@ -8,13 +8,14 @@
 
 use super::*;
 use crate::i18n::t;
-use super::hubs::RkRow;
 use crate::tier::{wilson_lb, MU_ROW_MIN, PATHS_MIN, WINDOW};
 use axum::extract::Path;
 use std::collections::HashMap;
 
 /// parties minimales dans un mode (ARAM, Arena) au patch en cours pour que la page soit indexee
 pub(crate) const ARAM_MIN: f64 = 300.0;
+/// mots de texte suivi d'une page Arena ou Mayhem indexee
+const PROSE_MIN: usize = 300;
 /// parties de voie minimales (patch actuel + precedent, tier::WINDOW) pour nommer un adversaire dans une reponse, une
 /// meta ou une FAQ : le seuil du tableau. 16/12/2026 : 1 000 sur un seul patch ne nommait aucun counter (Garen : un
 /// seul a 150) ; a 100 parties l'intervalle a 95 % fait environ ±10 points, d'ou le classement par borne basse et le
@@ -160,95 +161,141 @@ fn band(l: &str) -> String {
         None => l.to_string(),
     }
 }
-// ---------------------------------------------------------------- composants des tableaux (ui.css, lot 2)
+// ---------------------------------------------------------------- composants de la fiche (r-champion.css, prefixe cp-)
 
-/// tableau a-tbl : en-tetes (texte, attributs du <th>), lignes deja formees ; rien si aucune ligne
-fn tbl(caption: &str, head: &[(&str, &str)], rows: &[String], cls: &str) -> String {
-    tbl_rows(caption, head, rows, cls)
-}
-/// premiere cellule d'une ligne sans lien : icones + nom
-fn name_th(icons: &str, name: &str) -> String {
-    format!("<th scope=\"row\"><span class=\"a-nm\">{}<span>{name}</span></span></th>", if icons.is_empty() { String::new() } else { format!("<span class=\"a-ics\">{icons}</span>") })
-}
 /// parties d'une ligne (absentes des donnees pour certains tableaux : la couleur du winrate reste alors pleine)
 fn games_of(x: &Value) -> f64 {
     x["g"].as_f64().unwrap_or(f64::MAX)
 }
-/// ligne du design d'origine (runes, sorts, competences, departs) : icones, nom et detail (part, parties),
-/// winrate en gros a droite, colore par l'echelle
+/// teinte d'une bande : celle du champion, tournee de `d` degres (les fonds changent par etapes, sans quitter le ton)
+fn hue(id: &str, d: i64) -> i64 {
+    (super::tone(id) + d).rem_euclid(360)
+}
+/// barre d'une part (0 a 100), a la teinte de la page
+fn bar(v: f64) -> String {
+    format!("<i class=\"cp-bar\" style=\"--v:{:.1}%\" aria-hidden=\"true\"></i>", v.clamp(0.0, 100.0))
+}
+/// section de la fiche : titre, phrase sur la source des chiffres, contenu
+fn sec(id: &str, title: &str, lead: &str, body: &str) -> String {
+    let lead = if lead.is_empty() { String::new() } else { format!("<div class=\"cp-lead\">{lead}</div>") };
+    format!("<section class=\"cp-s\" id=\"{id}\" aria-labelledby=\"{id}-t\"><header class=\"cp-h\"><h2 id=\"{id}-t\">{title}</h2>{lead}</header>{body}</section>")
+}
+/// la meme section dans une bande d'un bord a l'autre, a sa teinte
+fn in_band(section: String, h: i64) -> String {
+    section.replacen("class=\"cp-s\"", &format!("class=\"cp-s band\" style=\"--h:{h}\""), 1)
+}
+/// ligne d'une liste (runes, sorts, competences, departs, bottes) : icones, nom, part et parties, barre de la part,
+/// winrate a droite, colore par l'echelle
 fn rl(icons: &str, name: &str, x: &Value, games: bool) -> String {
-    let g = games_of(x);
-    let sub = if games && x["g"].is_number() { l!("{} des parties · {}", "{} of games · {}", pct(f(&x["pick"])), int(f(&x["g"]))) } else { l!("{} des parties", "{} of games", pct(f(&x["pick"]))) };
+    let p = f(&x["pick"]);
+    let sub = if games && x["g"].is_number() { l!("{} des parties · {}", "{} of games · {}", pct(p), int(f(&x["g"]))) } else { l!("{} des parties", "{} of games", pct(p)) };
     format!(
-        "<li class=\"a-rl\"><span class=\"a-ics\">{icons}</span><span class=\"a-rl-t\"><b>{name}</b><small>{sub}</small></span><span class=\"a-rl-v num {}\">{}</span></li>",
-        wr_class(f(&x["wr"]), g),
+        "<li><span class=\"cp-ic\">{icons}</span><span class=\"cp-rt\"><b>{name}</b><small>{sub}</small>{}</span><b class=\"cp-rv num {}\">{}</b></li>",
+        bar(p),
+        wr_class(f(&x["wr"]), games_of(x)),
         pct(f(&x["wr"]))
     )
 }
+/// liste de lignes rl sous un sous-titre ; rien si aucune ligne
+fn rls(h: &str, rows: &[String]) -> String {
+    if rows.is_empty() {
+        return String::new();
+    }
+    format!("<div class=\"cp-l\"><div class=\"cp-lh\"><h3>{h}</h3><span>{}</span></div><ul class=\"cp-rs\">{}</ul></div>", t("Victoires", "Win rate"), rows.concat())
+}
+/// tuile d'objet ou d'augment : icone, nom, winrate (absent en Arena, regle Riot : la part prend sa place), part, parties
+fn tile(icons: &str, x: &Value, name: &str, wr: bool) -> String {
+    let (p, g) = (f(&x["pick"]), int(f(&x["g"])));
+    let (big, sub) = if wr {
+        (
+            format!("<b class=\"num {}\">{}</b> <small>{}</small>", wr_class(f(&x["wr"]), games_of(x)), pct(f(&x["wr"])), t("de victoires", "win rate")),
+            l!("{} des parties · {g}", "{} of games · {g}", pct(p)),
+        )
+    } else {
+        (format!("<b class=\"num\">{}</b> <small>{}</small>", pct(p), t("des parties", "of games")), l!("{g} parties", "{g} games"))
+    };
+    format!("<li><span class=\"cp-ic\">{icons}</span><b class=\"cp-in\">{name}</b><span class=\"cp-iv\">{big}</span><small class=\"cp-ig\">{sub}</small>{}</li>", bar(p))
+}
+/// grille de tuiles : le nombre de colonnes est choisi pour qu'aucune rangee ne finisse sur une case seule
+fn tiles_grid(li: &[String]) -> String {
+    let n = match li.len() {
+        x @ 0..=5 => x,
+        6 | 9 => 3,
+        10 => 5,
+        _ => 4,
+    };
+    format!("<ul class=\"cp-its\" style=\"--n:{n}\">{}</ul>", li.concat())
+}
+/// bande blanche des chiffres cles, sous le bandeau : (valeur en HTML, libelle)
+fn kpis(h: i64, l: &[(String, &str)]) -> String {
+    let li: String = l.iter().map(|(v, n)| format!("<li>{v}<small>{n}</small></li>")).collect();
+    format!("<ul class=\"cp-kpi band tone-white\" style=\"--h:{h}\">{li}</ul>")
+}
+fn big(cls: &str, v: String) -> String {
+    format!("<b class=\"num {cls}\">{v}</b>")
+}
 /// parties minimum (des one-tricks retenus) pour afficher leur build
 const OTP_MIN: f64 = 30.0;
-/// « Build des OTP » du design d'origine : rune cle, sorts, competences, objets, departs et ordres d'achat
-/// (parties · winrate), meilleurs allies / contre qui ca gagne / contre qui ca perd (10 parties au moins)
-fn otp_block(b: &Value, name: &str) -> String {
+/// build des one-tricks : a gauche ce qu'ils jouent (rune cle, sorts, competences, objets, departs, ordres d'achat), a
+/// droite leurs allies et adversaires (10 parties au moins) ; deux blocs de meme hauteur
+fn otp_block(b: &Value, name: &str, cx: &Ctx) -> String {
     let g = f(&b["g"]);
     if g < OTP_MIN {
         return String::new();
     }
     let n = esc(name);
-    let wrs = |wr: f64, g: f64| format!("<span class=\"num {}\">{}</span>", wr_class(wr, g), pct(wr));
-    let col = |h: &str, inner: String| if inner.is_empty() { String::new() } else { format!("<div><h3 class=\"a-sub\">{h}</h3>{inner}</div>") };
-    let keys: String = arr(&b["keystones"]).iter().take(2).map(|k| format!("<li>{}<b>{}</b><span class=\"num\">{}</span></li>", icon("rune", &vid(&k["id"]), 32, ""), esc(s(&k["name"])), pct(f(&k["pick"])))).collect();
-    let keys = if keys.is_empty() { String::new() } else { format!("<ul class=\"a-otp-k\">{keys}</ul>") };
-    let sp = arr(&b["spells"]).first().map(|x| format!("<p class=\"a-otp-l\"><span class=\"a-ics\">{}</span><span class=\"num\">{}</span></p>", arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 32, "")).collect::<String>(), pct(f(&x["pick"])))).unwrap_or_default();
-    let sk = arr(&b["skills"]).first().map(|x| s(&x["order"])).filter(|o| !o.is_empty()).map(|o| format!("<p class=\"a-keys\">{}<span class=\"sr-only\">{}</span></p>", o.chars().map(|c| format!("<kbd class=\"a-key\">{c}</kbd>")).collect::<Vec<_>>().join("<span aria-hidden=\"true\">›</span>"), order(o))).unwrap_or_default();
-    let it: Vec<&Value> = arr(&b["items"]["core"]).iter().chain(arr(&b["items"]["boots"]).iter().take(1)).collect();
-    let items = if it.is_empty() { String::new() } else { format!("<p class=\"a-otp-ics\">{}</p>", it.iter().map(|x| icon("item", &vid(&x["id"]), 40, s(&x["name"]))).collect::<String>()) };
-    let mid = format!("{}{}", col(t("Sorts", "Spells"), sp), col(t("Compétences", "Skills"), sk));
-    let top = format!("<div class=\"a-otp-top\">{}<div>{mid}</div>{}</div>", col(t("Rune clé", "Keystone"), keys), col(t("Objets", "Items"), items));
+    let wrs = |wr: f64, g: f64| format!("<b class=\"num {}\">{}</b>", wr_class(wr, g), pct(wr));
+    let row = |h: &str, inner: String| if inner.is_empty() { String::new() } else { format!("<div class=\"cp-dr\"><h3>{h}</h3><div>{inner}</div></div>") };
+    let keys: String = arr(&b["keystones"]).iter().take(2).map(|k| format!("<span class=\"cp-ot\">{}<span><b>{}</b><small class=\"num\">{}</small></span></span>", icon("rune", &vid(&k["id"]), 40, ""), esc(s(&k["name"])), pct(f(&k["pick"])))).collect();
+    let sp = arr(&b["spells"]).first().map(|x| format!("<span class=\"cp-ot\"><span class=\"cp-ic\">{}</span><small class=\"num\">{}</small></span>", arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 40, spell_fr(s(y)))).collect::<String>(), pct(f(&x["pick"])))).unwrap_or_default();
+    let sk = arr(&b["skills"]).first().map(|x| s(&x["order"])).filter(|o| !o.is_empty()).map(|o| format!("{}<span class=\"sr-only\">{}</span>", o.chars().map(|c| key_ic(cx, c)).collect::<Vec<_>>().join(THEN), order(o))).unwrap_or_default();
+    let it: String = arr(&b["items"]["core"]).iter().chain(arr(&b["items"]["boots"]).iter().take(1)).map(|x| icon("item", &vid(&x["id"]), 44, s(&x["name"]))).collect();
     let sets = |k: &str, sep: &str| -> String {
         arr(&b[k])
             .iter()
             .take(3)
             .map(|x| {
-                let ics = arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 32, s(&i["name"]))).collect::<Vec<_>>().join(sep);
-                format!("<li><span class=\"a-ics\">{ics}</span><small>{} · {}</small></li>", games(f(&x["g"])), wrs(f(&x["wr"]), f(&x["g"])))
+                let ics = arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 36, s(&i["name"]))).collect::<Vec<_>>().join(sep);
+                format!("<span class=\"cp-ot\"><span class=\"cp-ic\">{ics}</span><small>{} · {}</small></span>", games(f(&x["g"])), wrs(f(&x["wr"]), f(&x["g"])))
             })
             .collect()
     };
-    let mut v = String::new();
-    for (h, k, sep) in [(t("Départ", "Start"), "starts", ""), (t("Ordre des objets", "Item order"), "paths", "<i class=\"a-then\" aria-hidden=\"true\">›</i>")] {
-        let l = sets(k, sep);
-        if !l.is_empty() {
-            v.push_str(&format!("<div class=\"a-otp-v\"><h3 class=\"a-sub\">{h}</h3><ul>{l}</ul></div>"));
-        }
-    }
+    let left = format!(
+        "{}{}{}{}{}{}",
+        row(t("Rune clé", "Keystone"), keys),
+        row(t("Sorts", "Spells"), sp),
+        row(t("Compétences", "Skills"), sk),
+        row(t("Objets", "Items"), it),
+        row(t("Départ", "Start"), sets("starts", "")),
+        row(t("Ordre des objets", "Item order"), sets("paths", THEN))
+    );
     let champs = |l: &Value| -> String {
         arr(l)
             .iter()
-            .map(|c| l!("<li><a href=\"/champion/{}\">{}</a>{}<span class=\"sr-only\"> {} sur {}</span></li>", "<li><a href=\"/champion/{}\">{}</a>{}<span class=\"sr-only\"> {} over {}</span></li>", esc(s(&c["key"])), icon("champion", s(&c["champ"]), 40, s(&c["name"])), wrs(f(&c["wr"]), f(&c["g"])), esc(s(&c["name"])), games(f(&c["g"]))))
+            .map(|c| l!("<li><a href=\"/champion/{}\">{}</a>{}<span class=\"sr-only\"> {} sur {}</span></li>", "<li><a href=\"/champion/{}\">{}</a>{}<span class=\"sr-only\"> {} over {}</span></li>", esc(s(&c["key"])), icon("champion", s(&c["champ"]), 56, s(&c["name"])), wrs(f(&c["wr"]), f(&c["g"])), esc(s(&c["name"])), games(f(&c["g"]))))
             .collect()
     };
-    let three: String = [(t("Meilleurs alliés", "Best allies"), &b["with"]["best"]), (t("Contre qui ça gagne", "Wins against"), &b["foes"]["easy"]), (t("Contre qui ça perd", "Loses against"), &b["foes"]["hard"])]
+    let right: String = [(t("Meilleurs alliés", "Best allies"), &b["with"]["best"]), (t("Contre qui ça gagne", "Wins against"), &b["foes"]["easy"]), (t("Contre qui ça perd", "Loses against"), &b["foes"]["hard"])]
         .iter()
         .map(|(h, l)| {
             let x = champs(l);
-            if x.is_empty() { x } else { format!("<div><h3 class=\"a-sub\">{h}</h3><ul class=\"a-otp-p\">{x}</ul></div>") }
+            if x.is_empty() { x } else { format!("<div><h3>{h}</h3><ul class=\"cp-op\">{x}</ul></div>") }
         })
         .collect();
-    let three = if three.is_empty() { String::new() } else { format!("<div class=\"a-otp-3\">{three}</div>") };
-    panel(
-        "h2",
+    let right = if right.is_empty() { right } else { format!("<div class=\"a-panel cp-ob\">{right}</div>") };
+    sec(
         "otp",
-        &if crate::i18n::en() { format!("{n} OTP build") } else { format!("Build des OTP {}", de(name)) },
-        "",
-        &format!("{top}{v}{three}"),
+        &if crate::i18n::en() { format!("{n} <em>OTP build</em>") } else { format!("Build des OTP <em>{}</em>", de(name)) },
         &if crate::i18n::en() {
             format!("<p>Based on the {} highest-ranked, most dedicated {n} one-tricks: {} ranked game{}, {} win rate.</p>", int(f(&b["nTop"])), int(g), if g == 1.0 { "" } else { "s" }, pct(f(&b["wr"])))
         } else {
             format!("<p>D'après les {} one-tricks les plus haut classés et les plus assidus sur {n}, {} classées, {} de victoires.</p>", int(f(&b["nTop"])), plural(g, "partie"), pct(f(&b["wr"])))
         },
+        &format!("<div class=\"cp-2\"><div class=\"a-panel cp-oa\">{left}</div>{right}</div>"),
     )
 }
+/// fleche entre deux etapes (objets, competences)
+const THEN: &str = "<i class=\"cp-then\" aria-hidden=\"true\">›</i>";
 const TIER_FR: [(&str, &str, &str); 10] = [
     ("CHALLENGER", "Challenger", "Challenger"),
     ("GRANDMASTER", "Grand maître", "Grandmaster"),
@@ -278,52 +325,85 @@ fn ago_ms(at: i64, now_ms: i64) -> String {
     let h = (m as f64 / 60.0).round() as i64;
     if h < 48 { l!("il y a {h} h", "{h}h ago") } else { l!("il y a {} j", "{}d ago", (h as f64 / 24.0).round() as i64) }
 }
-/// classement des one-tricks et leurs dernieres parties (design d'origine) ; rien sans joueur ni partie
+/// lignes visibles du tableau des dernieres parties ; les suivantes s'ouvrent au clic (sans script)
+const OTP_ROWS: usize = 6;
+/// classement des one-tricks (les trois premiers en cartes or, argent, bronze) et leurs dernieres parties ; rien sans
+/// joueur ni partie
 fn otp_tables(cx: &Ctx, name: &str) -> String {
     let n = esc(name);
     let mut out = String::new();
     if !cx.otp_players.is_empty() {
+        let link = |o: &Value| format!("/p/{}/{}/{}", if s(&o["reg"]).is_empty() { "euw1" } else { s(&o["reg"]) }, urlencoding::encode(s(&o["n"])), urlencoding::encode(s(&o["t"])));
+        // rang avec sa division (« DIAMOND I ») : l'embleme et le nom traduit viennent du rang seul
+        let base = |o: &Value| s(&o["tier"]).split(' ').next().unwrap_or("").to_string();
+        let tier_l = |o: &Value| {
+            let b = base(o);
+            s(&o["tier"]).replacen(&b, TIER_FR.iter().find(|x| x.0 == b).map(|x| t(x.1, x.2)).unwrap_or(&b), 1)
+        };
+        let lp = |o: &Value| if f(&o["lp"]) > 0.0 { format!(" <span class=\"num\">{} LP</span>", int(f(&o["lp"]))) } else { String::new() };
+        let wr = |o: &Value| (wr_class(f(&o["wr"]), f(&o["g"]).max(10.0)), pct(f(&o["wr"])));
+        let head = cx.otp_players.len() >= 3;
+        let cards: String = cx
+            .otp_players
+            .iter()
+            .take(if head { 3 } else { 0 })
+            .enumerate()
+            .map(|(i, o)| {
+                let (c, w) = wr(o);
+                let em = if s(&o["tier"]).is_empty() { String::new() } else { format!("<img class=\"cp-em\" src=\"/ranks/{}.png\" alt=\"\" width=\"84\" height=\"84\" loading=\"lazy\">", esc(&base(o))) };
+                format!(
+                    "<li class=\"p{0}\"><span class=\"pl-k\">#{0}</span>{em}<a class=\"pl-n\" href=\"{1}\">{2} <small>#{3}</small></a><span class=\"cp-pr\">{4}{5}</span><dl><div><dt>{6}</dt><dd class=\"num\">{7}</dd></div><div><dt>{8}</dt><dd class=\"num\">{9}</dd></div><div><dt>{10}</dt><dd class=\"num {c}\">{w}</dd></div></dl></li>",
+                    i + 1,
+                    link(o),
+                    esc(s(&o["n"])),
+                    esc(s(&o["t"])),
+                    esc(&tier_l(o)),
+                    lp(o),
+                    l!("Parties sur {n}", "Games on {n}"),
+                    int(f(&o["g"])),
+                    t("Part de ses parties", "Share of games"),
+                    pct(f(&o["share"])),
+                    t("Victoires", "Win rate")
+                )
+            })
+            .collect();
         let rows: Vec<String> = cx
             .otp_players
             .iter()
             .enumerate()
+            .skip(if head { 3 } else { 0 })
             .map(|(i, o)| {
-                let (pn, tg, reg) = (s(&o["n"]), s(&o["t"]), if s(&o["reg"]).is_empty() { "euw1" } else { s(&o["reg"]) });
-                let tier = s(&o["tier"]);
-                let tfr = TIER_FR.iter().find(|x| x.0 == tier).map(|x| t(x.1, x.2)).unwrap_or(tier);
-                let rk = if tier.is_empty() { String::new() } else { format!("<span class=\"a-lv-r\"><img src=\"/ranks/{}.png\" alt=\"\" width=\"20\" height=\"20\">{}{}</span>", esc(tier), esc(tfr), if f(&o["lp"]) > 0.0 { format!(" <span class=\"num\">{} LP</span>", int(f(&o["lp"]))) } else { String::new() }) };
+                let (c, w) = wr(o);
+                let rk = if s(&o["tier"]).is_empty() { String::new() } else { format!("<span class=\"cp-rk1\"><img src=\"/ranks/mini/{}.svg\" alt=\"\" width=\"26\" height=\"24\">{}{}</span>", esc(&base(o)), esc(&tier_l(o)), lp(o)) };
                 format!(
-                    "<tr><td class=\"n a-rk\">{}</td><th scope=\"row\"><a class=\"a-champ\" href=\"/p/{reg}/{}/{}\">{} <small>#{}</small></a></th><td data-pri=\"2\">{rk}</td><td class=\"n a-g\">{}</td><td class=\"n\" data-pri=\"2\">{}</td><td class=\"n a-wr {}\">{}</td></tr>",
+                    "<tr><td class=\"n a-rk\">{}</td><th scope=\"row\"><a class=\"a-champ\" href=\"{}\"><span>{} <small>#{}</small></span></a></th><td data-pri=\"2\">{rk}</td><td class=\"n\">{}</td><td class=\"n\" data-pri=\"2\">{}</td><td class=\"n cp-w {c}\"><b>{w}</b><i class=\"pl-b\" style=\"--w:{:.0}%\" aria-hidden=\"true\"></i></td></tr>",
                     i + 1,
-                    urlencoding::encode(pn),
-                    urlencoding::encode(tg),
-                    esc(pn),
-                    esc(tg),
+                    link(o),
+                    esc(s(&o["n"])),
+                    esc(s(&o["t"])),
                     int(f(&o["g"])),
                     pct(f(&o["share"])),
-                    wr_class(f(&o["wr"]), f(&o["g"]).max(10.0)),
-                    pct(f(&o["wr"]))
+                    f(&o["wr"])
                 )
             })
             .collect();
         let np = cx.n_otp.max(cx.otp_players.len() as f64);
         let en = crate::i18n::en();
-        out.push_str(&panel(
-            "h2",
+        let table = tbl_rows(
+            &if en { format!("{n} one-tricks") } else { format!("One-tricks {}", de(name)) },
+            &[("#", " class=\"n a-rk\""), (t("Joueur", "Player"), ""), (t("Rang", "Rank"), " data-pri=\"2\""), (&l!("Parties sur {n}", "Games on {n}"), " class=\"n\""), (t("Part de ses parties", "Share of games"), " class=\"n\" data-pri=\"2\""), (t("Victoires", "Win rate"), " class=\"n\"")],
+            &rows,
+            " cp-ott",
+        );
+        out.push_str(&sec(
             "one-tricks",
-            &if en { format!("{n} one-tricks: leaderboard") } else { format!("One-tricks {} : classement", de(name)) },
+            &if en { format!("{n} <span class=\"cp-nb\">one-tricks:</span> <em>leaderboard</em>") } else { format!("<span class=\"cp-nb\">One-tricks</span> {}\u{a0}: <em>classement</em>", de(name)) },
             &if en {
-                format!("<p>{} player{} tracked · at least 40% of their games on {n} · ranked by rank, then by games on {n}</p>", int(np), if np == 1.0 { "" } else { "s" })
+                format!("<p>{} player{} tracked · at least 40% of their games on {n} · ranked by rank and games on {n} combined</p>", int(np), if np == 1.0 { "" } else { "s" })
             } else {
                 format!("<p>{} suivis · au moins 40 % de leurs parties sur {n} · classés par rang et par nombre de parties sur {n}</p>", plural(np, "joueur"))
             },
-            &tbl_rows(
-                &if en { format!("{n} one-tricks") } else { format!("One-tricks {}", de(name)) },
-                &[("#", " class=\"n a-rk\""), (t("Joueur", "Player"), ""), (t("Rang", "Rank"), " data-pri=\"2\""), (&l!("Parties sur {n}", "Games on {n}"), " class=\"n\""), (t("Part de ses parties", "Share of games"), " class=\"n\" data-pri=\"2\""), (t("Victoires", "Win rate"), " class=\"n\"")],
-                &rows,
-                "",
-            ),
-            "",
+            &format!("{}{}", if cards.is_empty() { cards } else { format!("<ol class=\"pod cp-pod\">{cards}</ol>") }, if table.is_empty() { table } else { format!("<div class=\"a-panel cp-t\">{table}</div>") }),
         ));
     }
     if !cx.otp_games.is_empty() {
@@ -340,9 +420,9 @@ fn otp_tables(cx: &Ctx, name: &str) -> String {
             .map(|g| {
                 let win = g["win"].as_bool().unwrap_or(false);
                 let reg = REG_FR.iter().find(|x| x.0 == s(&g["reg"])).map(|x| x.1).unwrap_or("EUW");
-                let vs = if s(&g["vsImg"]).is_empty() { String::new() } else { l!("{}<small class=\"a-g\">contre {}</small>", "{}<small class=\"a-g\">vs {}</small>", icon("champion", s(&g["vsImg"]), 28, ""), esc(s(&g["vsName"]))) };
-                let runes: String = arr(&g["runes"]).iter().map(|r| tip_img(icon("rune", &vid(&r["id"]), 28, ""), s(&r["name"]), &tid())).collect();
-                let spells: String = arr(&g["spellIds"]).iter().map(|x| icon("spell", s(x), 28, "")).collect();
+                let vs = if s(&g["vsImg"]).is_empty() { String::new() } else { l!("{}<small>contre {}</small>", "{}<small>vs {}</small>", icon("champion", s(&g["vsImg"]), 36, ""), esc(s(&g["vsName"]))) };
+                let runes: String = arr(&g["runes"]).iter().map(|r| tip_img(icon("rune", &vid(&r["id"]), 32, ""), s(&r["name"]), &tid())).collect();
+                let spells: String = arr(&g["spellIds"]).iter().map(|x| icon("spell", s(x), 32, spell_fr(s(x)))).collect();
                 let items: String = arr(&g["its"])
                     .iter()
                     .map(|x| {
@@ -350,12 +430,12 @@ fn otp_tables(cx: &Ctx, name: &str) -> String {
                             Some(t) if t >= 0 => format!("{} · {t} min", s(&x["name"])),
                             _ => s(&x["name"]).to_string(),
                         };
-                        tip_img(icon("item", &vid(&x["id"]), 28, ""), &lab, &tid())
+                        tip_img(icon("item", &vid(&x["id"]), 34, ""), &lab, &tid())
                     })
                     .collect();
                 format!(
-                    "<tr><td><b class=\"{}\">{}</b><small class=\"a-g\">{}</small></td><th scope=\"row\">{}<small class=\"a-g\">{reg}</small></th><td class=\"n\"><span class=\"a-kda\">{}<span class=\"s\"> / </span><span class=\"d\">{}</span><span class=\"s\"> / </span><span class=\"a\">{}</span></span></td><td data-pri=\"2\"><span class=\"a-otp-vs\">{vs}</span></td><td data-pri=\"2\"><span class=\"a-ics\">{runes}{spells}</span></td><td><span class=\"a-ics a-otp-it\">{items}</span></td></tr>",
-                    if win { "up" } else { "down" },
+                    "<tr class=\"{0}\"><td><b class=\"{0}\">{1}</b><small>{2}</small></td><th scope=\"row\">{3}<small>{reg}</small></th><td><span class=\"a-kda\">{4}<span class=\"s\"> / </span><span class=\"d\">{5}</span><span class=\"s\"> / </span><span class=\"a\">{6}</span></span></td><td data-pri=\"2\"><span class=\"cp-vs\">{vs}</span></td><td data-pri=\"2\"><span class=\"cp-ic\">{runes}{spells}</span></td><td class=\"cp-gi\"><span class=\"cp-ic\">{items}</span></td></tr>",
+                    if win { "up" } else { "dn" },
                     if win { t("Victoire", "Victory") } else { t("Défaite", "Defeat") },
                     g["at"].as_i64().map(|a| ago_ms(a, now)).unwrap_or_default(),
                     esc(s(&g["n"])),
@@ -365,29 +445,33 @@ fn otp_tables(cx: &Ctx, name: &str) -> String {
                 )
             })
             .collect();
-        out.push_str(&panel(
-            "h2",
-            "otp-games",
+        let table = tbl_rows(
             &l!("Dernières parties des one-tricks sur {n}", "Latest {n} one-trick games"),
+            &[(t("Résultat", "Result"), ""), (t("Joueur", "Player"), ""), ("KDA", ""), (t("Adversaire", "Opponent"), " data-pri=\"2\""), (t("Runes et sorts", "Runes and spells"), " data-pri=\"2\""), (t("Objets", "Items"), "")],
+            &rows,
+            " cp-gm",
+        );
+        let (ck, lab) = if rows.len() > OTP_ROWS + 1 {
+            ("<input class=\"cp-more-i\" type=\"checkbox\" id=\"gm-more\">", l!("<label class=\"hb-more\" for=\"gm-more\">Voir les {} parties</label>", "<label class=\"hb-more\" for=\"gm-more\">Show all {} games</label>", rows.len()))
+        } else {
+            ("", String::new())
+        };
+        out.push_str(&sec(
+            "otp-games",
+            &l!("Dernières parties <em>des one-tricks sur {n}</em>", "Latest {n} <em>one-trick games</em>"),
             &format!("<p>{}</p>", if timed { t("objets dans l'ordre d'achat, minute dans la bulle", "items in purchase order, minute in the tooltip") } else { t("objets de fin de partie", "end-of-game items") }),
-            &tbl_rows(
-                &l!("Dernières parties des one-tricks sur {n}", "Latest {n} one-trick games"),
-                &[(t("Résultat", "Result"), ""), (t("Joueur", "Player"), ""), ("KDA", " class=\"n\""), (t("Adversaire", "Opponent"), " data-pri=\"2\""), (t("Runes et sorts", "Runes and spells"), " data-pri=\"2\""), (t("Objets", "Items"), "")],
-                &rows,
-                " a-otpg",
-            ),
-            "",
+            &format!("<div class=\"a-panel cp-t\">{ck}{table}{lab}</div>"),
         ));
     }
     // videos : place reservee, remplie par le script (app.js videoShelf) ; seulement si le serveur en connait
     if cx.n_videos > 0 {
-        out.push_str(&format!("<div id=\"vid-slot\" class=\"a-vslot\" data-champ=\"{}\" data-name=\"{n}\"></div>", esc(&cx.champ_id)));
+        out.push_str(&format!("<div id=\"vid-slot\" class=\"cp-vids band\" style=\"--h:{}\" data-champ=\"{}\" data-name=\"{n}\"></div>", hue(&cx.champ_id, 24), esc(&cx.champ_id)));
     }
     out
 }
 // ---------------------------------------------------------------- page de champion a la maniere de la reference
 fn h_skills() -> &'static str {
-    t("Sorts d'invocateur et ordre des compétences", "Summoner spells and skill order")
+    t("Sorts d'invocateur <em>et ordre des compétences</em>", "Summoner spells <em>and skill order</em>")
 }
 const DPM_SPLIT: &str = "<!--dpm-split-->";
 /// competences du champion (passif, Q, W, E, R) en icones Data Dragon, la touche dessous
@@ -398,92 +482,97 @@ fn abilities_row(cx: &Ctx) -> String {
     let li: String = cx
         .abil
         .iter()
-        .map(|(k, kind, file, nm)| format!("<li><img src=\"/api/img/{kind}/{}\" width=\"32\" height=\"32\" alt=\"{}\" loading=\"lazy\"><span>{k}</span></li>", esc(file), esc(nm)))
+        .map(|(k, kind, file, nm)| format!("<li><img src=\"/api/img/{kind}/{}\" width=\"44\" height=\"44\" alt=\"{}\"><span>{k}</span></li>", esc(file), esc(nm)))
         .collect();
-    l!("<ul class=\"a-abil\" aria-label=\"Compétences\">{li}</ul>", "<ul class=\"a-abil\" aria-label=\"Abilities\">{li}</ul>")
+    l!("<ul class=\"cp-ab\" aria-label=\"Compétences\">{li}</ul>", "<ul class=\"cp-ab\" aria-label=\"Abilities\">{li}</ul>")
 }
 /// icone d'une competence par sa touche (Q, W, E, R), la lettre seule si l'icone manque
 fn key_ic(cx: &Ctx, k: char) -> String {
     match cx.abil.iter().find(|a| a.0.starts_with(k)) {
-        Some((_, kind, file, nm)) => format!("<span class=\"a-kic\"><img src=\"/api/img/{kind}/{}\" width=\"32\" height=\"32\" alt=\"{}\" loading=\"lazy\"><b>{k}</b></span>", esc(file), esc(nm)),
-        None => format!("<kbd class=\"a-key\">{k}</kbd>"),
+        Some((_, kind, file, nm)) => format!("<span class=\"cp-key\"><img src=\"/api/img/{kind}/{}\" width=\"44\" height=\"44\" alt=\"{}\" loading=\"lazy\"><b>{k}</b></span>", esc(file), esc(nm)),
+        None => format!("<kbd class=\"cp-key\">{k}</kbd>"),
     }
 }
-/// onglets d'ancres de la page (Build, Matchups, OTPs) ; seulement ceux dont la section existe
+fn keys(cx: &Ctx, order: &str) -> String {
+    order.chars().map(|c| key_ic(cx, c)).collect::<Vec<_>>().join(THEN)
+}
+/// ancres des sections presentes dans la page : barre collee sous l'en-tete au defilement (app.js allume la section lue)
 fn champ_tabs(body: &str) -> String {
-    let t: String = [("dpm-build", "Build"), ("mu-cards", "Matchups"), ("otp", "OTPs")]
-        .iter()
-        .filter(|(id, _)| body.contains(&format!("id=\"{id}\"")))
-        .map(|(id, l)| format!("<a href=\"#{id}\">{l}</a>"))
-        .collect();
-    format!("<nav class=\"a-ctabs\" aria-label=\"Sections\">{t}</nav>")
+    let l: String = [
+        ("dpm-build", "Build"),
+        ("mu-cards", "Matchups"),
+        ("otp", "OTPs"),
+        ("runes", "Runes"),
+        ("competences", t("Sorts et compétences", "Spells and skills")),
+        ("objets", t("Objets", "Items")),
+        ("augments", "Augments"),
+        ("objets-mode", t("Objets", "Items")),
+        ("one-tricks", "One-tricks"),
+        ("rangs", t("Rangs", "Ranks")),
+        ("jouer", t("Conseils", "Tips")),
+    ]
+    .iter()
+    .filter(|(id, _)| body.contains(&format!("id=\"{id}\"")))
+    .map(|(id, l)| format!("<a href=\"#{id}\">{l}</a>"))
+    .collect();
+    l!("<nav class=\"a-ctabs cp-nav\" aria-label=\"Sections de la page\">{l}</nav>", "<nav class=\"a-ctabs cp-nav\" aria-label=\"Page sections\">{l}</nav>")
 }
-/// bande des chiffres cles (reference, capture 161 bloc C) : ecusson du tier en vrai bouclier, place au poste,
-/// winrate (echelle), pickrate (ambre), banrate (corail), parties ; unites plus petites et plus claires ; trait du
-/// bas et sa lueur dans la couleur du tier
+/// chiffres cles d'une fiche classee : tier, place au poste, winrate (echelle), choix, bans, parties
 fn kpi_strip(e: &Value, cx: &Ctx) -> String {
-    let big = |v: f64| {
-        let t = pct(v);
-        // le signe « % » en plus petit, dans les deux langues (« 50,7 % » colle ou non : « 50.7% » en anglais)
-        let n = t.trim_end_matches('%').trim_end_matches([' ', '\u{a0}', '\u{202f}']);
-        if n.len() == t.len() {
-            return t;
-        }
-        format!("{n}<span>{}%</span>", if crate::i18n::en() { "" } else { "\u{202f}" })
-    };
-    let tier = s(&e["tier"]);
-    // trait du bas : la couleur du tier (tokens --tier-*)
-    let tc = match tier {
-        "S+" => "sp",
-        "S" => "s",
-        "A" => "a",
-        "B" => "b",
-        "C" => "c",
-        _ => "d",
-    };
-    let shield = super::tier_shield(tier, false);
-    let mut c = format!("<li class=\"a-kpi-t\">{shield}<small>{}</small></li>", t("niveau", "tier"));
+    let mut l: Vec<(String, &str)> = vec![(super::tier_shield(s(&e["tier"]), true), t("niveau", "tier"))];
     if let Some((i, n)) = cx.rank_role {
-        c.push_str(&format!("<li><b class=\"num\">{i}<span>\u{a0}/\u{a0}{n}</span></b><small>{}</small></li>", t("rang", "rank")));
+        l.push((big("", format!("{i}<i>\u{a0}/\u{a0}{n}</i>")), t("rang", "rank")));
     }
-    c.push_str(&format!("<li><b class=\"num {}\">{}</b><small>{}</small></li>", wr_class(f(&e["wr"]), f(&e["g"])), big(f(&e["wr"])), t("winrate", "win rate")));
-    c.push_str(&format!("<li><b class=\"num a-m-pick\" data-lv=\"{}\">{}</b><small>{}</small></li>", super::lv_pick(f(&e["pr"])), big(f(&e["pr"])), t("pickrate", "pick rate")));
+    l.push((big(wr_class(f(&e["wr"]), f(&e["g"])), pct(f(&e["wr"]))), t("winrate", "win rate")));
+    l.push((big("", pct(f(&e["pr"]))), t("pickrate", "pick rate")));
     if let Some(br) = e["br"].as_f64() {
-        c.push_str(&format!("<li><b class=\"num a-m-ban\" data-lv=\"{}\">{}</b><small>{}</small></li>", super::lv_ban(br), big(br), t("banrate", "ban rate")));
+        l.push((big("", pct(br)), t("banrate", "ban rate")));
     }
-    c.push_str(&format!("<li><b class=\"num a-kpi-g\">{}</b><small>{}</small></li>", int(f(&e["g"])), t("parties", "games")));
-    format!("<ul class=\"a-kpi a-kpi-{tc}\" style=\"--kpi-c:var(--tier-{tc})\">{c}</ul>")
+    l.push((big("", int(f(&e["g"]))), t("parties", "games")));
+    kpis(super::tone(&cx.champ_id), &l)
 }
-/// carte « build » : onglets des pages de runes les plus jouees (rune cle et arbre secondaire, parties, winrate),
-/// chacune avec ses arbres complets (choisies allumees, autres estompees) ; puis sorts, ordre des competences en
-/// icones, bottes, depart et chemin des objets finis, communs a toutes. Onglets en boutons radio : sans script.
-fn build_card(d: &Value, cx: &Ctx) -> String {
+/// trois premiers objets du build : le chemin d'achat le plus joue s'il a assez de parties, sinon les plus construits
+fn first3<'a>(d: &'a Value, path1: Option<&'a Value>) -> Vec<&'a Value> {
+    match path1 {
+        Some(p) => arr(&p["items"]).iter().collect(),
+        None => arr(&d["items"]["core"]).iter().take(3).collect(),
+    }
+}
+/// carte « build », lisible d'un coup d'oeil : onglets des pages de runes les plus jouees (rune cle et arbre secondaire,
+/// ce qui les distingue, parties, winrate), chacune avec ses arbres complets (choisies allumees, autres estompees) ;
+/// a droite sorts, ordre des competences, depart et bottes, puis les objets. Onglets en boutons radio : sans script.
+fn build_card(d: &Value, cx: &Ctx, path1: Option<&Value>) -> String {
     let rname = |id: i64| cx.rune_names.iter().find(|x| x.0 == id).map(|x| x.1.clone()).unwrap_or_default();
     let ric = |id: i64, on: bool, px: u32| {
-        format!("<img class=\"{}\" src=\"/api/img/rune/{id}.png\" width=\"{px}\" height=\"{px}\" alt=\"{}\" loading=\"lazy\">", if on { "on" } else { "off" }, if on { esc(&rname(id)) } else { String::new() })
+        format!("<img class=\"{}\" src=\"/api/img/rune/{id}.png\" width=\"{px}\" height=\"{px}\" alt=\"{}\">", if on { "on" } else { "off" }, if on { esc(&rname(id)) } else { String::new() })
     };
     let tree = |id: i64| cx.trees.iter().find(|t| t.0 == id).map(|t| t.1.clone()).unwrap_or_default();
     let pages = arr(&d["pages"]);
     let top_g = pages.first().map(|p| f(&p["g"])).unwrap_or(0.0);
     // variantes : jusqu'a 3 pages, chacune avec au moins 100 parties et 5 % des parties de la premiere
-    let vars: Vec<&Value> = pages.iter().filter(|p| f(&p["g"]) >= 100.0_f64.max(top_g * 0.05)).take(3).collect();
+    // (aucune a 100 parties : la plus jouee seule, son nombre de parties est ecrit dans l'onglet)
+    let vars: Vec<&Value> = pages.iter().enumerate().filter(|(i, p)| *i == 0 || f(&p["g"]) >= 100.0_f64.max(top_g * 0.05)).map(|x| x.1).take(3).collect();
+    let perks_of = |p: &Value| -> Vec<i64> { arr(&p["perks"]).iter().filter_map(|x| x.as_i64()).collect() };
     let mut tabs = String::new();
     let mut radios = String::new();
     let mut trees = String::new();
     for (i, pg) in vars.iter().enumerate() {
-        let perks: Vec<i64> = arr(&pg["perks"]).iter().filter_map(|x| x.as_i64()).collect();
+        let perks = perks_of(pg);
         let prim = tree(pg["primary"].as_i64().unwrap_or(0));
         let sub = tree(pg["sub"].as_i64().unwrap_or(0));
         if prim.is_empty() || perks.is_empty() {
             continue;
         }
-        let ks = perks[0];
-        radios.push_str(&format!("<input class=\"a-bv-r\" type=\"radio\" name=\"bv\" id=\"bv{i}\"{}>", if i == 0 { " checked" } else { "" }));
+        // ce qui distingue cette page des autres : ses deux premieres runes qu'aucune autre n'a
+        let own: Vec<String> = perks.iter().skip(1).take(5).filter(|x| vars.len() > 1 && vars.iter().enumerate().all(|(j, o)| j == i || !perks_of(o).contains(x))).take(2).map(|x| esc(&rname(*x))).filter(|x| !x.is_empty()).collect();
+        let own = if own.is_empty() { String::new() } else { format!(" · {}", own.join(", ")) };
+        radios.push_str(&format!("<input class=\"cp-vr\" type=\"radio\" name=\"bv\" id=\"bv{i}\"{}>", if i == 0 { " checked" } else { "" }));
         tabs.push_str(&format!(
-            "<label class=\"a-bv\" for=\"bv{i}\"><span class=\"a-ics\">{}{}</span><span><b>{}</b><small>{}</small></span><span class=\"a-wrchip {}\">{}</span></label>",
-            ric(ks, true, 30),
-            icon("rune", &vid(&pg["sub"]), 22, ""),
-            format!("{} · {}", esc(&rname(ks)), esc(&rname(pg["sub"].as_i64().unwrap_or(0)))),
+            "<label for=\"bv{i}\"><span class=\"cp-ic\">{}{}</span><span class=\"cp-vt\"><b>{} · {}</b><small>{}{own}</small></span><b class=\"num {}\">{}</b></label>",
+            ric(perks[0], true, 40),
+            icon("rune", &vid(&pg["sub"]), 26, ""),
+            esc(&rname(perks[0])),
+            esc(&rname(pg["sub"].as_i64().unwrap_or(0))),
             games(f(&pg["g"])),
             wr_class(f(&pg["wr"]), f(&pg["g"])),
             pct(f(&pg["wr"]))
@@ -491,71 +580,79 @@ fn build_card(d: &Value, cx: &Ctx) -> String {
         let p_rows: String = prim
             .iter()
             .enumerate()
-            .map(|(r, row)| format!("<div class=\"a-rt-r{}\">{}</div>", if r == 0 { " k" } else { "" }, row.iter().map(|id| ric(*id, perks.contains(id), if r == 0 { 36 } else { 28 })).collect::<String>()))
+            .map(|(r, row)| format!("<div{}>{}</div>", if r == 0 { " class=\"k\"" } else { "" }, row.iter().map(|id| ric(*id, perks.contains(id), if r == 0 { 48 } else { 36 })).collect::<String>()))
             .collect();
-        let s_rows: String = sub.iter().skip(1).map(|row| format!("<div class=\"a-rt-r\">{}</div>", row.iter().map(|id| ric(*id, perks.contains(id), 24)).collect::<String>())).collect();
+        let s_rows: String = sub.iter().skip(1).map(|row| format!("<div>{}</div>", row.iter().map(|id| ric(*id, perks.contains(id), 32)).collect::<String>())).collect();
         // fragments : trois rangees de trois icones, le fragment choisi allume
         const SHARD_ROWS: [[i64; 3]; 3] = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
         let chosen: Vec<i64> = perks.iter().skip(6).copied().collect();
         let sh: String = SHARD_ROWS
             .iter()
             .enumerate()
-            .map(|(r, row)| format!("<div class=\"a-rt-r a-shard-r\">{}</div>", row.iter().map(|id| format!("<img class=\"{}\" src=\"/api/img/rune/{id}.png\" width=\"18\" height=\"18\" alt=\"{}\" loading=\"lazy\">", if chosen.get(r) == Some(id) { "on" } else { "off" }, if chosen.get(r) == Some(id) { shard_fr(*id) } else { "" })).collect::<String>()))
+            .map(|(r, row)| {
+                let on = |id: &i64| chosen.get(r) == Some(id);
+                format!("<div class=\"sh\">{}</div>", row.iter().map(|id| format!("<img class=\"{}\" src=\"/api/img/rune/{id}.png\" width=\"24\" height=\"24\" alt=\"{}\">", if on(id) { "on" } else { "off" }, if on(id) { shard_fr(*id) } else { "" })).collect::<String>())
+            })
             .collect();
-        trees.push_str(&format!("<div class=\"a-bc-runes\" data-v=\"{i}\"><div class=\"a-rt\">{p_rows}</div><div class=\"a-rt a-rt-s\">{s_rows}{sh}</div></div>"));
+        trees.push_str(&format!("<div class=\"cp-tr2\" data-v=\"{i}\"><div class=\"cp-tree\">{p_rows}</div><div class=\"cp-tree s\">{s_rows}{sh}</div></div>"));
     }
-    let sp = arr(&d["spells"]).first().map(|x| arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 36, "")).collect::<String>()).unwrap_or_default();
-    let sk = arr(&d["skills"]).first().map(|x| s(&x["order"]).chars().map(|c| key_ic(cx, c)).collect::<Vec<_>>().join("<i class=\"a-then\" aria-hidden=\"true\">›</i>")).unwrap_or_default();
-    let it = |x: &Value| icon("item", &vid(&x["id"]), 40, s(&x["name"]));
-    let boots = arr(&d["items"]["boots"]).first().map(it).unwrap_or_default();
-    let start = arr(&d["start"]).first().map(|x| arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 36, s(&i["name"]))).collect::<String>()).unwrap_or_default();
-    // chemin : les trois objets finis les plus construits, puis deux colonnes d'alternatives (4e et 5e objet)
+    // quatre reponses courtes, chacune avec sa part des parties et son winrate
+    let fig = |x: &Value| format!("<small class=\"num\">{} <b class=\"{}\">{}</b></small>", pct(f(&x["pick"])), wr_class(f(&x["wr"]), games_of(x)), pct(f(&x["wr"])));
+    let cell = |h: &str, inner: String, x: Option<&Value>| if inner.is_empty() { String::new() } else { format!("<div><h3>{h}</h3><div class=\"cp-ic\">{inner}</div>{}</div>", x.map(fig).unwrap_or_default()) };
+    let first = |v: &'_ Value| arr(v).first().cloned();
+    let (sp, sk, st, bo) = (first(&d["spells"]), first(&d["skills"]), first(&d["start"]), first(&d["items"]["boots"]));
+    let cells = format!(
+        "{}{}{}{}",
+        cell(t("Sorts d'invocateurs", "Summoner spells"), sp.as_ref().map(|x| arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 44, spell_fr(s(y)))).collect()).unwrap_or_default(), sp.as_ref()),
+        cell(t("Ordre des compétences", "Skill order"), sk.as_ref().map(|x| keys(cx, s(&x["order"]))).unwrap_or_default(), sk.as_ref()),
+        cell(t("Départ", "Starting items"), st.as_ref().map(|x| arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 44, s(&i["name"]))).collect()).unwrap_or_default(), st.as_ref()),
+        cell(t("Bottes", "Boots"), bo.as_ref().map(|x| icon("item", &vid(&x["id"]), 44, s(&x["name"]))).unwrap_or_default(), bo.as_ref())
+    );
+    // les trois objets du coeur, nommes, puis les suivants au choix
     let core = arr(&d["items"]["core"]);
-    let then = "<i class=\"a-then\" aria-hidden=\"true\">›</i>";
-    let mut path: Vec<String> = core.iter().take(3).map(|x| format!("<span class=\"a-bc-it\">{}</span>", it(x))).collect();
-    let alt4: String = core.iter().skip(3).take(2).map(it).collect();
-    let alt5: String = core.iter().skip(5).take(3).map(it).collect();
-    if !alt4.is_empty() {
-        path.push(format!("<span class=\"a-bc-alt\">{alt4}</span>"));
-    }
-    if !alt5.is_empty() {
-        path.push(format!("<span class=\"a-bc-alt\">{alt5}</span>"));
-    }
-    let path = path.join(then);
-    let col = |h: &str, inner: &str| if inner.is_empty() { String::new() } else { format!("<div class=\"a-bc-c\"><h3>{h}</h3><div class=\"a-bc-v\">{inner}</div></div>") };
-    if trees.is_empty() && sp.is_empty() && path.is_empty() {
+    let f3 = first3(d, path1);
+    let ids: Vec<String> = f3.iter().map(|x| vid(&x["id"])).collect();
+    let main: String = f3
+        .iter()
+        .map(|x| {
+            // un chemin d'achat n'a que les noms : la part et le winrate viennent de la liste des objets finis
+            let full = core.iter().find(|c| c["id"] == x["id"]).unwrap_or(x);
+            format!("<li>{}<b>{}</b>{}</li>", icon("item", &vid(&x["id"]), 64, ""), esc(s(&x["name"])), if full["g"].is_number() { fig(full) } else { String::new() })
+        })
+        .collect();
+    let rest: String = core.iter().filter(|x| !ids.contains(&vid(&x["id"]))).take(5).map(|x| format!("<li>{}{}</li>", icon("item", &vid(&x["id"]), 44, s(&x["name"])), fig(x))).collect();
+    if trees.is_empty() && cells.is_empty() && main.is_empty() {
         return String::new();
     }
+    let rest = if rest.is_empty() { rest } else { format!("<div><h3>{}</h3><ul class=\"cp-c5\">{rest}</ul></div>", t("Ensuite, au choix", "Then, pick from")) };
     format!(
-        "<section class=\"a-bc\" id=\"dpm-build\" aria-label=\"{}\">{radios}<div class=\"a-bv-l\">{tabs}</div><div class=\"a-bc-b\">{trees}<div class=\"a-bc-m\">{}{}</div><div class=\"a-bc-m\">{}{}</div><div class=\"a-bc-p\">{path}</div></div></section>",
+        "<section class=\"cp-b\" id=\"dpm-build\" aria-label=\"{}\">{radios}<div class=\"cp-v\">{tabs}</div><div class=\"a-panel cp-bb\">{trees}<div class=\"cp-bc\"><div class=\"cp-4\">{cells}</div><div class=\"cp-i\"><div><h3>{}</h3><ol class=\"cp-c3\">{main}</ol></div>{rest}</div></div></div></section>",
         t("Build le plus joué", "Most played build"),
-        col(t("Sorts d'invocateurs", "Summoner spells"), &sp),
-        col(t("Ordre des compétences", "Skill order"), &sk),
-        col(t("Bottes", "Boots"), &boots),
-        col(t("Départ", "Starting items"), &start)
+        t("Objets principaux", "Core items")
     )
 }
-/// « Matchups pour X » : grandes cartes (image du champion, ecart avec le winrate moyen du champion, parties,
-/// etat de la voie d'apres l'ecart d'or a 10 min), « Liste complete » au centre
-fn mu_cards(prey: &[&Opp], counters: &[&Opp], k: usize, key: &str, name: &str, role: &str, ewr: f64) -> String {
+/// « Matchups pour X » : grandes cartes (image et nom de l'adversaire, ecart avec le winrate moyen du champion, parties,
+/// etat de la voie d'apres l'ecart d'or a 10 min), puis la liste complete
+fn mu_cards(prey: &[&Opp], counters: &[&Opp], k: usize, key: &str, name: &str, role: &str, ewr: f64, h: i64, prose: &str) -> String {
     let card = |o: &&Opp| {
         let dlt = o.wr - ewr;
         let lane = match o.g10 {
-            Some(g) if g >= 150.0 => t("<span class=\"a-lane up\">Bonne lane</span>", "<span class=\"a-lane up\">Good lane</span>"),
-            Some(g) if g <= -150.0 => t("<span class=\"a-lane down\">Mauvaise lane</span>", "<span class=\"a-lane down\">Bad lane</span>"),
-            Some(_) => t("<span class=\"a-lane\">Lane égale</span>", "<span class=\"a-lane\">Even lane</span>"),
+            Some(g) if g >= 150.0 => t("<span class=\"cp-la up\">Bonne lane</span>", "<span class=\"cp-la up\">Good lane</span>"),
+            Some(g) if g <= -150.0 => t("<span class=\"cp-la dn\">Mauvaise lane</span>", "<span class=\"cp-la dn\">Bad lane</span>"),
+            Some(_) => t("<span class=\"cp-la\">Lane égale</span>", "<span class=\"cp-la\">Even lane</span>"),
             None => "",
         };
         l!(
-            "<li><a class=\"a-muc\" href=\"{}\"><img src=\"/api/loading/{}?v={}\" width=\"308\" height=\"560\" alt=\"\" loading=\"lazy\" decoding=\"async\"><b class=\"num {}\">{}{}</b><small>{}</small><span class=\"sr-only\">{} : {} de victoires pour {}</span></a>{lane}</li>",
-            "<li><a class=\"a-muc\" href=\"{}\"><img src=\"/api/loading/{}?v={}\" width=\"308\" height=\"560\" alt=\"\" loading=\"lazy\" decoding=\"async\"><b class=\"num {}\">{}{}</b><small>{}</small><span class=\"sr-only\">{}: {} win rate for {}</span></a>{lane}</li>",
+            "<li><a href=\"{}\"><img src=\"/api/loading/{}?v={}\" width=\"308\" height=\"560\" alt=\"\" loading=\"lazy\" decoding=\"async\"><b class=\"cp-mn\">{}</b><b class=\"num {}\">{}{}</b><small class=\"num\">{}</small><span class=\"sr-only\">{} : {} de victoires pour {}</span>{lane}</a></li>",
+            "<li><a href=\"{}\"><img src=\"/api/loading/{}?v={}\" width=\"308\" height=\"560\" alt=\"\" loading=\"lazy\" decoding=\"async\"><b class=\"cp-mn\">{}</b><b class=\"num {}\">{}{}</b><small class=\"num\">{}</small><span class=\"sr-only\">{}: {} win rate for {}</span>{lane}</a></li>",
             mu_url(key, &o.key, role),
             esc(&o.img),
             super::DDV,
-            if dlt >= 0.0 { "up" } else { "down" },
+            esc(&o.name),
+            if dlt >= 0.0 { "up" } else { "dn" },
             if dlt >= 0.0 { "+" } else { "−" },
             pct(dlt.abs()),
-            int(o.g),
+            games(o.g),
             esc(&o.name),
             pct(o.wr),
             esc(name)
@@ -564,13 +661,18 @@ fn mu_cards(prey: &[&Opp], counters: &[&Opp], k: usize, key: &str, name: &str, r
     let good: String = prey.iter().take(k).map(card).collect();
     let bad: String = counters.iter().take(k).map(card).collect();
     l!(
-        "<section class=\"a-mus\" id=\"mu-cards\" aria-label=\"Matchups pour {}\"><header class=\"a-mus-h\">{}<b>Matchups pour {}</b></header><div class=\"a-mus-c\"><h3 class=\"up\">Bon contre</h3><ul>{good}</ul></div><a class=\"a-mus-all\" href=\"/champion/{}/counters\"><b aria-hidden=\"true\">+</b>Liste complète</a><div class=\"a-mus-c\"><h3 class=\"down\">Mauvais contre</h3><ul>{bad}</ul></div></section>",
-        "<section class=\"a-mus\" id=\"mu-cards\" aria-label=\"{} matchups\"><header class=\"a-mus-h\">{}<b>{} matchups</b></header><div class=\"a-mus-c\"><h3 class=\"up\">Good against</h3><ul>{good}</ul></div><a class=\"a-mus-all\" href=\"/champion/{}/counters\"><b aria-hidden=\"true\">+</b>Full list</a><div class=\"a-mus-c\"><h3 class=\"down\">Bad against</h3><ul>{bad}</ul></div></section>",
+        "<section class=\"cp-s band cp-mu\" id=\"mu-cards\" style=\"--h:{h}\" aria-label=\"Matchups pour {}\"><header class=\"cp-h\"><h2 id=\"matchups\">{}</h2><div class=\"cp-lead\">{prose}</div></header><div class=\"cp-mg k{k}\" style=\"--k:{k}\"><div><h3 class=\"up\">Bon contre</h3><ul>{good}</ul></div><div><h3 class=\"dn\">Mauvais contre</h3><ul>{bad}</ul></div></div><a class=\"a-btn\" href=\"/champion/{}/counters\">Matchups pour {} : liste complète</a></section>",
+        "<section class=\"cp-s band cp-mu\" id=\"mu-cards\" style=\"--h:{h}\" aria-label=\"{} matchups\"><header class=\"cp-h\"><h2 id=\"matchups\">{}</h2><div class=\"cp-lead\">{prose}</div></header><div class=\"cp-mg k{k}\" style=\"--k:{k}\"><div><h3 class=\"up\">Good against</h3><ul>{good}</ul></div><div><h3 class=\"dn\">Bad against</h3><ul>{bad}</ul></div></div><a class=\"a-btn\" href=\"/champion/{}/counters\">{} matchups: full list</a></section>",
         esc(name),
-        role_svg(role),
-        esc(name),
-        esc(key)
+        h_mu(name),
+        esc(key),
+        esc(name)
     )
+}
+/// jour et mois d'un horodatage, sans l'annee : « 9 décembre », « December 9 »
+fn day(ts: i64) -> String {
+    let d = date_fr(ts);
+    d.split_once(',').map(|x| x.0.to_string()).or_else(|| d.rsplit_once(' ').map(|x| x.0.to_string())).unwrap_or(d)
 }
 /// courbes des derniers jours (winrate, pickrate) : seulement avec au moins 3 photos sur au moins 2 jours
 fn trend_charts(cx: &Ctx, name: &str) -> String {
@@ -578,59 +680,67 @@ fn trend_charts(cx: &Ctx, name: &str) -> String {
     if t.len() < 3 || t.last().map(|x| x.0).unwrap_or(0) - t.first().map(|x| x.0).unwrap_or(0) < 2 * 86400 {
         return String::new();
     }
-    let chart = |title: String, vals: Vec<f64>| -> String {
+    let (d0, d1) = (day(t[0].0), day(t[t.len() - 1].0));
+    let chart = |title: String, vals: Vec<f64>, wr: bool| -> String {
         let (lo, hi) = vals.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
         let span = (hi - lo).max(0.5);
         let n = (vals.len() - 1).max(1) as f64;
-        let pts: String = vals.iter().enumerate().map(|(i, v)| format!("{:.2},{:.2}", i as f64 * 100.0 / n, 90.0 - (v - lo) / span * 80.0)).collect::<Vec<_>>().join(" ");
+        let y = |v: f64| 92.0 - (v - lo) / span * 84.0;
+        let pts: String = vals.iter().enumerate().map(|(i, v)| format!("{:.2},{:.2}", i as f64 * 100.0 / n, y(*v))).collect::<Vec<_>>().join(" ");
+        let (a, z) = (vals[0], *vals.last().unwrap_or(&0.0));
+        let c = if wr { wr_class(z, 1000.0) } else { "" };
+        let d = diff(z, a);
+        let step = if d.abs() < 0.05 { String::new() } else { format!("<span class=\"num {}\">{}{}</span>", if !wr { "" } else if d > 0.0 { "up" } else { "dn" }, if d > 0.0 { "+" } else { "−" }, points(d)) };
+        let marks = format!("<span class=\"num\" style=\"top:{:.0}%\">{}</span><span class=\"num\" style=\"top:{:.0}%\">{}</span>", y(hi), pct(hi), y(lo), pct(lo));
         l!(
-            "<figure class=\"a-trend\" role=\"img\" aria-label=\"{title} : de {} à {}\"><figcaption>{title}</figcaption><div class=\"a-trend-a\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polyline points=\"{pts}\"/></svg><span class=\"a-trend-y hi\">{}</span><span class=\"a-trend-y lo\">{}</span></div></figure>",
-            "<figure class=\"a-trend\" role=\"img\" aria-label=\"{title}: from {} to {}\"><figcaption>{title}</figcaption><div class=\"a-trend-a\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polyline points=\"{pts}\"/></svg><span class=\"a-trend-y hi\">{}</span><span class=\"a-trend-y lo\">{}</span></div></figure>",
-            pct(vals[0]),
-            pct(*vals.last().unwrap_or(&0.0)),
-            pct(hi),
-            pct(lo)
+            "<figure class=\"a-panel cp-tr\" role=\"img\" aria-label=\"{title} : de {} à {}\"><figcaption>{title}</figcaption><p><b class=\"num {c}\">{}</b>{step}</p><div class=\"cp-tg\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polygon points=\"0,100 {pts} 100,100\"/><polyline points=\"{pts}\"/></svg>{marks}</div><div class=\"cp-td\"><span>{d0}</span><span>{d1}</span></div></figure>",
+            "<figure class=\"a-panel cp-tr\" role=\"img\" aria-label=\"{title}: from {} to {}\"><figcaption>{title}</figcaption><p><b class=\"num {c}\">{}</b>{step}</p><div class=\"cp-tg\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polygon points=\"0,100 {pts} 100,100\"/><polyline points=\"{pts}\"/></svg>{marks}</div><div class=\"cp-td\"><span>{d0}</span><span>{d1}</span></div></figure>",
+            pct(a),
+            pct(z),
+            pct(z)
         )
     };
     let wr: Vec<f64> = t.iter().map(|x| x.1).collect();
     let pr: Vec<f64> = t.iter().filter_map(|x| x.2).collect();
     let en = crate::i18n::en();
-    let mut c = chart(if en { format!("{} win rate over the last few days", esc(name)) } else { format!("Winrate {} des derniers jours", de(name)) }, wr);
+    let mut c = chart(if en { format!("{} win rate over the last few days", esc(name)) } else { format!("Winrate {} des derniers jours", de(name)) }, wr, true);
     if pr.len() == t.len() {
-        c.push_str(&chart(if en { format!("{} pick rate over the last few days", esc(name)) } else { format!("Pickrate {} des derniers jours", de(name)) }, pr));
+        c.push_str(&chart(if en { format!("{} pick rate over the last few days", esc(name)) } else { format!("Pickrate {} des derniers jours", de(name)) }, pr, false));
     }
-    format!("<div class=\"a-trends\">{c}</div>")
+    format!("<div class=\"cp-trs\">{c}</div>")
 }
-/// liste de lignes a-rl sous un sous-titre ; rien si aucune ligne
-fn rls(h: &str, rows: &[String]) -> String {
-    if rows.is_empty() {
-        return String::new();
-    }
-    let h = if h.is_empty() { String::new() } else { format!("<h3 class=\"a-sub\">{h}</h3>") };
-    format!("{h}<ul class=\"a-rls\">{}</ul>", rows.concat())
+/// winrate par rang : une colonne par rang, barre au-dessus ou au-dessous de la ligne des 50 %
+fn rank_chart(ranks: &[(&'static str, f64, f64)]) -> String {
+    let (lo, hi) = ranks.iter().fold((50.0f64, 50.0f64), |(a, b), r| (a.min(r.1), b.max(r.1)));
+    let span = (hi - lo).max(2.0);
+    let y = |v: f64| (hi - v) / span * 100.0;
+    let li: String = ranks
+        .iter()
+        .map(|(k, wr, g)| {
+            let c = wr_class(*wr, *g);
+            format!(
+                "<li><b class=\"num {c}\">{}</b><div class=\"cp-rb\" aria-hidden=\"true\"><i class=\"{c}\" style=\"--t:{:.1}%;--l:{:.1}%\"></i></div><img src=\"/ranks/mini/{}.svg\" alt=\"\" width=\"44\" height=\"40\" loading=\"lazy\"><span>{}</span><small class=\"num\">{}</small></li>",
+                pct(*wr),
+                y(wr.max(50.0)),
+                ((wr - 50.0).abs() / span * 100.0).max(1.5),
+                match *k {
+                    "fer-bronze" => "BRONZE",
+                    "argent" => "SILVER",
+                    "or" => "GOLD",
+                    "platine" => "PLATINUM",
+                    "emeraude" => "EMERALD",
+                    "diamant" => "DIAMOND",
+                    _ => "MASTER",
+                },
+                rank_label(k),
+                games(*g)
+            )
+        })
+        .collect();
+    format!("<ol class=\"a-panel cp-rk\" style=\"--n:{};--m:{:.1}%\">{li}</ol>", ranks.len(), y(50.0))
 }
-/// tuile d'objet (objets finis, bottes) : icone, nom, part · winrate, parties
-fn item_tile(x: &Value) -> String {
-    format!(
-        "<li class=\"a-it\" style=\"--pk:{:.1}\">{}<b>{}</b><small>{} · <span class=\"{}\">{}</span></small><small>{} {}</small></li>",
-        f(&x["pick"]).clamp(0.0, 100.0),
-        icon("item", &vid(&x["id"]), 48, ""),
-        esc(s(&x["name"])),
-        pct(f(&x["pick"])),
-        wr_class(f(&x["wr"]), games_of(x)),
-        pct(f(&x["wr"])),
-        int(f(&x["g"])),
-        t("parties", "games")
-    )
-}
-fn h_pick() -> (&'static str, &'static str) {
-    (t("Choisi", "Picked"), " class=\"n\"")
-}
-fn h_wr() -> (&'static str, &'static str) {
-    (t("Victoires", "Win rate"), " class=\"n\"")
-}
-/// grille de montee des competences : 4 lignes (Q, W, E, R) x niveaux
-fn level_grid(seq: &str) -> String {
+/// grille de montee des competences : 4 lignes (Q, W, E, R, avec l'icone et le nom de la competence) x niveaux
+fn level_grid(cx: &Ctx, seq: &str) -> String {
     let lv: Vec<char> = seq.chars().collect();
     if lv.is_empty() {
         return String::new();
@@ -640,17 +750,11 @@ fn level_grid(seq: &str) -> String {
         .iter()
         .map(|k| {
             let cells: String = lv.iter().enumerate().map(|(i, c)| if c == k { format!("<td class=\"on{}\">{}</td>", if *k == 'R' { " r" } else { "" }, i + 1) } else { "<td></td>".into() }).collect();
-            format!("<tr><th scope=\"row\"><kbd class=\"a-key\">{k}</kbd></th>{cells}</tr>")
+            let nm = cx.abil.iter().find(|a| a.0.starts_with(*k)).map(|a| esc(&a.3)).unwrap_or_default();
+            format!("<tr><th scope=\"row\"><span class=\"cp-lk\">{}<span>{nm}</span></span></th>{cells}</tr>", key_ic(cx, *k))
         })
         .collect();
-    format!("<div class=\"a-lvl\"><table class=\"a-grid\"><caption>{}</caption><thead><tr><td></td>{head}</tr></thead><tbody>{rows}</tbody></table></div>", t("Compétence montée à chaque niveau", "Skill leveled at each level"))
-}
-/// portrait de l'en-tete (64 px) et image du champion a droite de l'en-tete (grand ecran seulement)
-fn head_pic(img: &str) -> String {
-    format!("<span class=\"a-portrait\">{}</span>", icon("champion", img, 64, ""))
-}
-fn head_splash(img: &str) -> String {
-    format!("<img class=\"a-splash-h\" src=\"/api/splash/{}?v={}\" width=\"640\" height=\"360\" alt=\"\" loading=\"lazy\" decoding=\"async\">", esc(img), super::DDV)
+    format!("<table class=\"cp-lv\"><caption class=\"sr-only\">{}</caption><thead><tr><td></td>{head}</tr></thead><tbody>{rows}</tbody></table>", t("Compétence montée à chaque niveau", "Skill leveled at each level"))
 }
 fn links(title: &str, l: &[String]) -> String {
     format!("<h2>{title}</h2><ul>{}</ul>", l.iter().map(|x| format!("<li>{x}</li>")).collect::<String>())
@@ -660,10 +764,10 @@ fn links(title: &str, l: &[String]) -> String {
 pub(crate) fn words(m: &Meta) -> usize {
     count_words(&main_html(m))
 }
-/// mots de texte suivi : sans les tableaux ni le fil d'Ariane (regle d'indexation des pages de mode)
+/// mots de texte suivi : sans les tableaux, les tuiles ni le fil d'Ariane (regle d'indexation des pages de mode)
 fn prose_words(m: &Meta) -> usize {
     let mut h = main_html(m);
-    for (a, b) in [("<table", "</table>"), ("<nav", "</nav>"), ("<ul class=\"a-tiles\"", "</ul>"), ("<span class=\"a-tier", "</span>")] {
+    for (a, b) in [("<table", "</table>"), ("<nav", "</nav>"), ("<ul class=\"cp-its\"", "</ul>"), ("<ul class=\"cp-kpi", "</ul>"), ("<span class=\"a-tier", "</span>")] {
         while let Some(i) = h.find(a) {
             let j = h[i..].find(b).map(|j| i + j + b.len()).unwrap_or(h.len());
             h.replace_range(i..j, " ");
@@ -775,9 +879,9 @@ fn t_answer(name: &str, role: &str, sc: &str, e: &Value, ndet: f64, ks: &[Value]
 }
 fn h_runes(name: &str, role: &str) -> String {
     if crate::i18n::en() {
-        return format!("{} runes {}", esc(name), en_role(role));
+        return format!("{} runes <em>{}</em>", esc(name), en_role(role));
     }
-    format!("Runes {} {}", de(name), en_role(role))
+    format!("Runes {} <em>{}</em>", de(name), en_role(role))
 }
 /// paragraphe sous « Runes » : d'ou viennent les chiffres, puis la seconde rune comparee a la premiere
 /// (les chiffres de la premiere sont deja dans la reponse et le tableau)
@@ -806,32 +910,25 @@ fn h_pages() -> &'static str {
 }
 /// une page de runes complete : `vis` = les icones (rune cle, trois runes, arbre secondaire et ses deux runes)
 fn t_page_row(vis: &str, names: &[String], shards: &[&str], pick: f64, wr: f64, g: f64) -> String {
-    let sh = if shards.is_empty() { String::new() } else { format!("<p class=\"a-shards\"><span class=\"sr-only\">{}</span>{}</p>", t("Fragments : ", "Shards: "), shards.iter().map(|x| format!("<span class=\"a-chip\">{x}</span>")).collect::<String>()) };
-    l!("<li>{vis}{sh}<p>{}. Jouée dans {} des pages, {} de victoires sur {} parties.</p></li>", "<li>{vis}{sh}<p>{}. Played in {} of pages, {} win rate over {} games.</p></li>", names.join(", "), pct(pick), pct(wr), int(g))
+    let sh = if shards.is_empty() { String::new() } else { format!("<p class=\"cp-sh\"><span class=\"sr-only\">{}</span>{}</p>", t("Fragments : ", "Shards: "), shards.iter().map(|x| format!("<span>{x}</span>")).collect::<String>()) };
+    let w = format!("<b class=\"num {}\">{}</b>", wr_class(wr, g), pct(wr));
+    l!("<li>{vis}<p><b>{}</b>. Jouée dans {} des pages, {w} de victoires sur {} parties.</p>{sh}</li>", "<li>{vis}<p><b>{}</b>. Played in {} of pages, {w} win rate over {} games.</p>{sh}</li>", names.join(", "), pct(pick), int(g))
 }
-/// icones d'une page de runes : rune cle (40), trois runes de l'arbre principal (28), arbre secondaire (20) et ses deux runes (28)
+/// icones d'une page de runes : rune cle, trois runes de l'arbre principal, puis l'arbre secondaire et ses deux runes
 fn rune_vis(pg: &Value) -> String {
     let p: Vec<String> = arr(&pg["perks"]).iter().filter_map(|x| x.as_i64()).map(|x| x.to_string()).collect();
     if p.len() < 6 {
         return String::new();
     }
-    let n = |i: usize| s(&pg["names"][i]).to_string();
-    let minor = |r: std::ops::Range<usize>| r.map(|i| icon("rune", &p[i], 28, &n(i))).collect::<String>();
-    let tree = |k: &str| pg[k].as_i64().map(|x| icon("rune", &x.to_string(), 20, "")).unwrap_or_default();
-    format!(
-        "<div class=\"a-runes\" aria-hidden=\"true\"><span class=\"a-rtree\">{}{}{}</span><span class=\"a-rtree\">{}{}</span></div>",
-        tree("primary"),
-        icon("rune", &p[0], 40, &n(0)),
-        minor(1..4),
-        tree("sub"),
-        minor(4..6)
-    )
+    let minor = |r: std::ops::Range<usize>| r.map(|i| icon("rune", &p[i], 44, s(&pg["names"][i]))).collect::<String>();
+    let sub = pg["sub"].as_i64().map(|x| icon("rune", &x.to_string(), 30, "")).unwrap_or_default();
+    format!("<div class=\"cp-rn\" aria-hidden=\"true\">{}{}<i></i>{sub}{}</div>", icon("rune", &p[0], 64, s(&pg["names"][0])), minor(1..4), minor(4..6))
 }
 fn h_items(name: &str) -> String {
     if crate::i18n::en() {
-        return format!("{} items: starting items, build order, boots", esc(name));
+        return format!("{} items: <em>starting items, build order, boots</em>", esc(name));
     }
-    format!("Objets {} : départ, ordre d'achat, bottes", de(name))
+    format!("Objets {}\u{a0}: <em>départ, ordre d'achat, bottes</em>", de(name))
 }
 fn t_items_base(ndet: f64, nstart: f64, npaths: f64, core: &[Value]) -> String {
     let mut p = l!("<p>Objets finis et bottes relevés sur les {} parties dont nous avons le détail des objets.", "<p>Completed items and boots from the {} games with full item data.", int(ndet));
@@ -898,9 +995,9 @@ fn t_levels(pick: f64, wr: f64, g: f64, seq: &[String]) -> String {
 }
 fn h_ranks(name: &str) -> String {
     if crate::i18n::en() {
-        return format!("{} win rate by rank", esc(name));
+        return format!("{} win rate <em>by rank</em>", esc(name));
     }
-    format!("Le winrate {} selon le rang", de(name))
+    format!("Le winrate {} <em>selon le rang</em>", de(name))
 }
 fn t_ranks(name: &str, low: f64, high: f64) -> String {
     let n = esc(name);
@@ -931,7 +1028,7 @@ fn t_ranks(name: &str, low: f64, high: f64) -> String {
     }
 }
 fn h_mu(name: &str) -> String {
-    l!("Matchups : contre qui {} gagne ou perd sa voie", "Matchups: who {} wins or loses lane against", esc(name))
+    l!("Matchups\u{a0}: <em>contre qui {} gagne ou perd sa voie</em>", "Matchups: <em>who {} wins or loses lane against</em>", esc(name))
 }
 fn t_mu_intro(key: &str, name: &str, g10: Option<f64>, mixed: bool) -> String {
     let n = esc(name);
@@ -974,10 +1071,10 @@ fn mu_scope(sc: &Value) -> String {
     l!("Face-à-face : {x}.", "Matchups: {x}.")
 }
 fn h_roles(name: &str) -> String {
-    l!("{} aux autres postes", "{} in other roles", esc(name))
+    l!("{} <em>aux autres postes</em>", "{} <em>in other roles</em>", esc(name))
 }
 fn h_modes(name: &str) -> String {
-    l!("{} en ARAM et en Arena", "{} in ARAM and Arena", esc(name))
+    l!("{} <em>en ARAM et en Arena</em>", "{} <em>in ARAM and Arena</em>", esc(name))
 }
 
 // ---------------------------------------------------------------- textes : counters
@@ -1245,12 +1342,12 @@ fn m_answer(name: &str, mode: &str, mf: &str, e: &Value, top: &[String], aug: &[
 }
 fn mh_items(name: &str, mf: &str) -> String {
     if crate::i18n::en() {
-        return format!("{} items in {mf}", esc(name));
+        return format!("{} items <em>in {mf}</em>", esc(name));
     }
-    format!("Objets {} en {mf}", de(name))
+    format!("Objets {} <em>en {mf}</em>", de(name))
 }
 fn mh_augs(name: &str) -> String {
-    l!("Augments les plus choisis sur {}", "Most picked augments on {}", esc(name))
+    l!("Augments les plus choisis <em>sur {}</em>", "Most picked augments <em>on {}</em>", esc(name))
 }
 fn m_items_best(name: &str, item: &str, wr: f64, g: f64) -> String {
     l!("<p>Parmi ces objets, {} donne le meilleur taux de victoire à {} : {} sur {} parties.</p>", "<p>Of these items, {} gives {} the best win rate: {} over {} games.</p>", esc(item), esc(name), pct(wr), int(g))
@@ -1282,13 +1379,13 @@ fn item_swap(mode: &[Value], ranked: &[Value], mf: &str) -> String {
     )
 }
 fn mh_ranked(name: &str) -> String {
-    l!("{} en partie classée", "{} in ranked", esc(name))
+    l!("{} <em>en partie classée</em>", "{} <em>in ranked</em>", esc(name))
 }
 fn mh_tier(name: &str, mf: &str) -> String {
     if crate::i18n::en() {
-        return format!("Where {} ranks in the {mf} tier list", esc(name));
+        return format!("Where {} ranks <em>in the {mf} tier list</em>", esc(name));
     }
-    format!("Place {} dans la tier list {mf}", de(name))
+    format!("Place {} <em>dans la tier list {mf}</em>", de(name))
 }
 
 // ---------------------------------------------------------------- donnees : voie (face-a-face)
@@ -1298,6 +1395,8 @@ struct Opp {
     key: String,
     /// identifiant Data Dragon du portrait
     img: String,
+    /// numero du champion (vignette du skin de base)
+    num: i64,
     name: String,
     /// parties de voie (source unique : tier::pair_at, les memes que sur la page du matchup)
     g: f64,
@@ -1314,7 +1413,7 @@ struct Opp {
 impl Opp {
     fn new(key: &str, name: &str, g: f64, w: f64, base: f64, g10: Option<f64>) -> Self {
         let r1 = |x: f64| (x * 10.0).round() / 10.0;
-        Opp { key: key.into(), img: key.into(), name: name.into(), g, wr: if g > 0.0 { r1(w * 100.0 / g) } else { 0.0 }, lb: wilson_lb(w, g), lbf: wilson_lb(g - w, g), base, g10 }
+        Opp { key: key.into(), img: key.into(), num: 0, name: name.into(), g, wr: if g > 0.0 { r1(w * 100.0 / g) } else { 0.0 }, lb: wilson_lb(w, g), lbf: wilson_lb(g - w, g), base, g10 }
     }
 }
 #[derive(Default)]
@@ -1413,7 +1512,8 @@ fn lane(app: &App, key: &str, role: &str) -> Lane {
             e.2 = vid(&it["id"]);
         }
         let mut o = Opp::new(s(&m["b"]), s(&m["nameB"]), g, f(&m["w"]), f(&m["wrB"]), at(10).filter(|x| x.1 >= 30.0).map(|x| x.0));
-        o.img = app.dd.champ_by_id(s(&m["b"])).id;
+        let c = app.dd.champ_by_id(s(&m["b"]));
+        (o.img, o.num) = (c.id, c.key);
         l.opps.push(o);
     }
     l.items = items.into_iter().filter(|(n, _)| !n.is_empty()).map(|(n, (g, w, id))| (n, g, w, id)).collect();
@@ -1467,6 +1567,9 @@ struct Ctx {
     rune_names: Vec<(i64, String)>,
     /// photos quotidiennes (horodatage, winrate, pickrate) pour les courbes
     trend: Vec<(i64, f64, Option<f64>)>,
+    /// numero du champion (image d'un autre splash) et patch de la vue par defaut (filtre de patch)
+    champ_num: i64,
+    def_patch: String,
 }
 fn mode_entry(app: &App, mode: &str, key: &str) -> Option<Value> {
     arr(&app.tier.tierlist(mode, None, &app.dd)["champs"]).iter().find(|c| s(&c["key"]).eq_ignore_ascii_case(key)).cloned()
@@ -1510,7 +1613,7 @@ fn rank_map(app: &Arc<App>) -> Option<Arc<RankMap>> {
     Some(m)
 }
 
-fn ctx(app: &Arc<App>, key: &str, role: &str) -> Ctx {
+fn ctx(app: &Arc<App>, key: &str, role: &str, patch: Option<&str>, rank: Option<&str>) -> Ctx {
     let mut c = ctx0(app, key, role);
     let o = app.tier.otp(key, &app.dd);
     c.n_otp = f(&o["nPlayers"]);
@@ -1538,9 +1641,10 @@ fn ctx(app: &Arc<App>, key: &str, role: &str) -> Ctx {
             g
         })
         .collect();
-    c.champ_id = app.dd.champ_by_id(key).id;
+    let ch = app.dd.champ_by_id(key);
+    (c.champ_id, c.champ_num, c.def_patch) = (ch.id, ch.key, s(&app.tier.scope()["patch"]).to_string());
     // place dans le poste (ordre de la tier list), arbres de runes et noms, photos quotidiennes
-    let tl = app.tier.tierlist("ranked", None, &app.dd);
+    let tl = app.tier.tierlist_at("ranked", rank, patch, &app.dd);
     let in_role: Vec<&Value> = arr(&tl["champs"]).iter().filter(|x| s(&x["role"]) == role).collect();
     c.rank_role = in_role.iter().position(|x| s(&x["key"]).eq_ignore_ascii_case(key)).map(|i| (i + 1, in_role.len()));
     for t in [8000, 8100, 8200, 8300, 8400] {
@@ -1576,6 +1680,8 @@ fn ctx0(app: &Arc<App>, key: &str, role: &str) -> Ctx {
         trees: vec![],
         rune_names: vec![],
         trend: vec![],
+        champ_num: 0,
+        def_patch: String::new(),
         otp: {
             let mut b = app.tier.otp(key, &app.dd)["build"].clone();
             for k in ["starts", "paths"] {
@@ -1659,65 +1765,48 @@ fn how_to_play(name: &str, lane: &Lane, ewr: f64, sk: Option<&Value>, path: Opti
     (facts.len() >= 2).then(|| facts.join(" "))
 }
 
-/// barre de controles d'une page de champion : modes et postes sont des liens (pages du serveur), le bouton
-/// ouvre la vue interactive (patch, rang) ; puis les ancres des sections presentes dans `body`
-fn champ_controls(key: &str, mode: &str, modes: &[&str], roles: &[(String, String, f64)], body: &str) -> String {
-    let cur = |b: bool| if b { " aria-current=\"page\"" } else { "" };
+/// barre de controles, au pied du bandeau : postes (`seg`), modes de jeu, filtres (`push`) ; que des liens et des champs
+fn champ_controls(key: &str, mode: &str, modes: &[&str], seg: &str, push: &str) -> String {
     let k = esc(key);
-    let mut c = format!("<div class=\"a-controls a-ch-controls\">{}", tabs_nav());
+    let mut c = format!("<div class=\"a-controls cp-ctl\">{seg}{}", t("<nav class=\"a-tabs\" aria-label=\"Mode de jeu\">", "<nav class=\"a-tabs\" aria-label=\"Game mode\">"));
     for m in std::iter::once("ranked").chain(modes.iter().copied()) {
         let href = if m == "ranked" { format!("/champion/{k}") } else { format!("/champion/{k}/{m}") };
-        c.push_str(&format!("<a href=\"{href}\"{}>{}</a>", cur(m == mode), if m == "ranked" { t("Classé", "Ranked") } else { mode_fr(m) }));
+        c.push_str(&format!("<a href=\"{href}\"{}>{}</a>", if m == mode { " aria-current=\"page\"" } else { "" }, if m == "ranked" { t("Classé", "Ranked") } else { mode_fr(m) }));
     }
-    c.push_str("</nav>");
-    if roles.len() > 1 {
-        c.push_str(t("<nav class=\"a-seg\" aria-label=\"Poste\">", "<nav class=\"a-seg\" aria-label=\"Role\">"));
-        for (href, label, on) in roles {
-            c.push_str(&format!("<a href=\"{href}\"{}>{label}</a>", cur(*on > 0.0)));
-        }
-        c.push_str("</nav>");
-    }
-    c.push_str(&format!("<div class=\"a-push\">{}</div></div>", live_btn()));
-    let anchors: Vec<String> = [
-        ("runes", "Runes"),
-        ("objets", t("Objets", "Items")),
-        ("competences", t("Sorts et compétences", "Spells and skills")),
-        ("rangs", t("Rangs", "Ranks")),
-        ("matchups", "Matchups"),
-        ("augments", "Augments"),
-        ("objets-mode", t("Objets", "Items")),
-        ("jouer", t("Conseils", "Tips")),
-    ]
-    .iter()
-    .filter(|(id, _)| body.contains(&format!("id=\"{id}\"")))
-    .map(|(id, l)| format!("<a href=\"#{id}\">{l}</a>"))
-    .collect();
-    if anchors.len() >= 3 {
-        c.push_str(&l!("<nav class=\"a-anchors\" aria-label=\"Sections de la page\">{}</nav>", "<nav class=\"a-anchors\" aria-label=\"Page sections\">{}</nav>", anchors.join("")));
-    }
+    c.push_str(&format!("</nav>{push}</div>"));
     c
 }
-/// ouverture de la barre des modes (reperee par ranked() pour y glisser les pastilles de poste)
-fn tabs_nav() -> &'static str {
-    t("<nav class=\"a-tabs\" aria-label=\"Mode de jeu\">", "<nav class=\"a-tabs\" aria-label=\"Game mode\">")
-}
-/// bouton de la vue interactive (remplace par ranked() par la pastille de patch et l'icone de reglages)
-fn live_btn() -> &'static str {
-    t("<button type=\"button\" class=\"a-btn\" data-live>Changer de patch, de rang ou de tri</button>", "<button type=\"button\" class=\"a-btn\" data-live>Change patch, rank or sort</button>")
-}
-fn build_controls(d: &Value, cx: &Ctx, body: &str) -> String {
-    let key = s(&d["key"]);
-    let mut modes = vec![];
-    if cx.aram.is_some() {
-        modes.push("aram");
+/// filtres d'une fiche classee : rang (Emeraude et plus, tous) et patch. Le script (app.js) recharge la page du serveur
+/// avec ?rank= et ?patch= ; l'adresse canonique reste celle de la fiche.
+fn filters(sc: &Value, def_patch: &str) -> String {
+    let all = sc["band"] == "all";
+    let rk = if sc["legacy"] == true {
+        String::new()
+    } else {
+        let l = [("", t("Émeraude+", "Emerald+"), "EMERALD", !all), ("tous", t("Tous rangs", "All ranks"), "CHALLENGER", all)];
+        let img = |i: &str| format!("<img src=\"/ranks/mini/{i}.svg\" alt=\"\" width=\"22\" height=\"20\">");
+        let b: String = l.iter().map(|(k, n, i, on)| format!("<button type=\"button\" class=\"a-rkc\" data-v=\"{k}\" aria-pressed=\"{on}\">{}<span>{n}</span></button>", img(i))).collect();
+        let cur = l[all as usize];
+        format!("<details class=\"a-pill a-pill-rk\"><summary>{}<span class=\"sr-only\">{}</span> <b>{}</b></summary><div class=\"a-rankf\" role=\"group\" aria-label=\"{}\">{b}</div></details>", img(cur.2), t("Rang :", "Rank:"), cur.1, t("Rang", "Rank"))
+    };
+    let cur = if sc["legacy"] == true { "cumul" } else { s(&sc["patch"]) };
+    let mut o: String = arr(&sc["patches"])
+        .iter()
+        .map(|p| {
+            let v = s(&p["patch"]);
+            format!("<option value=\"{}\"{}>Patch {}</option>", if v == def_patch { "" } else { v }, if v == cur { " selected" } else { "" }, pn(&p["patch"]))
+        })
+        .collect();
+    if !sc["legacyPatches"].is_null() || cur == "cumul" {
+        let l = l!("Patchs {} à {}", "Patches {} to {}", pn(&sc["from"]), pn(&sc["patch"]));
+        o.push_str(&format!("<option value=\"cumul\"{}>{}</option>", if cur == "cumul" { " selected" } else { "" }, if cur == "cumul" { l } else { t("Patchs cumulés", "Combined patches").into() }));
     }
-    if cx.arena.is_some() {
-        modes.push("arena");
+    if o.is_empty() {
+        o = format!("<option value=\"\">Patch {}</option>", pn(&sc["patch"]));
     }
-    // les postes sont dans la banniere (role_pills), pas dans la barre de controles
-    champ_controls(key, "ranked", &modes, &[], body)
+    format!("<div class=\"a-push\" data-ch-filters>{rk}<label class=\"a-pill\"><select class=\"a-select\" id=\"tlpatch\" aria-label=\"Patch\">{o}</select></label></div>")
 }
-/// pastilles de poste de la banniere : icone, poste, part des parties du champion ; la pastille active en or
+/// postes du champion : icone, poste, part de ses parties
 fn role_pills(d: &Value, role: &str) -> String {
     let key = s(&d["key"]);
     let rl = arr(&d["roles"]);
@@ -1735,19 +1824,20 @@ fn role_pills(d: &Value, role: &str) -> String {
             format!("<a href=\"{href}\"{}>{}<b>{}</b><small>{}</small></a>", if ro == role { " aria-current=\"page\"" } else { "" }, role_svg(ro), if ro == "BOTTOM" { "ADC" } else { role_fr(ro) }, pct(f(&r["pr"]) / tot * 100.0))
         })
         .collect();
-    l!("<nav class=\"a-bn-r\" aria-label=\"Poste\">{pills}</nav>", "<nav class=\"a-bn-r\" aria-label=\"Role\">{pills}</nav>")
+    l!("<nav class=\"a-seg\" aria-label=\"Poste\">{pills}</nav>", "<nav class=\"a-seg\" aria-label=\"Role\">{pills}</nav>")
 }
 
 fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let key = s(&d["key"]);
     let name = s(&d["name"]);
+    let champ = s(&d["champ"]);
     let e = &d["entry"];
     let role = s(&e["role"]);
     let (rf, rft) = (role_fr(role), rf_t(role));
     let n = esc(name);
     let ndet = f(&d["n"]["detail"]).max(f(&d["g"]));
     let ks = arr(&d["runes"]["keystones"]);
-    let sec = arr(&d["runes"]["secondary"]);
+    let sec_t = arr(&d["runes"]["secondary"]);
     let core = arr(&d["items"]["core"]);
     let core3: Vec<String> = core.iter().take(3).map(|x| esc(s(&x["name"]))).collect();
     // chemins d'achat : echantillon plus petit (chronologies), on ne les cite qu'avec assez de parties
@@ -1758,126 +1848,111 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
     let ewr = f(&e["wr"]);
     let mut b = String::new();
 
-    // runes : pages completes (icones + phrase) a gauche, runes cles et arbres secondaires a droite
-    let pages = arr(&d["pages"]);
+    // runes : pages completes (icones + phrase) a gauche, runes cles et arbres secondaires a droite, meme hauteur
     let shards_of = |pg: &Value| -> Vec<&str> { arr(&pg["perks"]).iter().filter_map(|x| x.as_i64()).map(shard_fr).filter(|x| !x.is_empty()).collect() };
-    let mut pg_html = String::new();
-    if !pages.is_empty() {
-        pg_html.push_str(&format!("<div class=\"a-rpages\"><h3 class=\"a-sub\">{}</h3><ol>", h_pages()));
-        for pg in pages {
+    let pages: String = arr(&d["pages"])
+        .iter()
+        .map(|pg| {
             let names: Vec<String> = arr(&pg["names"]).iter().map(|x| esc(s(x))).collect();
-            pg_html.push_str(&t_page_row(&rune_vis(pg), &names, &shards_of(pg), f(&pg["pick"]), f(&pg["wr"]), f(&pg["g"])));
+            t_page_row(&rune_vis(pg), &names, &shards_of(pg), f(&pg["pick"]), f(&pg["wr"]), f(&pg["g"]))
+        })
+        .collect();
+    let pages = if pages.is_empty() { pages } else { format!("<div class=\"a-panel cp-pages\"><h3>{}</h3><ol>{pages}</ol></div>", h_pages()) };
+    let ks_rows: Vec<String> = ks.iter().map(|k| rl(&icon("rune", &vid(&k["id"]), 40, ""), &esc(s(&k["name"])), k, true)).collect();
+    let sec_rows: Vec<String> = sec_t.iter().map(|k| rl(&icon("rune", &vid(&k["id"]), 32, ""), &esc(s(&k["name"])), k, false)).collect();
+    let lead = ks.first().map(|k| t_keystone(name, role, ndet, k, ks.get(1))).unwrap_or_default();
+    b.push_str(&sec(
+        "runes",
+        &h_runes(name, role),
+        &lead,
+        &format!("<div class=\"cp-2\">{pages}<div class=\"a-panel cp-ls\">{}{}</div></div>", rls(t("Rune principale", "Keystone"), &ks_rows), rls(t("Arbre secondaire", "Secondary tree"), &sec_rows)),
+    ));
+
+    // sorts et competences : la montee niveau par niveau en grand, puis sorts et priorites en deux listes egales
+    let sp: Vec<String> = arr(&d["spells"])
+        .iter()
+        .filter_map(|x| spells_of(x).map(|n| rl(&arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 40, "")).collect::<String>(), &n, x, false)))
+        .collect();
+    let lv = arr(&d["lvl"]).first();
+    if !sp.is_empty() || !sk.is_empty() {
+        let skr: Vec<String> = sk.iter().map(|x| rl(&keys(cx, s(&x["order"])), &l!("{} en premier, puis {}", "{} first, then {}", s(&x["order"]).chars().next().unwrap_or(' '), s(&x["order"]).chars().nth(1).unwrap_or(' ')), x, false)).collect();
+        let mut sb = String::new();
+        if let Some(lv1) = lv {
+            let seq: Vec<String> = s(&lv1["seq"]).chars().enumerate().map(|(i, c)| l!("niveau {} : {}", "level {}: {}", i + 1, c)).collect();
+            if !seq.is_empty() {
+                sb.push_str(&format!(
+                    "<div class=\"a-panel cp-lvp\"><h3>{}</h3>{}{}</div>",
+                    t("Niveau par niveau", "Level by level"),
+                    level_grid(cx, s(&lv1["seq"])),
+                    t_levels(f(&lv1["pick"]), f(&lv1["wr"]), f(&d["n"]["lvl"]).max(f(&lv1["g"])), &seq)
+                ));
+            }
         }
-        pg_html.push_str("</ol></div>");
+        let two: String = [rls(t("Sorts d'invocateur", "Summoner spells"), &sp), rls(t("Compétences montées en priorité", "Skill priority"), &skr)].iter().filter(|x| !x.is_empty()).map(|x| format!("<div class=\"a-panel cp-ls\">{x}</div>")).collect();
+        sb.push_str(&format!("<div class=\"cp-2\">{two}</div>"));
+        b.push_str(&sec("competences", h_skills(), &t_skills_base(ndet, f(&d["n"]["skills"]).max(1.0)), &sb));
     }
-    // runes cles puis arbres secondaires : lignes du design d'origine (icone, nom, part, winrate a droite)
-    let ks_rows: Vec<String> = ks.iter().map(|k| rl(&icon("rune", &vid(&k["id"]), 32, ""), &esc(s(&k["name"])), k, true)).collect();
-    let sec_rows: Vec<String> = sec.iter().map(|k| rl(&icon("rune", &vid(&k["id"]), 32, ""), &esc(s(&k["name"])), k, false)).collect();
-    let rune_lists = format!("{}{}", rls(t("Rune principale", "Keystone"), &ks_rows), rls(t("Arbre secondaire", "Secondary tree"), &sec_rows));
-    let sub = ks.first().map(|k| t_keystone(name, role, ndet, k, ks.get(1))).unwrap_or_default();
-    // le panneau des runes et celui des sorts et competences vont cote a cote (plus bas)
-    let runes_panel = panel("h2", "runes", &h_runes(name, role), &sub, &format!("{pg_html}{rune_lists}"), "");
-    // objets : un panneau, un tableau par groupe (memes colonnes alignees), icones devant les noms
+
+    // objets : le build complet en une frise, les objets finis en tuiles, puis bottes, departs et ordres d'achat
     let st = arr(&d["start"]);
     let boots = arr(&d["items"]["boots"]);
-    let mut items_panel = String::new();
     if !st.is_empty() || !core.is_empty() {
-        let it_ic = |x: &Value| icon("item", &vid(&x["id"]), 32, "");
-        let tiles = |h: &str, l: &[Value]| if l.is_empty() { String::new() } else { format!("<h3 class=\"a-sub\">{h}</h3><ul class=\"a-its\">{}</ul>", l.iter().map(item_tile).collect::<String>()) };
+        let it_ic = |x: &Value| icon("item", &vid(&x["id"]), 40, "");
         let mut ib = String::new();
-        // build complet dans l'ordre : depart, bottes, puis les trois premiers objets finis dans l'ordre d'achat le plus
-        // frequent, les suivants classes par popularite
+        // depart, bottes, puis les trois premiers objets finis dans l'ordre d'achat le plus frequent, les suivants
+        // classes par popularite
         {
-            let full_ic = |x: &Value| icon("item", &vid(&x["id"]), 48, s(&x["name"]));
-            let then = "<i class=\"a-then\" aria-hidden=\"true\">›</i>";
+            let step = |ics: String, nm: String| format!("<li><span class=\"cp-ic\">{ics}</span><span>{nm}</span></li>");
             let mut seen: Vec<String> = vec![];
             let mut steps: Vec<String> = vec![];
             if let Some(x) = st.first() {
-                steps.push(format!("<span class=\"a-fb-g\">{}</span>", arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 40, s(&i["name"]))).collect::<String>()));
+                steps.push(step(arr(&x["items"]).iter().map(|i| icon("item", &vid(&i["id"]), 52, "")).collect(), arr(&x["items"]).iter().map(|i| esc(s(&i["name"]))).collect::<Vec<_>>().join(" + ")));
             }
-            if let Some(b) = boots.first() {
-                seen.push(vid(&b["id"]));
-                steps.push(full_ic(b));
-            }
-            let first3: Vec<&Value> = match path1 {
-                Some(p) => arr(&p["items"]).iter().collect(),
-                None => core.iter().take(3).collect(),
-            };
-            for x in first3.iter().copied().chain(core.iter()) {
+            for x in boots.iter().take(1).chain(first3(d, path1)).chain(core.iter()) {
                 let id = vid(&x["id"]);
                 if steps.len() >= 8 || seen.contains(&id) {
                     continue;
                 }
                 seen.push(id);
-                steps.push(full_ic(x));
+                steps.push(step(icon("item", &vid(&x["id"]), 52, ""), esc(s(&x["name"]))));
             }
             if steps.len() >= 3 {
-                ib.push_str(&format!("<h3 class=\"a-sub\">{}</h3><div class=\"a-fb\">{}</div>", t("Build complet dans l'ordre", "Full build in order"), steps.join(then)));
+                ib.push_str(&format!("<h3 class=\"cp-h3\">{}</h3><ol class=\"cp-fb\">{}</ol>", t("Build complet dans l'ordre", "Full build in order"), steps.concat()));
             }
         }
-        ib.push_str(&tiles(h_core(), core));
-        ib.push_str(&tiles(h_boots(), boots));
-        let st_rows: Vec<String> = st
+        if !core.is_empty() {
+            let li: Vec<String> = core.iter().map(|x| tile(&icon("item", &vid(&x["id"]), 64, ""), x, &esc(s(&x["name"])), true)).collect();
+            ib.push_str(&format!("<h3 class=\"cp-h3\">{}</h3>{}", h_core(), tiles_grid(&li)));
+        }
+        // bottes et departs : une seule rangee de tuiles (chaque groupe prend autant de place qu'il a de tuiles)
+        let it52 = |x: &Value| icon("item", &vid(&x["id"]), 52, "");
+        let boot_li: Vec<String> = boots.iter().map(|x| tile(&it52(x), x, &esc(s(&x["name"])), true)).collect();
+        let st_li: Vec<String> = st
             .iter()
             .map(|x| {
                 let it: Vec<String> = arr(&x["items"]).iter().map(|i| if f(&i["n"]) > 1.0 { format!("{} x{}", esc(s(&i["name"])), f(&i["n"]) as i64) } else { esc(s(&i["name"])) }).collect();
-                let ic: String = arr(&x["items"]).iter().map(it_ic).collect();
-                rl(&ic, &it.join(" + "), x, true)
+                tile(&arr(&x["items"]).iter().map(it52).collect::<String>(), x, &it.join(" + "), true)
             })
             .collect();
+        let grp: String = [(h_boots(), &boot_li), (h_start(), &st_li)]
+            .iter()
+            .filter(|(_, l)| !l.is_empty())
+            .map(|(h, l)| format!("<div style=\"--n:{}\"><h3 class=\"cp-h3\">{h}</h3><ul class=\"cp-its v\">{}</ul></div>", l.len(), l.concat()))
+            .collect();
+        ib.push_str(&format!("<div class=\"cp-grp\">{grp}</div>"));
         let path_rows: Vec<String> = paths
             .iter()
-            .map(|p| {
-                let ic = arr(&p["items"]).iter().map(it_ic).collect::<Vec<_>>().join("<i class=\"a-then\" aria-hidden=\"true\">›</i>");
-                rl(&ic, &arr(&p["items"]).iter().map(|x| esc(s(&x["name"]))).collect::<Vec<_>>().join(t(" puis ", " then ")), p, true)
-            })
+            .map(|p| rl(&arr(&p["items"]).iter().map(it_ic).collect::<Vec<_>>().join(THEN), &arr(&p["items"]).iter().map(|x| esc(s(&x["name"]))).collect::<Vec<_>>().join(t(" puis ", " then ")), p, true))
             .collect();
-        // departs et ordres d'achat : deux listes cote a cote seulement a nombre de lignes egal
-        let pair = if !st_rows.is_empty() && st_rows.len() == path_rows.len() { " a-pair" } else { "" };
-        ib.push_str(&format!("<div class=\"a-duo{pair}\"><div>{}</div><div>{}</div></div>", rls(h_start(), &st_rows), rls(&h_paths(f(&d["n"]["paths"])), &path_rows)).replace("<div></div>", ""));
-        items_panel = panel("h2", "objets", &h_items(name), &t_items_base(ndet, f(&d["n"]["start"]), f(&d["n"]["paths"]), core), &ib, "");
-    }
-    // sorts et competences
-    let sp: Vec<String> = arr(&d["spells"])
-        .iter()
-        .filter_map(|x| spells_of(x).map(|n| rl(&arr(&x["spells"]).iter().map(|y| icon("spell", s(y), 32, "")).collect::<String>(), &n, x, false)))
-        .collect();
-    let lv = arr(&d["lvl"]).first();
-    if !sp.is_empty() || !sk.is_empty() {
-        let skr: Vec<String> = sk.iter().map(|x| rl(&format!("<span class=\"a-ord\">{}</span>", s(&x["order"]).chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" › ")), &l!("{} en premier, puis {}", "{} first, then {}", s(&x["order"]).chars().next().unwrap_or(' '), s(&x["order"]).chars().nth(1).unwrap_or(' ')), x, false)).collect();
-        // la priorite la plus jouee en grosses touches (Q › W › E), puis chaque variante en ligne
-        let big = sk.first().map(|x| format!("<p class=\"a-keys\">{}</p>", s(&x["order"]).chars().map(|c| format!("<kbd class=\"a-key\">{c}</kbd>")).collect::<Vec<_>>().join("<span aria-hidden=\"true\">›</span>"))).unwrap_or_default();
-        let mut sb = format!(
-            "{}{}{big}{}",
-            rls(t("Sorts d'invocateur", "Summoner spells"), &sp),
-            if skr.is_empty() { "" } else { t("<h3 class=\"a-sub\">Compétences montées en priorité</h3>", "<h3 class=\"a-sub\">Skill priority</h3>") },
-            rls("", &skr)
-        );
-        if let Some(lv1) = lv {
-            let seq: Vec<String> = s(&lv1["seq"]).chars().enumerate().map(|(i, c)| l!("niveau {} : {}", "level {}: {}", i + 1, c)).collect();
-            if !seq.is_empty() {
-                sb.push_str(&format!(
-                    "<h3 class=\"a-sub\">{}</h3>{}<div class=\"a-note\">{}</div>",
-                    t("Niveau par niveau", "Level by level"),
-                    level_grid(s(&lv1["seq"])),
-                    t_levels(f(&lv1["pick"]), f(&lv1["wr"]), f(&d["n"]["lvl"]).max(f(&lv1["g"])), &seq)
-                ));
-            }
+        if !path_rows.is_empty() {
+            ib.push_str(&format!("<div class=\"a-panel cp-ls\">{}</div>", rls(&h_paths(f(&d["n"]["paths"])), &path_rows)));
         }
-        // runes et competences cote a cote (panneaux de meme hauteur), puis les objets
-        b.push_str(&format!("<div class=\"a-panels a-2 a-build2\">{runes_panel}{}</div>", panel("h2", "competences", h_skills(), &t_skills_base(ndet, f(&d["n"]["skills"]).max(1.0)), &sb, "")));
-        b.push_str(&items_panel);
-        items_panel.clear();
+        b.push_str(&in_band(sec("objets", &h_items(name), &t_items_base(ndet, f(&d["n"]["start"]), f(&d["n"]["paths"]), core), &ib), hue(champ, -26)));
     }
-
-    // sans sorts ni competences : runes puis objets, l'un sous l'autre
-    if !b.contains("id=\"runes\"") {
-        b.push_str(&runes_panel);
-    }
-    b.push_str(&items_panel);
     // fin des grilles de detail (runes, sorts, competences, objets) : le reste de la page suit les blocs des OTP
     b.push_str(DPM_SPLIT);
-    // rang
+    // rangs, puis les courbes des derniers jours
+    let trends = trend_charts(cx, name);
     if cx.ranks.len() >= 4 {
         let avg = |r: &[(&str, f64, f64)]| {
             let g: f64 = r.iter().map(|x| x.2).sum();
@@ -1889,35 +1964,34 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
             (Some(lo), Some(hi)) => t_ranks(name, lo, hi),
             _ => String::new(),
         };
-        let rows: Vec<String> = cx.ranks.iter().map(|r| format!("<tr>{}{}{}</tr>", name_th("", rank_label(r.0)), wr_td(r.1, r.2, None), games_td(r.2, ""))).collect();
-        b.push_str(&panel("h2", "rangs", &h_ranks(name), &sub, &tbl(&h_ranks(name), &[(t("Rang", "Rank"), ""), h_wr(), (t("Parties", "Games"), " class=\"n\"")], &rows, ""), "").replacen("class=\"a-panel\"", "class=\"a-panel a-narrow\"", 1));
+        b.push_str(&sec("rangs", &h_ranks(name), &sub, &format!("<div class=\"cp-rt3\">{}{trends}</div>", rank_chart(&cx.ranks))));
+    } else if !trends.is_empty() {
+        b.push_str(&format!("<div class=\"cp-s\">{trends}</div>"));
     }
 
-    // matchups (resume, le detail est sur la page counters) : memes listes et meme classement que les counters,
-    // deux panneaux de k lignes chacun (egaux par construction)
+    // matchups (resume, le detail est sur la page counters) : meme classement que les counters, k cartes de chaque cote
     let (cs, ps) = (cx.lane.counters(), cx.lane.prey());
     let k = cs.len().min(ps.len()).min(5);
-    // « Bon contre / Contré par » juste sous l'en-tete (demande d'Edwin du 2026-12-13), puis le build des OTP
+    // « Bon contre / Mauvais contre » juste sous le build (demande d'Edwin du 2026-12-13), puis le build des OTP
     let mut top = String::new();
     if k >= 1 {
         let total: f64 = arr(&d["roles"]).iter().map(|r| f(&r["pr"])).sum();
         let mixed = total > 0.0 && f(&e["pr"]) / total < 0.85;
-        // note compacte sous les cartes : deux lignes visibles, « Lire la suite » sans script, texte entier dans le HTML
-        let mu_prose = format!(
-            "<div class=\"a-munote\"><h2 id=\"matchups\">{}</h2><input class=\"a-bv-r\" type=\"checkbox\" id=\"mu-more\"><div class=\"a-munote-t\">{}</div><label for=\"mu-more\">{}</label></div>",
-            h_mu(name),
-            t_mu_intro(key, name, cx.lane.gold_at(0), mixed).replacen("<p>", &format!("<p>{} ", mu_scope(&cx.lane.scope)), 1),
-            t("Lire la suite", "Read more")
-        );
-        // cartes des matchups (reference) ; les listes restent classees par la borne basse a 95 %
-        top.push_str(&mu_cards(&ps, &cs, k, key, name, role, ewr));
-        top.push_str(&mu_prose);
+        let prose = t_mu_intro(key, name, cx.lane.gold_at(0), mixed).replacen("<p>", &format!("<p>{} ", mu_scope(&cx.lane.scope)), 1);
+        top = mu_cards(&ps, &cs, k, key, name, role, ewr, hue(champ, 14), &prose);
     }
+    // conseils : bande a l'image d'un autre splash du champion
     if let Some(a) = how_to_play(name, &cx.lane, ewr, sk.first(), path1) {
-        b.push_str(&l!("<h2 id=\"jouer\">Comment jouer {n} {}</h2><p>{a}</p>", "<h2 id=\"jouer\">How to play {n} {}</h2><p>{a}</p>", en_role(role)));
+        let img = if cx.champ_num > 0 { format!("<img class=\"hx-i\" src=\"/api/skin/splash/{0}/{0}001\" width=\"1280\" height=\"720\" alt=\"{n}\" loading=\"lazy\" decoding=\"async\">", cx.champ_num) } else { String::new() };
+        b.push_str(&l!(
+            "<section class=\"hx cp-play\" id=\"jouer\">{img}<div class=\"hx-in\"><h2>Comment jouer {n} <em>{}</em></h2><p>{a}</p></div></section>",
+            "<section class=\"hx cp-play\" id=\"jouer\">{img}<div class=\"hx-in\"><h2>How to play {n} <em>{}</em></h2><p>{a}</p></div></section>",
+            en_role(role)
+        ));
     }
 
-    // autres postes
+    // autres postes, autres modes, suite de la visite : trois textes cote a cote
+    let mut end: Vec<String> = vec![];
     let main_role = arr(&d["roles"]).iter().max_by(|a, b| f(&a["pr"]).total_cmp(&f(&b["pr"]))).map(|r| s(&r["role"])).unwrap_or("");
     let others: Vec<String> = arr(&d["roles"])
         .iter()
@@ -1935,7 +2009,7 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
         })
         .collect();
     if !others.is_empty() {
-        b.push_str(&l!(
+        end.push(l!(
             "<h2>{}</h2><p>{n} se joue aussi {} : {}.</p>",
             "<h2>{}</h2><p>{n} is also played {}: {}.</p>",
             h_roles(name),
@@ -1943,8 +2017,6 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
             others.join(t(" ; ", "; "))
         ));
     }
-
-    // autres modes
     let mut modes = vec![];
     if let Some((wr, g)) = cx.aram {
         modes.push(l!("<a href=\"/champion/{}/aram\">en ARAM</a>, {n} gagne {} de ses {} parties", "<a href=\"/champion/{}/aram\">in ARAM</a>, {n} wins {} of {} games", esc(key), pct(wr), int(g)));
@@ -1953,10 +2025,9 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
         modes.push(l!("<a href=\"/champion/{}/arena\">en Arena</a>, {n} apparaît dans {} des {} parties relevées", "<a href=\"/champion/{}/arena\">in Arena</a>, {n} shows up in {} of {} recorded games", esc(key), pct(pr), int(g)));
     }
     if !modes.is_empty() {
-        b.push_str(&l!("<h2>{}</h2><p>Hors classé, {}.</p>", "<h2>{}</h2><p>Outside ranked: {}.</p>", h_modes(name), modes.join(t(" ; ", "; "))));
+        end.push(l!("<h2>{}</h2><p>Hors classé, {}.</p>", "<h2>{}</h2><p>Outside ranked: {}.</p>", h_modes(name), modes.join(t(" ; ", "; "))));
     }
-
-    b.push_str(&links(
+    end.push(links(
         &if crate::i18n::en() { format!("After the {n} build") } else { format!("Après le build {}", de(name)) },
         &[
             l!("<a href=\"/champion/{}/counters\">Qui bat {n} {} : counters et conseils</a>", "<a href=\"/champion/{}/counters\">Who beats {n} {}: counters and tips</a>", esc(key), en_role(role)),
@@ -1964,39 +2035,35 @@ fn ranked(d: &Value, cx: &Ctx, path: String, main: bool) -> Meta {
             t("<a href=\"/overlays\">L'application ATMapp pour Windows</a>, bientôt disponible", "<a href=\"/overlays\">The ATMapp Windows app</a>, coming soon").to_string(),
         ],
     ));
+    b.push_str(&ends(&end));
 
     let ksn = ks.first().map(|k| s(&k["name"]).to_string()).unwrap_or_default();
     let first = path1.and_then(|p| arr(&p["items"]).first()).or(core.first()).map(|x| s(&x["name"]).to_string()).unwrap_or_default();
     let mut m = Meta::new(path, t_title(name, rft, &pn(&d["scope"]["patch"])), t_desc(name, en_role(role), &pn(&d["scope"]["patch"]), ewr, f(&e["g"]), s(&e["tier"]), &ksn, &first));
     m.h1 = t_h1(name, rf);
-    m.image = format!("/api/splash/{}", s(&d["champ"]));
-    m.pic = head_pic(s(&d["champ"]));
-    // l'ecusson est dans la bande des chiffres cles, pas dans l'en-tete (reference)
-    m.badge = String::new();
-    m.aside = head_splash(s(&d["champ"]));
-    // banniere d'origine : nom, « Build Classé Jungle » et la portee reelle des donnees (jamais un seul patch si cumule)
-    let sc = &d["scope"];
-    let scope_lbl = if sc["legacy"] == true { l!("patchs {} à {} cumulés", "patches {} to {} combined", pn(&sc["from"]), pn(&sc["patch"])) } else { format!("patch {}", pn(&sc["patch"])) };
-    m.bn_name = l!("{n}<span class=\"a-bn-x\">Build, runes et counters {}, {scope_lbl}</span>", "{n}<span class=\"a-bn-x\">Build, runes and counters {}, {scope_lbl}</span>", en_role(role));
-    // sous le nom : les competences, puis la reponse courte (main_html) ; onglets en bas de la carte (plus bas)
+    m.image = format!("/api/splash/{champ}");
+    // bandeau (main_html) : splash, H1, reponse courte, competences, controles
+    m.bn_name = champ.to_string();
+    m.pic = name.to_string();
     m.bn_sub = abilities_row(cx);
+    let ms: Vec<&str> = [("aram", cx.aram.is_some()), ("arena", cx.arena.is_some())].iter().filter(|x| x.1).map(|x| x.0).collect();
+    m.bn_pills = champ_controls(key, "ranked", &ms, &role_pills(d, role), &filters(&d["scope"], &cx.def_patch));
+    m.tiles = kpi_strip(e, cx);
     let (grids, rest) = b.split_once(DPM_SPLIT).map(|(a, r)| (a.to_string(), r.to_string())).unwrap_or((b.clone(), String::new()));
     // ordre voulu par Edwin (2026-12-13, 2e avis) : build, matchups, build des OTP, puis runes / sorts et
     // competences / objets, ensuite le classement et les parties des OTP
-    let b0 = format!("{}{}{top}{}{grids}{}{}{rest}", kpi_strip(e, cx), build_card(d, cx), otp_block(&cx.otp, name), otp_tables(cx, name), trend_charts(cx, name));
-    m.bn_pills = champ_tabs(&b0);
-    // barre de filtres : la portee des donnees en pastille et une icone de reglages (vue interactive)
-    let chip = if sc["legacy"] == true { format!("{} → {}", pn(&sc["from"]), pn(&sc["patch"])) } else { pn(&sc["patch"]) };
-    let (lab_patch, lab_live) = if crate::i18n::en() { (format!("Patches: {chip}. Change patch, rank or sort"), "Change patch, rank or sort") } else { (format!("Patchs : {chip}. Changer de patch, de rang ou de tri"), "Changer de patch, de rang ou de tri") };
-    let compact = format!("<button type=\"button\" class=\"a-fchip\" data-live aria-label=\"{lab_patch}\">{chip}<i aria-hidden=\"true\">▾</i></button><button type=\"button\" class=\"a-ficon\" data-live aria-label=\"{lab_live}\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"6\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg></button>");
-    b = format!("{}{b0}", build_controls(d, cx, &b0).replace(live_btn(), &compact).replace(tabs_nav(), &format!("{}{}", role_pills(d, role), tabs_nav())));
-    m.answer = jg(t_answer(name, role, &scope_in(&d["scope"]), e, ndet, ks, sec.first(), path1, &core3, sp1, sk.first()), role);
+    let (build, tail) = (build_card(d, cx, path1), format!("{top}{}{grids}{}{rest}", otp_block(&cx.otp, name, cx), otp_tables(cx, name)));
+    m.answer = jg(t_answer(name, role, &scope_in(&d["scope"]), e, ndet, ks, sec_t.first(), path1, &core3, sp1, sk.first()), role);
     m.fresh = fresh_ranked(&d["scope"], f(&e["g"]));
     m.crumbs = vec![(l!("Tier list {rf}", "{rf} tier list"), format!("/tierlist/ranked/{role}")), (l!("Build {name} {rf}", "{name} {rf} build"), m.path.clone())];
-    m.body = jg(b, role);
+    m.body = jg(format!("{build}{}{tail}", champ_tabs(&format!("{build}{tail}"))), role);
     // les autres postes sont des sections de la page principale, pas des pages a indexer
     m.index = main;
     m
+}
+/// textes de fin de fiche, cote a cote
+fn ends(l: &[String]) -> String {
+    format!("<div class=\"tx3 cp-end\">{}</div>", l.iter().map(|x| format!("<div>{x}</div>")).collect::<String>())
 }
 
 // ---------------------------------------------------------------- page counters
@@ -2015,40 +2082,42 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
     let window = lane.weak_band();
     let mut b = String::new();
 
-    // les deux classements cote a cote (refonte-pages.css .rf-rk, comme /studio) : meme nombre de lignes, n°1 sur son splash
-    let mx = |v: &[f64]| v.iter().cloned().fold(1.0, f64::max);
-    let row = |o: &Opp, wr: f64, top: f64, sub: String| RkRow {
-        icons: rf_ci(&o.img, 28),
-        name: format!("<a href=\"{}\">{}</a>", mu_url(key, &o.key, role), esc(&o.name)),
-        sub,
-        bar: Some(wr / top),
-        val: pct(wr),
-        art: rf_splash(&o.img),
+    // qui le bat, qui il domine : deux rangees d'images (r-lists.css .ct-r), le winrate en grand
+    let em = |t: String| t.replacen(&n, &format!("<em>{n}</em>"), 1);
+    let card = |o: &Opp, wr: f64, sub: String| {
+        format!(
+            "<li><a href=\"{}\">{}<b>{}</b><span class=\"num {}\">{}</span>{sub}</a></li>",
+            mu_url(key, &o.key, role),
+            tile_img(o.num),
+            esc(&o.name),
+            wr_class(wr, o.g),
+            pct(wr)
+        )
     };
+    let subs = |g: f64, lb: f64, gold: Option<(bool, String)>| {
+        format!(
+            "<small class=\"num\">{}</small><small class=\"num\">{}</small>{}",
+            l!("{} parties", "{} games", int(g)),
+            l!("borne basse {}", "lower bound {}", pct(lb)),
+            gold.map(|(up, g)| format!("<small class=\"num {}\">{g}</small>", if up { "up" } else { "dn" })).unwrap_or_default()
+        )
+    };
+    let shelf = |title: &str, col: &str, cls: &str, li: String, k: usize| format!("<div class=\"ct-r {cls}{}\" style=\"--n:{k}\"><h3>{title}<small>{col}</small></h3><ul>{li}</ul></div>", if k < 4 { " few" } else { "" });
     if !counters.is_empty() {
-        let top = mx(&counters.iter().map(|o| 100.0 - o.wr).collect::<Vec<_>>());
-        let rows_c: Vec<RkRow> = counters
-            .iter()
-            .map(|o| {
-                let gold = o.g10.map(|g| l!(" · {} or à 10 min", " · {} gold at 10 min", gold(-g))).unwrap_or_default();
-                row(o, 100.0 - o.wr, top, l!("{} parties · borne basse {}{gold}", "{} games · lower bound {}{gold}", int(o.g), pct(o.lbf)))
-            })
-            .collect();
-        let top = mx(&prey.iter().map(|o| o.wr).collect::<Vec<_>>());
-        let rows_p: Vec<RkRow> = prey.iter().map(|o| row(o, o.wr, top, l!("{} parties · borne basse {}", "{} games · lower bound {}", int(o.g), pct(o.lb)))).collect();
+        let li_c: String = counters.iter().map(|o| card(o, 100.0 - o.wr, subs(o.g, o.lbf, o.g10.map(|g| (g < 0.0, l!("{} or à 10 min", "{} gold at 10 min", gold(-g))))))).collect();
+        let li_p: String = prey.iter().map(|o| card(o, o.wr, subs(o.g, o.lb, None))).collect();
         let wa = l!("victoires contre {n}", "win rate vs {n}");
         let wb = if crate::i18n::en() { format!("{n} win rate") } else { format!("victoires {}", de(name)) };
-        let pair = if rows_p.is_empty() {
-            format!("<div class=\"rf-pair\">{}</div>", super::hubs::rk(&ch_beat(name), &wa, &rows_c, "dn"))
-        } else {
-            super::hubs::rk_pair((&ch_beat(name), &wa, rows_c, "dn"), (&ch_dom(name), &wb, rows_p, "up"), 8)
-        };
+        let mut pair = shelf(&ch_beat(name), &wa, "up", li_c, counters.len());
+        if !prey.is_empty() {
+            pair.push_str(&shelf(&ch_dom(name), &wb, "", li_p, prey.len()));
+        }
         b.push_str(&format!(
-            "<h2 id=\"counters\">{}</h2>{}{pair}",
-            ch_counters(name, role, !prey.is_empty()),
+            "<section class=\"ct-b\" id=\"counters\"><div class=\"band-h\"><h2>{}</h2>{}</div>{pair}",
+            em(ch_counters(name, role, !prey.is_empty())),
             l!(
-                "<p class=\"rf-lead\">Classés par la borne basse de l'intervalle de confiance à 95 % du winrate, sur au moins {} parties de voie : un counter mesuré sur peu de parties ne passe pas devant un counter bien mesuré.</p>",
-                "<p class=\"rf-lead\">Ranked by the lower bound of the 95% confidence interval of the win rate, over at least {} lane games: a counter measured on few games can't jump ahead of a well-measured one.</p>",
+                "<p>Classés par la borne basse de l'intervalle de confiance à 95 % du winrate, sur au moins {} parties de voie : un counter mesuré sur peu de parties ne passe pas devant un counter bien mesuré.</p>",
+                "<p>Ranked by the lower bound of the 95% confidence interval of the win rate, over at least {} lane games: a counter measured on few games can't jump ahead of a well-measured one.</p>",
                 int(MU_ROW_MIN)
             )
         ));
@@ -2066,6 +2135,7 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
                 ));
             }
         }
+        b.push_str("</section>");
     }
 
     // comment jouer contre : regles tirees des chiffres seulement, phase de voie (niveaux 1 a 10)
@@ -2105,21 +2175,32 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
         }
     }
     if !rules.is_empty() {
-        b.push_str(&format!("<h2>{}</h2>", ch_howto(name)));
-        b.push_str(&c_howto_intro(name, lane.g()));
-        b.push_str(&format!("<ul>{}</ul>", rules.iter().map(|r| format!("<li>{r}</li>")).collect::<String>()));
+        b.push_str(&format!(
+            "<section class=\"band\" style=\"--h:{}\"><div class=\"band-h\"><h2>{}</h2>{}</div><ul class=\"ct-u\">{}</ul></section>",
+            tone(s(&d["champ"])),
+            em(ch_howto(name)),
+            c_howto_intro(name, lane.g()),
+            rules.iter().map(|r| format!("<li>{r}</li>")).collect::<String>()
+        ));
     }
-    b.push_str(&format!("<h2>{}</h2>", ch_self(name)));
-    b.push_str(&c_self(key, name, role, f(&e["wr"]), f(&e["g"]), nc.first().copied()));
+    b.push_str(&format!(
+        "<section class=\"band wb tone-white\" style=\"--h:{}\"><div class=\"band-h\"><h2>{}</h2>{}</div>",
+        tone(s(&d["champ"])),
+        em(ch_self(name)),
+        c_self(key, name, role, f(&e["wr"]), f(&e["g"]), nc.first().copied())
+    ));
     let items: Vec<&(String, f64, f64, String)> = lane.items.iter().filter(|x| x.1 >= 100.0).take(8).collect();
     if !items.is_empty() {
-        let top = mx(&items.iter().map(|x| x.2 / x.1 * 100.0).collect::<Vec<_>>());
-        let rows: Vec<RkRow> = items
+        let li: String = items
             .iter()
-            .map(|x| RkRow { icons: icon("item", &x.3, 28, ""), name: esc(&x.0), sub: l!("{} parties", "{} games", int(x.1)), bar: Some(x.2 / x.1 * 100.0 / top), val: pct(x.2 / x.1 * 100.0), art: String::new() })
+            .map(|x| {
+                let w = x.2 / x.1 * 100.0;
+                format!("<li>{}<span><b>{}</b><small class=\"num\">{}</small></span><span class=\"num {}\">{}</span></li>", icon("item", &x.3, 48, ""), esc(&x.0), l!("{} parties", "{} games", int(x.1)), wr_class(w, x.1), pct(w))
+            })
             .collect();
-        b.push_str(&format!("<div class=\"rf-pair\" id=\"objets-contre\">{}</div>", super::hubs::rk(&ch_items(name), t("victoires de l'adversaire", "opponent win rate"), &rows, "")));
+        b.push_str(&format!("<div class=\"ct-i\" id=\"objets-contre\"><h3>{}<small>{}</small></h3><ul>{li}</ul></div>", ch_items(name), t("victoires de l'adversaire", "opponent win rate")));
     }
+    b.push_str("</section>");
 
     let mut next = vec![
         l!("<a href=\"/champion/{}\">Build {n} {rf} : runes et objets</a>", "<a href=\"/champion/{}\">{n} {rf} build: runes and items</a>", esc(key)),
@@ -2128,7 +2209,7 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
     for o in counters.iter().take(3) {
         next.push(l!("<a href=\"{}\">{} face à {n}, minute par minute</a>", "<a href=\"{}\">{} vs {n}, minute by minute</a>", mu_url(key, &o.key, role), esc(&o.name)));
     }
-    b.push_str(&links(&if crate::i18n::en() { format!("After the {n} counters") } else { format!("Après les counters {}", de(name)) }, &next));
+    b.push_str(&format!("<section class=\"band ct-n\" style=\"--h:312\">{}</section>", links(&if crate::i18n::en() { format!("After the {n} counters") } else { format!("Après les counters {}", de(name)) }, &next)));
 
     let mut m = Meta::new(format!("/champion/{key}/counters"), c_title(name, rft, &pn(&d["scope"]["patch"])), c_desc(name, role, e, &nc, window.as_ref()));
     m.image = format!("/api/splash/{key}");
@@ -2142,18 +2223,20 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
         "<nav class=\"rf-ctl\" aria-label=\"{}\"><a href=\"/champion/{k}\">{build}</a><a href=\"/champion/{k}/counters\" aria-current=\"page\">Counters</a><a href=\"/tierlist/ranked/{role}\">{tl}</a></nav>",
         t("Pages du champion", "Champion pages")
     );
-    let mut kp = vec![
-        (rf_ci(champ, 36), l!("{n} {}", "{n} {}", en_role(role)), l!("{} <small>de victoires</small>", "{} <small>win rate</small>", pct(f(&e["wr"])))),
-        (String::new(), l!("Tier {}", "Tier {}", en_role(role)), esc(s(&e["tier"]))),
-        (String::new(), t("Parties analysées", "Games analysed").into(), int(f(&e["g"]))),
-    ];
+    let kv = |v: String, l: String| format!("<li><b class=\"num\">{v}</b><span>{l}</span></li>");
+    let mut kp = format!(
+        "{}{}{}",
+        kv(format!("<span class=\"{}\">{}</span>", wr_class(f(&e["wr"]), f(&e["g"])), pct(f(&e["wr"]))), l!("victoires, {n} {}", "win rate, {n} {}", en_role(role))),
+        kv(tier_shield(s(&e["tier"]), true), l!("Tier {}", "Tier {}", en_role(role))),
+        kv(int(f(&e["g"])), t("Parties analysées", "Games analysed").into())
+    );
     if let Some(o) = nc.first() {
-        kp.push((rf_ci(&o.img, 36), t("Counter le plus sûr", "Safest counter").into(), format!("{} <small>{}</small>", esc(&o.name), pct(100.0 - o.wr))));
+        kp.push_str(&kv(format!("{} <small>{}</small>", esc(&o.name), pct(100.0 - o.wr)), t("Counter le plus sûr", "Safest counter").into()));
     }
     if let Some(w) = &window {
-        kp.push((String::new(), t("Fenêtre d'échange", "Trading window").into(), l!("niv. {} <small>{} des kills pour {n}</small>", "lvl {} <small>{} of kills for {n}</small>", esc(&w.0), pct(w.1))));
+        kp.push_str(&kv(l!("niv. {}", "lvl {}", esc(&w.0)), l!("Fenêtre d'échange, {} des kills pour {n}", "Trading window, {} of kills for {n}", pct(w.1))));
     }
-    m.tiles = rf_kpi(&kp);
+    m.tiles = format!("<ul class=\"mdx-k ct-k\">{kp}</ul>");
     let msc = if lane.scope.is_null() { &d["scope"] } else { &lane.scope };
     m.answer = jg(c_answer(name, role, &scope_in(msc), e, &nc, &counters, np.first().copied(), window.as_ref()), role);
     m.fresh = format!("{} {}", fresh_ranked(&d["scope"], f(&e["g"])), mu_scope(&lane.scope)).trim_end().to_string();
@@ -2165,12 +2248,13 @@ fn counters_page(d: &Value, lane: &Lane) -> Meta {
 
 // ---------------------------------------------------------------- page ARAM, Arena, Mayhem
 
-fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, ranked: Option<(f64, String, String)>, near: &[(String, String, f64)]) -> Meta {
+fn other_mode(d: &Value, mode: &str, modes: &[&str], path: String, pos: Option<(usize, usize)>, ranked: Option<(f64, String, String)>, near: &[(String, String, f64)]) -> Meta {
     let key = s(&d["key"]);
     let name = s(&d["name"]);
     let e = &d["entry"];
     let mf = mode_fr(mode);
     let n = esc(name);
+    let champ = s(&d["champ"]);
     let arena = mode == "arena";
     let core = arr(&d["items"]["core"]);
     let top: Vec<String> = core.iter().filter(|x| x["boots"] != true).take(3).map(|x| esc(s(&x["name"]))).collect();
@@ -2179,29 +2263,18 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
     let an = |x: &Value| esc(s(&x["name"]).trim_end_matches('.'));
     let aug3: Vec<String> = augs.iter().take(3).map(an).collect();
     let mut b = String::new();
-
+    let grid = |kind: &str, l: &[Value], wr: bool| tiles_grid(&l.iter().map(|x| tile(&icon(kind, &vid(&x["id"]), 64, ""), x, &an(x), wr)).collect::<Vec<_>>());
     if !augs.is_empty() {
-        let rows: Vec<String> = augs.iter().map(|x| format!("<tr>{}{}{}</tr>", name_th(&icon("aug", &vid(&x["id"]), 28, ""), &an(x)), rate_td(Some(f(&x["pick"])), 100.0, ""), games_td(f(&x["g"]), ""))).collect();
-        let tb = tbl(&mh_augs(name), &[("Augment", ""), h_pick(), (t("Parties", "Games"), " class=\"n\"")], &rows, "");
-        b.push_str(&panel("h2", "augments", &mh_augs(name), "", &tb, ""));
+        b.push_str(&sec("augments", &mh_augs(name), if arena { m_no_wr() } else { "" }, &grid("aug", augs, false)));
     }
     if !core.is_empty() {
         let wr = core.iter().any(|x| x.get("wr").is_some());
-        let (h_item, h_built, h_games) = ((t("Objet", "Item"), ""), (t("Construit", "Built"), " class=\"n\""), (t("Parties", "Games"), " class=\"n\""));
-        let head: Vec<(&str, &str)> = if wr { vec![h_item, h_built, h_wr(), h_games] } else { vec![h_item, h_built, h_games] };
-        let rows: Vec<String> = core
-            .iter()
-            .map(|x| {
-                let w = if wr { wr_td(f(&x["wr"]), f(&x["g"]), None) } else { String::new() };
-                format!("<tr>{}{}{w}{}</tr>", name_th(&icon("item", &vid(&x["id"]), 28, ""), &esc(s(&x["name"]))), rate_td(Some(f(&x["pick"])), 100.0, ""), games_td(f(&x["g"]), ""))
-            })
-            .collect();
         let best = core.iter().filter(|x| f(&x["g"]) >= 100.0 && x.get("wr").is_some()).max_by(|a, b| f(&a["wr"]).partial_cmp(&f(&b["wr"])).unwrap_or(std::cmp::Ordering::Equal));
-        let mut foot = best.map(|x| m_items_best(name, s(&x["name"]), f(&x["wr"]), f(&x["g"]))).unwrap_or_default();
+        let mut lead = best.map(|x| m_items_best(name, s(&x["name"]), f(&x["wr"]), f(&x["g"]))).unwrap_or_default();
         // l'objet le plus construit face a celui des trois premiers qui gagne le plus (ARAM, Mayhem : winrate permis)
         let top3: Vec<&Value> = core.iter().filter(|x| x["boots"] != true).take(3).collect();
         if let (true, Some(a), Some(w)) = (wr, top3.first(), top3.iter().max_by(|a, b| f(&a["wr"]).total_cmp(&f(&b["wr"])))) {
-            foot.push_str(&if s(&a["name"]) == s(&w["name"]) {
+            lead.push_str(&if s(&a["name"]) == s(&w["name"]) {
                 l!(
                     "<p>{} est à la fois l'objet le plus construit ({} des parties) et celui des trois premiers qui gagne le plus ({}).</p>",
                     "<p>{} is both the most built item ({} of games) and the top winner of the first three ({}).</p>",
@@ -2222,9 +2295,12 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
                 )
             });
         }
-        b.push_str(&panel("h2", "objets-mode", &mh_items(name, mf), "", &tbl(&mh_items(name, mf), &head, &rows, ""), &foot));
-    }
-    if arena {
+        if arena && augs.is_empty() {
+            lead.push_str(m_no_wr());
+        }
+        let x = sec("objets-mode", &mh_items(name, mf), &lead, &grid("item", core, wr));
+        b.push_str(&if augs.is_empty() { x } else { in_band(x, hue(champ, 14)) });
+    } else if arena && augs.is_empty() {
         b.push_str(m_no_wr());
     }
     // ARAM, Mayhem : taille de l'echantillon et marge du winrate (intervalle de Wilson a 95 %)
@@ -2238,9 +2314,24 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
         } else {
             l!("la fourchette contient 50 %, donc l'écart à une partie sur deux n'est pas encore tranché.", "the range includes 50%, so the gap from an even win rate isn't settled yet.")
         };
+        // la fourchette sur une regle, avec le trait des 50 % ; le texte dit la meme chose
+        let (a, z) = (lo.min(50.0) - 2.0, hi.max(50.0) + 2.0);
+        let x = |v: f64| (v - a) / (z - a) * 100.0;
+        let mark = |v: f64, c: &str, l: String| format!("<b class=\"num {c}\" style=\"--x:{:.1}%\">{l}</b>", x(v));
+        let ci = format!(
+            "<div class=\"a-panel cp-ci\" aria-hidden=\"true\"><div style=\"--lo:{:.1}%;--hi:{:.1}%;--mid:{:.1}%\"><i></i>{}{}{}{}</div></div>",
+            x(lo),
+            100.0 - x(hi),
+            x(50.0),
+            mark(lo, "lo", pct(lo)),
+            mark(hi, "hi", pct(hi)),
+            mark(f(&e["wr"]), &format!("v {}", wr_class(f(&e["wr"]), g)), pct(f(&e["wr"]))),
+            mark(50.0, "m", l!("50 %", "50%"))
+        );
         b.push_str(&l!(
-            "<h2>Winrate {} en {mf} : échantillon et marge</h2><p>{} de victoires sur {} parties. Avec cet échantillon, l'intervalle de confiance à 95 % va de {} à {} : {verdict}</p>",
-            "<h2>{} {mf} win rate: sample size and margin</h2><p>{} win rate over {} games. With this sample, the 95% confidence interval runs from {} to {}: {verdict}</p>",
+            "<section class=\"cp-s band cp-cis\" style=\"--h:{}\"><header class=\"cp-h\"><h2>Winrate {} en {mf}\u{a0}: <em>échantillon et marge</em></h2><div class=\"cp-lead\"><p>{} de victoires sur {} parties. Avec cet échantillon, l'intervalle de confiance à 95 % va de {} à {} : {verdict}</p></div></header>{ci}</section>",
+            "<section class=\"cp-s band cp-cis\" style=\"--h:{}\"><header class=\"cp-h\"><h2>{} {mf} win rate: <em>sample size and margin</em></h2><div class=\"cp-lead\"><p>{} win rate over {} games. With this sample, the 95% confidence interval runs from {} to {}: {verdict}</p></div></header>{ci}</section>",
+            hue(champ, -26),
             if crate::i18n::en() { n.clone() } else { de(name) },
             pct(f(&e["wr"])),
             int(g),
@@ -2248,10 +2339,11 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
             pct(hi)
         ));
     }
+    let mut end: Vec<String> = vec![];
     if let (Some((i, tot)), false) = (pos, arena) {
-        b.push_str(&format!("<h2>{}</h2>", mh_tier(name, mf)));
+        let mut x = format!("<h2>{}</h2>", mh_tier(name, mf));
         let what = l!("{} de victoires", "a {} win rate", pct(f(&e["wr"])));
-        b.push_str(&l!(
+        x.push_str(&l!(
             "<p>Tier {} et {}e sur {tot} champions dans la <a href=\"/tierlist/{mode}\">tier list {mf}</a>, avec {what}. {n} apparaît dans {} des parties du mode.</p>",
             "<p>Tier {} and #{} of {tot} champions in the <a href=\"/tierlist/{mode}\">{mf} tier list</a>, with {what}. {n} shows up in {} of games in this mode.</p>",
             esc(s(&e["tier"])),
@@ -2260,36 +2352,47 @@ fn other_mode(d: &Value, mode: &str, path: String, pos: Option<(usize, usize)>, 
         ));
         if !near.is_empty() {
             let li: Vec<String> = near.iter().map(|(w, c, x)| format!("{w} {} ({})", esc(c), pct(*x))).collect();
-            b.push_str(&l!("<p>Voisins au classement : {}.</p>", "<p>Neighbours in the ranking: {}.</p>", li.join(t(" ; ", "; "))));
+            x.push_str(&l!("<p>Voisins au classement : {}.</p>", "<p>Neighbours in the ranking: {}.</p>", li.join(t(" ; ", "; "))));
         }
+        end.push(x);
     }
     if let Some((_, _, roles)) = &ranked {
-        b.push_str(&l!("<h2>{}</h2><p>En classé, {n} se joue {roles}.{}</p>", "<h2>{}</h2><p>In ranked, {n} is played {roles}.{}</p>", mh_ranked(name), item_swap(core, arr(&d["rankedCore"]), mf)));
+        end.push(l!("<h2>{}</h2><p>En classé, {n} se joue {roles}.{}</p>", "<h2>{}</h2><p>In ranked, {n} is played {roles}.{}</p>", mh_ranked(name), item_swap(core, arr(&d["rankedCore"]), mf)));
     }
-    if crate::i18n::en() {
-        b.push_str(&links(
+    end.push(if crate::i18n::en() {
+        links(
             &format!("After the {n} {mf} build"),
             &[format!("<a href=\"/champion/{}\">{n} ranked build, runes included</a>", esc(key)), format!("<a href=\"/tierlist/{mode}\">All champions in {mf}</a>")],
-        ));
+        )
     } else {
-        b.push_str(&links(
+        links(
             &format!("Après le build {mf} {}", de(name)),
             &[format!("<a href=\"/champion/{}\">Build classé {}, runes comprises</a>", esc(key), de(name)), format!("<a href=\"/tierlist/{mode}\">Tous les champions en {mf}</a>")],
-        ));
-    }
+        )
+    });
+    b.push_str(&ends(&end));
 
     let names: Vec<String> = core.iter().filter(|x| x["boots"] != true).take(1).map(|x| s(&x["name"]).to_string()).collect();
     let mut m = Meta::new(path, m_title(name, mode, mf), m_desc(name, mode, mf, e, &names));
     m.image = format!("/api/splash/{key}");
     m.h1 = m_h1(name, mf);
-    m.pic = head_pic(s(&d["champ"]));
-    m.aside = head_splash(s(&d["champ"]));
-    m.tiles = if arena {
-        tiles(&[(t("Présence", "Presence"), pct(f(&e["pr"])), ""), (t("Parties", "Games"), int(f(&e["g"])), "")])
+    m.bn_name = champ.to_string();
+    m.pic = name.to_string();
+    m.bn_pills = champ_controls(key, mode, modes, "", "");
+    let games = (big("", int(f(&e["g"]))), t("parties", "games"));
+    if arena {
+        // deux chiffres seulement (pas de winrate en Arena, regle de Riot) : dans le bandeau, pas dans une bande a moitie vide
+        m.bn_sub = format!("<ul class=\"cp-f\"><li>{}<small>{}</small></li><li>{}<small>{}</small></li></ul>", big("", pct(f(&e["pr"]))), t("présence", "presence"), games.0, games.1);
     } else {
-        m.badge = tier_badge(s(&e["tier"]));
-        tiles(&[(t("Winrate", "Win rate"), pct(f(&e["wr"])), wr_class(f(&e["wr"]), f(&e["g"]))), (t("Pickrate", "Pick rate"), pct(f(&e["pr"])), ""), (t("Parties", "Games"), int(f(&e["g"])), "")])
-    };
+        let mut l = vec![(super::tier_shield(s(&e["tier"]), true), t("niveau", "tier"))];
+        if let Some((i, tot)) = pos {
+            l.push((big("", format!("{}<i>\u{a0}/\u{a0}{tot}</i>", i + 1)), t("rang", "rank")));
+        }
+        l.push((big(wr_class(f(&e["wr"]), f(&e["g"])), pct(f(&e["wr"]))), t("winrate", "win rate")));
+        l.push((big("", pct(f(&e["pr"]))), t("pickrate", "pick rate")));
+        l.push(games);
+        m.tiles = kpis(super::tone(champ), &l);
+    }
     m.answer = m_answer(name, mode, mf, e, &top, &aug3, if arena { None } else { pos }, ranked.as_ref().map(|(w, r, _)| (*w, r.as_str())));
     m.fresh = fresh_line(s(&d["patch"]), f(&e["g"]));
     m.crumbs = vec![(l!("Tier list {mf}", "{mf} tier list"), format!("/tierlist/{mode}")), (l!("{name} en {mf}", "{name} in {mf}"), m.path.clone())];
@@ -2324,15 +2427,13 @@ fn mode_page(app: &App, key: &str, mode: &str) -> Option<Meta> {
                 .collect()
         })
         .unwrap_or_default();
-    let mut m = other_mode(&d, mode, format!("/champion/{ck}/{mode}"), pos, ranked, if mode == "arena" { &[] } else { &near });
-    // barre de controles (avant le compte des mots : son bouton y etait deja, rendu par live_button)
     let modes: Vec<&str> = ["aram", "arena", "mayhem"].into_iter().filter(|x| *x == mode || mode_entry(app, x, &ck).is_some()).collect();
-    m.body = format!("{}{}", champ_controls(&ck, mode, &modes, &[], &m.body), m.body);
+    let mut m = other_mode(&d, mode, &modes, format!("/champion/{ck}/{mode}"), pos, ranked, if mode == "arena" { &[] } else { &near });
     let sc = app.tier.scope();
     let cur_ok = tl["patch"] == current_patch(app);
     // ARAM : sans leur bloc FAQ ces pages passent sous 300 mots, mais leur demande est mesuree (« jinx aram », releve
     // du 16/12/2026) : le compte des mots ne vaut que pour Arena et Mayhem.
-    let enough = f(&d["entry"]["g"]) >= ARAM_MIN && (mode == "aram" || prose_words(&m) >= 300);
+    let enough = f(&d["entry"]["g"]) >= ARAM_MIN && (mode == "aram" || prose_words(&m) >= PROSE_MIN);
     let arena_ok = mode != "arena" || (sc["legacy"] != true && tl["patch"] == sc["patch"]);
     m.index = cur_ok && enough && arena_ok;
     m.updated = stamp(app);
@@ -2341,7 +2442,9 @@ fn mode_page(app: &App, key: &str, mode: &str) -> Option<Meta> {
 
 // ---------------------------------------------------------------- routes
 
-pub async fn champion(State(app): St, h: HeaderMap, Path(p): Path<Vec<(String, String)>>) -> Response {
+/// ?patch= et ?rank=tous : la meme fiche recalculee pour un patch ou tous les rangs (demandee par le script, app.js
+/// championPage) ; l'adresse canonique reste celle de la fiche
+pub async fn champion(State(app): St, h: HeaderMap, Path(p): Path<Vec<(String, String)>>, axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>) -> Response {
     let get = |k: &str| p.iter().find(|x| x.0 == k).map(|x| x.1.clone());
     let key = get("key").unwrap_or_default();
     if get("mode").as_deref() == Some("counters") {
@@ -2355,7 +2458,9 @@ pub async fn champion(State(app): St, h: HeaderMap, Path(p): Path<Vec<(String, S
         };
     }
     let role = get("role").filter(|r| ROLES.iter().any(|x| x.0 == r));
-    let Some(d) = app.tier.champion(&key, mode, role.as_deref(), &app.dd) else {
+    let (patch, rank) = (q.get("patch").map(|x| x.as_str()), q.get("rank").map(|x| x.as_str()));
+    // vue sans assez de parties a un poste : pas de fiche
+    let Some(d) = app.tier.champion_at(&key, mode, role.as_deref(), patch, rank, &app.dd).filter(|d| (patch.is_none() && rank.is_none()) || !d["entry"].is_null()) else {
         return not_found(&app, &h);
     };
     let ck = s(&d["key"]).to_string();
@@ -2366,7 +2471,7 @@ pub async fn champion(State(app): St, h: HeaderMap, Path(p): Path<Vec<(String, S
         Some(r) if main_role(r) => (format!("/champion/{ck}"), true),
         Some(r) => (format!("/champion/{ck}/ranked/{r}"), false),
     };
-    let mut cx = ctx(&app, &ck, s(&d["entry"]["role"]));
+    let mut cx = ctx(&app, &ck, s(&d["entry"]["role"]), patch, rank);
     cx.abil = app.dd.abilities(s(&d["champ"])).await;
     let mut m = ranked(&d, &cx, path, main);
     m.updated = stamp(&app);
@@ -2393,7 +2498,7 @@ pub(crate) mod tests {
 
     fn champ(name: &str, role: &str, wr: f64, pick: f64) -> Value {
         serde_json::json!({
-            "key": name.replace(['\'', ' '], ""), "name": name, "patch": "16.24", "scope": { "patch": "16.24", "band": "emerald_plus" }, "g": 6300,
+            "key": name.replace(['\'', ' '], ""), "champ": name.replace(['\'', ' '], ""), "name": name, "patch": "16.24", "scope": { "patch": "16.24", "band": "emerald_plus" }, "g": 6300,
             "n": { "detail": 6300, "skills": 6100, "start": 4900, "lvl": 4800, "paths": 2100 },
             "entry": { "role": role, "tier": "S", "wr": wr, "pr": 9.4, "br": 4.0, "g": 66813, "dwr": 0.7 },
             "roles": [{ "role": role, "tier": "S", "wr": wr, "pr": 9.4 }, { "role": "TOP", "tier": "C", "wr": 47.1, "pr": 0.3 }],
@@ -2465,15 +2570,15 @@ pub(crate) mod tests {
 
     #[test]
     fn build_page() {
-        let cx = Ctx { lane: lane_fx(), ranks: vec![("fer-bronze", 48.0, 900.0), ("argent", 49.0, 900.0), ("or", 50.0, 900.0), ("diamant", 52.0, 900.0), ("master", 53.0, 700.0)], aram: Some((52.3, 345.0)), arena: Some((4.1, 1001.0)), otp: Value::Null, otp_players: vec![], otp_games: vec![], n_otp: 0.0, n_videos: 0, champ_id: String::new(), abil: vec![], rank_role: None, trees: vec![], rune_names: vec![], trend: vec![] };
+        let cx = Ctx { lane: lane_fx(), ranks: vec![("fer-bronze", 48.0, 900.0), ("argent", 49.0, 900.0), ("or", 50.0, 900.0), ("diamant", 52.0, 900.0), ("master", 53.0, 700.0)], aram: Some((52.3, 345.0)), arena: Some((4.1, 1001.0)), otp: Value::Null, otp_players: vec![], otp_games: vec![], n_otp: 0.0, n_videos: 0, champ_id: String::new(), abil: vec![], rank_role: None, trees: vec![], rune_names: vec![], trend: vec![], champ_num: 0, def_patch: String::new() };
         let m = ranked(&champ("Ahri", "MIDDLE", 50.6, 87.0), &cx, "/champion/Ahri".into(), true);
         check(&m);
         assert!(m.index && m.answer.starts_with("Avec 50,6 % de victoires"));
         // le chiffre de rune dit de combien de parties il vient, et n'est pas repete trois fois
         assert!(m.answer.contains("des 6\u{202f}300 parties dont nous avons le détail des runes"), "{}", m.answer);
-        assert!(main_html(&m).matches("87,0 %").count() <= 2);
+        assert!(main_html(&m).matches("87,0\u{a0}%").count() <= 2);
         assert!(m.body.contains("/matchup/ahri-vs-c0/mid") && m.body.contains("/champion/Ahri/counters"));
-        assert!(m.body.contains("Comment jouer Ahri en mid"));
+        assert!(m.body.contains("Comment jouer Ahri <em>en mid</em>"));
         // la phrase d'ouverture suit les chiffres
         let m2 = ranked(&champ("Zed", "MIDDLE", 53.0, 60.0), &cx, "/champion/Zed".into(), true);
         assert!(m2.answer.starts_with("Zed gagne") && m2.answer.contains("deux runes"));
@@ -2492,7 +2597,7 @@ pub(crate) mod tests {
         let m = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &fx);
         check(&m);
         assert!(!m.answer.contains("Champ0") && !m.desc.contains("Champ0"), "{}", m.answer);
-        assert!(m.answer.contains("Champ") && m.body.contains("Comment jouer contre Ahri"), "{}", m.answer);
+        assert!(m.answer.contains("Champ") && m.body.contains("Comment jouer contre <em>Ahri</em>"), "{}", m.answer);
         assert!(m.title.starts_with("Counter Ahri Mid") && m.desc.starts_with("Meilleurs counters d'Ahri"), "{} / {}", m.title, m.desc);
         // aucun counter au seuil : le plus solide est cite avec ses parties, sans superlatif
         let mut small = lane_fx();
@@ -2503,7 +2608,7 @@ pub(crate) mod tests {
 
     #[test]
     fn aucun_pronom_genre() {
-        let cx = Ctx { lane: lane_fx(), ranks: vec![("fer-bronze", 48.0, 900.0), ("argent", 49.0, 900.0), ("or", 50.0, 900.0), ("diamant", 54.0, 900.0), ("master", 55.0, 700.0)], aram: Some((52.3, 345.0)), arena: Some((4.1, 1001.0)), otp: Value::Null, otp_players: vec![], otp_games: vec![], n_otp: 0.0, n_videos: 0, champ_id: String::new(), abil: vec![], rank_role: None, trees: vec![], rune_names: vec![], trend: vec![] };
+        let cx = Ctx { lane: lane_fx(), ranks: vec![("fer-bronze", 48.0, 900.0), ("argent", 49.0, 900.0), ("or", 50.0, 900.0), ("diamant", 54.0, 900.0), ("master", 55.0, 700.0)], aram: Some((52.3, 345.0)), arena: Some((4.1, 1001.0)), otp: Value::Null, otp_players: vec![], otp_games: vec![], n_otp: 0.0, n_videos: 0, champ_id: String::new(), abil: vec![], rank_role: None, trees: vec![], rune_names: vec![], trend: vec![], champ_num: 0, def_patch: String::new() };
         let roles = [("Ahri", "MIDDLE"), ("Jinx", "BOTTOM"), ("Camille", "TOP"), ("Caitlyn", "BOTTOM"), ("Kai'Sa", "BOTTOM"), ("Leona", "UTILITY"), ("Yasuo", "MIDDLE"), ("Lee Sin", "JUNGLE"), ("Garen", "TOP"), ("Thresh", "UTILITY")];
         for (i, (name, role)) in roles.iter().enumerate() {
             let wr = 46.0 + i as f64; // ouvertures et tournures differentes selon le winrate
@@ -2512,7 +2617,7 @@ pub(crate) mod tests {
             let mut d = champ(name, role, wr, 90.0);
             d["entry"] = serde_json::json!({ "tier": "S", "wr": wr + 3.0, "g": 425, "pr": 13.0 });
             for mode in ["aram", "arena"] {
-                no_gender(&text(&other_mode(&d, mode, format!("/champion/{name}/{mode}"), Some((3, 120)), Some((wr, role.to_string(), "au top".into())), &[])));
+                no_gender(&text(&other_mode(&d, mode, &["aram", "arena"], format!("/champion/{name}/{mode}"), Some((3, 120)), Some((wr, role.to_string(), "au top".into())), &[])));
             }
         }
     }
@@ -2522,16 +2627,16 @@ pub(crate) mod tests {
         let mut d = champ("Jinx", "BOTTOM", 52.0, 90.0);
         d["entry"] = serde_json::json!({ "tier": "S", "wr": 54.1, "g": 425, "pr": 13.0 });
         d["items"]["core"] = serde_json::json!((0..10).map(|i| serde_json::json!({ "name": format!("Objet numéro {i}"), "pick": 60.0 - i as f64 * 5.0, "wr": 50.0 + i as f64 * 0.4, "g": 250 - i * 20, "boots": i == 0 })).collect::<Vec<_>>());
-        let m = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "en bot (tier S, 51,0 % de victoires)".into())), &[]);
+        let m = other_mode(&d, "aram", &["aram", "arena"], "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "en bot (tier S, 51,0 % de victoires)".into())), &[]);
         check(&m);
         assert!(m.answer.contains("3,1 points de plus"), "{}", m.answer);
         // bottes hors de la meta et de la reponse
         assert!(!m.desc.contains("numéro 0") && m.desc.contains("numéro 1"), "{}", m.desc);
         // Arena : taux de selection seulement
-        let a = other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]);
+        let a = other_mode(&d, "arena", &["aram", "arena"], "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]);
         assert!(!main_html(&a).contains("place moyenne") && !main_html(&a).contains("premières places"));
         let low = { let mut x = d.clone(); x["entry"]["wr"] = serde_json::json!(48.0); x };
-        assert!(other_mode(&low, "aram", "/x".into(), Some((3, 120)), None, &[]).answer.contains("d'ARAM"));
+        assert!(other_mode(&low, "aram", &["aram", "arena"], "/x".into(), Some((3, 120)), None, &[]).answer.contains("d'ARAM"));
     }
 
     /// pages en anglais : aucun reste de francais dans le texte visible (les noms des donnees de test sont francais)
@@ -2551,7 +2656,7 @@ pub(crate) mod tests {
             let m = ranked(&champ("Ahri", "MIDDLE", 50.6, 87.0), &cx, "/champion/Ahri".into(), true);
             check(&m);
             assert!(m.answer.starts_with("At a 50.6% win rate") && m.title.starts_with("Ahri Mid build"), "{} | {}", m.answer, m.title);
-            assert!(m.body.contains("Iron and Bronze") && m.body.contains("aria-label=\"Game mode\""));
+            assert!(m.body.contains("Iron and Bronze") && main_html(&m).contains("aria-label=\"Game mode\""));
             fr(&m);
             fr(&ranked(&champ("Lee Sin", "JUNGLE", 47.0, 90.0), &cx, "/champion/LeeSin".into(), true));
             let c = counters_page(&champ("Ahri", "MIDDLE", 50.6, 87.0), &lane_fx());
@@ -2560,10 +2665,10 @@ pub(crate) mod tests {
             fr(&c);
             let mut d = champ("Jinx", "BOTTOM", 52.0, 90.0);
             d["entry"] = serde_json::json!({ "tier": "S", "wr": 54.1, "g": 425, "pr": 13.0 });
-            let a = other_mode(&d, "aram", "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "in bot lane".into())), &[]);
+            let a = other_mode(&d, "aram", &["aram", "arena"], "/champion/Jinx/aram".into(), Some((3, 120)), Some((51.0, "BOTTOM".into(), "in bot lane".into())), &[]);
             assert!(a.answer.contains("3.1 points higher"), "{}", a.answer);
             fr(&a);
-            fr(&other_mode(&d, "arena", "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]));
+            fr(&other_mode(&d, "arena", &["aram", "arena"], "/champion/Jinx/arena".into(), Some((3, 120)), None, &[]));
         });
         // le francais ne bouge pas hors de la portee anglaise
         assert!(points(2.1) == "2,1 points" && band("1-2") == "1 et 2");
@@ -2577,6 +2682,14 @@ pub(crate) mod tests {
         assert!(item_swap(&x, &x, "ARAM").contains("les mêmes") && item_swap(&x[..4], &y, "ARAM").is_empty());
         assert_eq!(mu_url("Zed", "Ahri", "MIDDLE"), "/matchup/ahri-vs-zed/mid");
         assert_eq!(mu_url("Ahri", "Zed", "BOTTOM"), "/matchup/ahri-vs-zed/adc");
+        // tuiles : jamais une case seule sur la derniere rangee ; jour sans l'annee
+        let cols = |n: usize| tiles_grid(&vec![String::from("<li></li>"); n]).split("--n:").nth(1).unwrap()[..1].to_string();
+        assert_eq!([3, 5, 6, 8, 9, 10].map(cols), ["3", "5", "3", "4", "3", "5"]);
+        assert_eq!(day(1797089616), "12 décembre");
+        // filtre de patch : la vue par defaut n'a pas de valeur, la vue affichee est choisie, tous rangs coche
+        let sc = serde_json::json!({ "band": "all", "patch": "16.23", "patches": [{ "patch": "16.24" }, { "patch": "16.23" }] });
+        let fl = filters(&sc, "16.24");
+        assert!(fl.contains("<option value=\"\">Patch 26.24</option><option value=\"16.23\" selected>Patch 26.23</option>") && fl.contains("data-v=\"tous\" aria-pressed=\"true\""), "{fl}");
         assert_eq!(band("1-2"), "1 et 2");
         assert_eq!(band("14-18"), "14 à 18");
         assert_eq!((gold(-0.3), gold(12.4), pieces(1.0), pieces(-70.0)), ("0".into(), "+12".into(), "1 pièce d'or".into(), "70 pièces d'or".into()));

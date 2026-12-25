@@ -220,6 +220,16 @@ fn verdict(ls: &[Line]) -> &'static str {
     }
 }
 
+/// sens des lignes anglaises deja gardees d'un objet (« Ability Haste: 15 → 20 »)
+pub fn sense(en: &[String]) -> &'static str {
+    let ls: Vec<Line> = en
+        .iter()
+        .filter_map(|l| l.split_once(" → "))
+        .filter_map(|(a, after)| a.rsplit_once(": ").map(|(label, before)| Line { label: label.into(), before: before.into(), after: after.into(), ..Default::default() }))
+        .collect();
+    verdict(&ls)
+}
+
 // ---------------------------------------------------------------- texte court d'une ligne
 
 /// coupe a `n` caracteres au plus, sur une fin de mot
@@ -418,6 +428,7 @@ mod tests {
         assert_eq!(p.champs[0].1.len(), 2);
         assert_eq!(verdict(&p.champs[0].1), "adjust");
         assert_eq!(verdict(&p.champs[1].1), "nerf");
+        assert_eq!((sense(&["Ability Haste: 15 → 20".into()]), sense(&["Cost: 850g → 950g".into()]), sense(&[])), ("buff", "nerf", "adjust"));
         assert_eq!(line_text(&p.champs[1].1[0], true), "R · Cooldown: 130 / 110 / 90 → 130 / 120 / 110 seconds");
         assert_eq!(p.items[0].0, "Iceborn Gauntlet");
         assert_eq!(short("13 - 30 (+30% bonus AD)", "13 - 30 (+25% bonus AD)"), ("+30% bonus AD".to_string(), "+25% bonus AD".to_string()));

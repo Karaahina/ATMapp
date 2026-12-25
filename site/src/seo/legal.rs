@@ -412,25 +412,40 @@ fn legal_links() -> &'static str {
     )
 }
 
-/// bandeau des pages fixes (refonte-pages.css .rf-hero) : chaque H2 recoit une ancre et le sommaire, en puces,
-/// va dans le bandeau sous la reponse courte ; meme gabarit pour les cinq pages
+/// pages fixes : chaque H2 ouvre une section (titre a gauche, texte a droite, r-patch-players.css .tx-s) et recoit une
+/// ancre ; le sommaire va dans le bandeau sous la reponse courte ; meme gabarit pour les cinq pages
 fn hero(m: &mut Meta) {
     let (mut out, mut toc, mut rest, mut i) = (String::new(), String::new(), m.body.as_str(), 0);
     while let Some(a) = rest.find("<h2>") {
         let Some(b) = rest[a..].find("</h2>").map(|x| a + x) else { break };
         i += 1;
         let title = &rest[a + 4..b];
-        out.push_str(&format!("{}<h2 id=\"s{i}\">{title}</h2>", &rest[..a]));
+        // texte de la section precedente (ou d'avant le premier titre), puis l'ouverture de celle-ci
+        out.push_str(&rest[..a]);
+        if i > 1 {
+            out.push_str("</div></section>");
+        }
+        out.push_str(&format!("<section class=\"tx-s\"><h2 id=\"s{i}\">{title}</h2><div>"));
         toc.push_str(&format!("<li><a href=\"#s{i}\">{title}</a></li>"));
         rest = &rest[b + 5..];
     }
     out.push_str(rest);
+    if i > 0 {
+        out.push_str("</div></section>");
+    }
     m.body = out;
     if !toc.is_empty() {
         m.aside = format!("<ul class=\"rf-toc\" aria-label=\"{}\">{toc}</ul>", t("Sommaire", "Contents"));
     }
     m.hero = true;
-    m.amb = rf_splash("Ryze");
+    // une image par page : le savant, la gardienne des vents, le juge, le bouclier, l'archiviste
+    m.amb = rf_splash(match m.path.as_str() {
+        "/a-propos" => "Heimerdinger",
+        "/contact" => "Janna",
+        "/conditions" => "Nasus",
+        "/confidentialite" => "Braum",
+        _ => "Ryze",
+    });
 }
 
 pub async fn legal(State(app): St, h: HeaderMap, uri: axum::http::Uri) -> Response {
@@ -508,7 +523,7 @@ pub async fn about(State(app): St, h: HeaderMap) -> Response {
     }
     kp.push((String::new(), crate::i18n::t("Serveurs principaux", "Main servers").into(), "NA, VN, KR, EUW".into()));
     kp.push((String::new(), crate::i18n::t("Page de matchup", "Matchup page").into(), l!("dès {} parties", "from {} games", int(super::matchup::MU_MIN))));
-    m.tiles = rf_kpi(&kp);
+    m.tiles = super::hubs::facts(&kp);
     render(&app, &h, m)
 }
 
@@ -545,7 +560,7 @@ mod tests {
         let mut m = Meta::new("/contact", "T", "D");
         m.body = "<h2>Un</h2><p>a</p><h2>Deux</h2><p>b</p>".into();
         hero(&mut m);
-        assert_eq!(m.body, "<h2 id=\"s1\">Un</h2><p>a</p><h2 id=\"s2\">Deux</h2><p>b</p>");
+        assert_eq!(m.body, "<section class=\"tx-s\"><h2 id=\"s1\">Un</h2><div><p>a</p></div></section><section class=\"tx-s\"><h2 id=\"s2\">Deux</h2><div><p>b</p></div></section>");
         assert!(m.hero && m.aside.contains("<a href=\"#s1\">Un</a>") && m.aside.contains("<a href=\"#s2\">Deux</a>"));
     }
     #[test]

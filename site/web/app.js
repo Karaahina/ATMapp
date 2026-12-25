@@ -37,7 +37,7 @@ const nf = (n, d = 0) => (n == null ? '–' : Number(n).toLocaleString(LOC, { mi
 // anglais : possessif (« Ahri's », « Varus' ») ; la phrase appelante place le mot avant le nom (TX)
 const de = (n) => (EN ? (/s$/i.test(String(n)) ? `${n}'` : `${n}'s`) : /^[AEIOUÉÈ]/.test(String(n)) ? `d'${n}` : `de ${n}`);
 // pourcentage : « 51,1 % » en francais, « 51.1% » en anglais
-const PC = TX(' %', '%');
+const PC = TX('\u00a0%', '%');
 const sg = (n, d = 0) => (n == null ? '–' : (n > 0 ? '+' : n < 0 ? '−' : '') + nf(Math.abs(n), d));
 const tone = (n) => (n == null ? '' : n > 0 ? 'win-t' : n < 0 ? 'loss-t' : '');
 const img = (kind, id) => (id ? `/api/img/${kind}/${encodeURIComponent(id)}.png` : '');
@@ -94,6 +94,14 @@ function readId(form) {
   form.id.setCustomValidity('');
   return v;
 }
+// recherche envoyee (accueil, barre du haut) : Riot ID complet -> profil ; sinon la premiere suggestion (champion, equipe
+// pro, joueur). Le message « Pseudo#TAG » ne sort que si rien ne correspond.
+async function searchGo(form) {
+  const v = form.id.value.trim();
+  if (v && !v.includes('#') && await form.id.__first(v)) return;
+  const id = readId(form);
+  if (id) { setRegion(form.region.value); form.id.value = ''; form.id.blur(); go(`/p/${region}/${idPath(id)}`); }
+}
 
 // ---------------------------------------------------------------- profils consultes recemment (sur ce navigateur)
 const RECENT_KEY = 'atm-recent';
@@ -115,7 +123,7 @@ function attachSuggest(input, pick) {
   box.__input = input;
   box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox');
   document.body.appendChild(box);
-  let items = [], active = -1, timer = 0, ctl = null, title = '';
+  let items = [], active = -1, timer = 0, ctl = null, title = '', shown = '';
   const place = () => { const r = (input.form || input).getBoundingClientRect(); box.style.left = r.left + 'px'; box.style.top = r.bottom + 6 + 'px'; box.style.width = Math.max(300, r.width) + 'px'; };
   const regionNow = () => (input.form && input.form.region ? input.form.region.value : region);
   const draw = () => {
@@ -141,11 +149,22 @@ function attachSuggest(input, pick) {
       const r = await fetch(`/api/search?region=${regionNow()}&q=${encodeURIComponent(q)}`, { signal: ctl.signal });
       items = r.ok ? await r.json() : []; title = ''; active = -1;
       if (input.dataset.global && typeof globalExtras === 'function') items = globalExtras(q).concat(items);
+      shown = q;
       if (input.value.trim() === q) draw();
     } catch (e) { /* frappe suivante */ }
   };
+  // ouvre la premiere suggestion de `q` (deja affichee, sinon demandee) ; faux s'il n'y en a pas
+  input.__first = async (q) => {
+    clearTimeout(timer);
+    if (typeof ddNames === 'function') await ddNames();
+    if (shown !== q) await fetchList(q);
+    if (shown !== q || !items.length) return false;
+    choose(items[0]);
+    return true;
+  };
   input.addEventListener('input', () => {
     const q = input.value.trim();
+    input.setCustomValidity(''); // sinon le navigateur bloque tout nouvel envoi apres un premier message
     clearTimeout(timer);
     if (!q) { showRecent(); return; }
     if (q.length < 2) { box.hidden = true; return; }
@@ -165,28 +184,13 @@ function attachSuggest(input, pick) {
   });
   const choose = (p) => {
     box.hidden = true;
+    input.blur(); // telephone : la barre du haut reprend sa place
     if (p.kind === 'champ') { input.value = ''; go(`/champion/${encodeURIComponent(p.id)}/ranked`); return; }
     if (p.kind === 'pro') { input.value = ''; go(`/pros/${p.league}`); return; }
     input.value = `${p.name}#${p.tag}`; pick(p, p.region || regionNow());
   };
   addEventListener('resize', () => { if (!box.hidden) place(); });
   addEventListener('scroll', () => { if (!box.hidden) place(); }, { passive: true });
-}
-
-/** Banniere : splash art d'un skin au hasard du champion, qui apparait en fondu. */
-async function banner(el, champ) {
-  if (!el || !champ) return;
-  el.classList.add('banner');
-  try {
-    const r = await fetch(`/api/splash/${encodeURIComponent(champ)}?random=1`);
-    if (!r.ok || !el.isConnected) return;
-    const url = URL.createObjectURL(await r.blob());
-    const name = decodeURIComponent(r.headers.get('x-skin') || '');
-    const img = new Image();
-    img.className = 'bg'; img.alt = '';
-    img.onload = () => { el.prepend(img); requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('in'))); if (name) el.insertAdjacentHTML('beforeend', `<span class="skin">${esc(name)}</span>`); };
-    img.src = url;
-  } catch (e) { /* pas de banniere : le degrade reste */ }
 }
 
 // Numero de la page affichee : une reponse qui arrive apres un changement de page est ignoree
@@ -240,7 +244,7 @@ function loading(title, line) {
 }
 // Erreur : meme cadre, une phrase qui dit ce qui a echoue, un bouton pour reessayer
 function problem(title, msg, back = true) {
-  view.innerHTML = `<section class="a-panel a-msg" role="alert"><header class="a-panel-h"><h2 class="a-panel-t">${esc(title)}</h2></header><div class="a-panel-b"><p>${esc(msg)}</p>${back ? `<p><button class="a-btn" type="button" data-retry>${TX('Réessayer', 'Try again')}</button> <a class="a-btn text" href="/search">${TX('Faire une autre recherche', 'Search again')}</a></p>` : ''}</div></section>`;
+  view.innerHTML = `<article class="a-page">${hx('Amumu', 'tool', `<h1 tabindex="-1">${esc(title)}</h1><div class="answer" role="alert"><p>${esc(msg)}</p></div>${back ? `<p class="pn-go"><button class="a-btn primary" type="button" data-retry>${TX('Réessayer', 'Try again')}</button> <a class="a-btn" href="/search">${TX('Faire une autre recherche', 'Search again')}</a></p>` : ''}`)}</article>`;
   const r = view.querySelector('[data-retry]');
   if (r) r.addEventListener('click', () => route());
 }
@@ -258,6 +262,13 @@ const SC_T = (document.documentElement.dataset.sc || '').split(' ').filter(Boole
 const scClass = (s) => (SC_T.length && s != null ? 'a-sc' + SC_T.filter((x) => s >= x).length : '');
 // anneau de note : arc proportionnel a la note, couleur de l'echelle
 const scoreRing = (s, cls = '') => `<span class="a-score ${scClass(s)} ${cls}" style="--p:${s}" aria-label="${TX(`Note ${s} sur 100`, `Score ${s} out of 100`)}"><b>${s}</b></span>`;
+
+// ---------------------------------------------------------------- teinte et bandeau (jumeaux de tone() et hx(), seo/mod.rs ; DESIGN.md)
+// teinte OKLCH d'un champion (/api/dd champs[id].h) ; a poser en style="--h:NNN". Noms pas encore charges : violet du logo.
+const toneOf = (id) => { try { const c = DDN && DDN.champs[id]; return c && c.h != null ? c.h : 290; } catch (e) { return 290; } };
+const ROLE_TONE = { TOP: 42, JUNGLE: 142, MIDDLE: 292, BOTTOM: 245, UTILITY: 345 };
+// bandeau (jumeau de seo/mod.rs hx) ; une page de liste (cls vide) garde la teinte du site, pas celle du champion
+const hx = (id, cls, inner) => `<header class="hx${cls ? ' ' + cls : ''}" style="--h:${cls ? toneOf(id) : 312}"><img class="hx-i" src="/api/splash/${encodeURIComponent(id)}" width="1215" height="717" alt="" fetchpriority="high"><div class="hx-in">${inner}</div></header>`;
 
 // ---------------------------------------------------------------- menus deroulants a icones (rang, serveur)
 // Le <select> natif reste dans la page (formulaires, sans script, lecteurs d'ecran) ; le script pose devant un
@@ -333,22 +344,15 @@ new MutationObserver(() => ddScan(document)).observe(document.documentElement, {
 // ---------------------------------------------------------------- accueil
 function home() {
   document.body.classList.add('home');
-  const ex = status.demo ? `<p class="examples">${TX('Mode démo, essaie : ', 'Demo mode, try: ')}${['Wardless#EUW', 'Faker du 93#EUW', 'Pingu Flash#EUW'].map((x) => `<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</p>` : '';
-  view.innerHTML = `<section class="hero">
-    <h1 class="logo-h"><img src="/logo-full.png" alt="ATMapp"></h1>
-    <form class="big-search" id="homeSearch" autocomplete="off">
-      <select name="region" aria-label="${TX('Serveur', 'Server')}">${regionOptions()}</select>
-      <input name="id" placeholder="${TX('Rechercher un joueur : Pseudo#TAG', 'Search a player: Name#TAG')}" aria-label="Riot ID" autofocus>
-      <button type="submit">${TX('Rechercher', 'Search')}</button>
-    </form>${ex}</section>
-    <section class="widgets"><div class="widget" id="wRanked"></div><div class="widget" id="wArena"></div></section>`;
-  const f = $('#homeSearch');
-  attachSuggest(f.id, (p, reg) => { setRegion(reg); go(`/p/${reg}/${idPath(p.name + '#' + p.tag)}`); });
+  const ex = status.demo ? `<p class="fresh">${TX('Mode démo, essaie : ', 'Demo mode, try: ')}${['Wardless#EUW', 'Faker du 93#EUW', 'Pingu Flash#EUW'].map((x) => `<button type="button" class="a-btn" data-ex="${esc(x)}">${esc(x)}</button>`).join(' ')}</p>` : '';
+  const ph = TX('Rechercher un joueur : Pseudo#TAG', 'Search a player: Name#TAG');
+  view.innerHTML = `<article class="seo home">${hx('Kaisa', 'hx-home', `<img class="hm-logo" src="/logo-full.png" width="600" height="114" alt=""><h1>${TX('Chercher un joueur', 'Find a player')}</h1>
+    <form class="hs" id="homeSearch" autocomplete="off" role="search"><input name="id" placeholder="${ph}" aria-label="Riot ID" autofocus><select name="region" aria-label="${TX('Serveur', 'Server')}"></select><button type="submit"><span>${TX('Rechercher', 'Search')}</span></button></form><div class="hs-r"></div>${ex}`)}
+    <div class="hb2"><section class="a-panel hb" id="wRanked"></section><section class="a-panel hb" id="wArena"></section></div></article>`;
+  homeWire(view);
   const rec = recents();
-  if (rec.length) f.insertAdjacentHTML('afterend', `<div class="recent"><span>${TX('Consultés récemment', 'Recently viewed')}</span>${rec.map((p) => `<a href="/p/${p.region}/${idPath(p.name + '#' + p.tag)}"><span class="av">${avatar(p.icon, p.name)}</span>${esc(p.name)}<small>#${esc(p.tag)}</small></a>`).join('')}</div>`);
-  f.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(f); if (id) { setRegion(f.region.value); go(`/p/${region}/${idPath(id)}`); } });
+  if (rec.length) $('.hs-r').innerHTML = `<span>${TX('Consultés récemment', 'Recently viewed')}</span>${rec.slice(0, 6).map((p) => `<a href="/p/${p.region}/${idPath(p.name + '#' + p.tag)}">${avatar(p.icon, p.name)}<b>${esc(p.name)}</b><small>#${esc(p.tag)}</small></a>`).join('')}`;
   view.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => go(`/p/${region}/${idPath(b.dataset.ex)}`)));
-  tierData('ranked').then((d) => { if (d.champs[0]) banner($('.hero'), d.champs[0].champ); }).catch(() => {});
   widget($('#wRanked'), 'ranked');
   // Arena hors du jeu : la tierlist ARAM a la place
   widget($('#wArena'), status.modes && status.modes.arena && !status.modes.arena.current ? 'aram' : 'arena');
@@ -358,13 +362,8 @@ async function widget(el, mode) {
   try { d = await tierData(mode); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   // liste vide : pas de bloc (jamais « pas de donnees »)
   if (!d.champs.length) { el.hidden = true; return; }
-  const arena = mode === 'arena';
-  el.innerHTML = `<a class="w-title" href="/tierlist/${mode}">${esc(patchLbl(d.patch))} ${arena ? TX('Tier list Arena', 'Arena tier list') : 'Tier list & builds'} <span aria-hidden="true">›</span></a>
-    <table class="tl small"><thead><tr><th>Champion</th><th>Tier</th><th>${arena ? TX('Place moy.', 'Avg. place') : TX('Winrate', 'Win rate')}</th><th>${TX('Pickrate', 'Pick rate')}</th></tr></thead><tbody>
-    ${d.champs.slice(0, 5).map((c) => `<tr data-href="${champLink(c, mode)}"><td class="ch"><a href="${champLink(c, mode)}">${champImg(c.champ)}<b>${esc(c.name)}</b>${roleIcon(c.role)}</a></td><td>${tierBadge(c.tier)}</td>
-      <td>${arena ? `<b class="num">${nf(c.pl, 2)}</b><small>${nf(c.top1, 1)}${PC} top 1</small>` : `<b class="num">${nf(c.wr, 1)}${PC}</b><small>${dwr(c.dwr)}</small>`}</td><td><b class="num">${nf(c.pr, 1)}${PC}</b></td></tr>`).join('')}
-    </tbody></table>`;
-  rowLinks(el);
+  const t = mode === 'ranked' ? 'Tier list' : TX(`Tier list ${MODES[mode]}`, `${MODES[mode]} tier list`);
+  el.innerHTML = `<header class="hb-h"><h2><a href="/tierlist/${mode}">${t}${TX(' : ', ': ')}<em>Patch ${esc(patchLbl(d.patch))}</em></a></h2></header>${tlTable(t, d.champs.slice(0, 8), mode)}`;
 }
 
 // accueil rendu par le serveur : la grande recherche marche comme celle de l'en-tete (suggestions, consultes
@@ -376,26 +375,20 @@ function homeWire(root) {
   f.region.innerHTML = regionOptions();
   f.id.dataset.global = '1';
   attachSuggest(f.id, (p, reg) => { setRegion(reg); go(`/p/${reg}/${idPath(p.name + '#' + p.tag)}`); });
-  f.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(f); if (id) { setRegion(f.region.value); go(`/p/${region}/${idPath(id)}`); } });
+  f.addEventListener('submit', (e) => { e.preventDefault(); searchGo(f); });
   // pas de pastilles « Consultés récemment » sous la recherche (Edwin) : les recents sont dans les suggestions au focus
-  // top 5 par serveur : bascule sur place (liens /ladder/... sans script)
+}
+// joueurs par serveur (accueil et /ladder) : bascule sur place (liens /ladder/... sans script)
+function regsWire(root) {
   const rs = root.querySelector('[data-home-regs]');
-  if (rs) rs.addEventListener('click', (e) => {
+  if (!rs || rs.__w) return;
+  rs.__w = true;
+  rs.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-reg]');
     if (!a) return;
     e.preventDefault();
     rs.querySelectorAll('a[data-reg]').forEach((x) => { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
-    root.querySelectorAll('#top-euw tbody[data-reg]').forEach((tb) => { tb.hidden = tb.dataset.reg !== a.dataset.reg; });
-  });
-  const seg = root.querySelector('[data-home-roles]');
-  if (seg) seg.addEventListener('click', (e) => {
-    const a = e.target.closest('a[data-r]');
-    if (!a) return;
-    e.preventDefault();
-    seg.querySelectorAll('a[data-r]').forEach((x) => { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
-    root.querySelectorAll('#tier tbody[data-r]').forEach((tb) => { tb.hidden = tb.dataset.r !== a.dataset.r; });
-    // les lignes du poste choisi arrivent en cascade (seulement apres un clic, jamais au chargement)
-    const h3 = root.querySelector('.a-home3'); if (h3) h3.classList.add('js-sw');
+    root.querySelectorAll('[data-reg-p]').forEach((x) => { x.hidden = x.dataset.regP !== a.dataset.reg; });
   });
 }
 // sur l'accueil, Ctrl K et « / » vont a la grande recherche (celle de l'en-tete y est masquee)
@@ -433,7 +426,9 @@ function pickWire(root) {
       const p = picked[i];
       b.setAttribute('aria-pressed', i === active ? 'true' : 'false');
       b.querySelector('b').textContent = p ? p.name : TX('Choisir', 'Pick');
-      b.querySelector('.a-slot-pt').innerHTML = p ? `<img src="${esc(p.img)}" width="40" height="40" alt="">` : '';
+      b.querySelector('.a-slot-pt').innerHTML = p ? `<img src="${esc(p.img)}" width="60" height="60" alt="">` : '';
+      // le splash du champion choisi remplit sa case (r-lists.css .a-slot::before)
+      b.style.setProperty('--img', p ? `url(${esc(p.img.replace('/api/img/champion/', '/api/splash/').replace('.png', ''))})` : 'none');
     });
     links.forEach((a) => a.classList.toggle('on', picked.some((p) => p && p.k === a.dataset.k)));
   };
@@ -545,7 +540,7 @@ const TIER_CL = { 'S+': 'sp', S: 's', A: 'a', B: 'b', C: 'c', D: 'd' };
 const tierBadgeA = (t, big = false) => `<span class="a-tier${TIER_CL[t] ? ' a-tier-' + TIER_CL[t] : ''}${big ? ' a-tier-l' : ''}" aria-label="Tier ${esc(t || '?')}">${esc(t || '?')}</span>`;
 // cellule de winrate : couleur de l'echelle, puce d'evolution (absente sous 0,05 point), barre divergente autour de 50 %
 function wrTd(wr, g, d) {
-  const chip = d != null && Math.abs(d) >= 0.05 ? `<span class="a-delta${d < 0 ? ' down' : ''}" aria-label="${deltaAria(d)}">${d < 0 ? '▼' : '▲'} ${nf(Math.abs(d), 1)}</span>` : '';
+  const chip = d != null && Math.abs(d) >= 0.05 ? `<span class="a-delta ${d < 0 ? 'down' : 'up'}" aria-label="${deltaAria(d)}">${d < 0 ? '−' : '+'}${pctTxt(Math.abs(d))}</span>` : '';
   return `<td class="n a-wr ${wrClass(wr, g)}" data-v="${wr}"><span class="a-cell"><span>${pctTxt(wr)}</span>${chip}<i class="a-bar a-div" style="--d:${(wr - 50).toFixed(2)}" aria-hidden="true"></i></span></td>`;
 }
 const lvPick = (v) => [1.5, 3, 5, 8].filter((t) => v >= t).length;
@@ -557,14 +552,19 @@ function tlTable(caption, list, mode) {
   const arena = mode === 'arena', bans = !arena && list.some((c) => c.br != null);
   const max = (k) => Math.max(0, ...list.map((c) => c[k] || 0));
   const [mpr, mbr, mt1] = [max('pr'), max('br'), max('top1')];
-  const rows = list.map((c, i) => `<tr><td class="n a-rk">${i + 1}</td><th scope="row"><a class="a-champ" href="${champLink(c, mode)}">${champImg(c.champ)}${esc(c.name)}${mode === 'ranked' ? roleIcon(c.role) : ''}</a></th><td class="c" data-v="${c.score}">${tierBadgeA(c.tier)}</td>${arena
+  const rows = list.map((c, i) => `<tr><td class="n a-rk">${i + 1}</td><th scope="row"><a class="a-champ" href="${champLink(c, mode)}"><img src="${img('champion', c.champ)}" width="40" height="40" alt="" loading="lazy"><span><b>${esc(c.name)}</b>${mode === 'ranked' && ROLE_FR[c.role] ? `<small class="a-tl-r">${roleSvg(c.role)}${c.role === 'BOTTOM' ? 'ADC' : ROLE_FR[c.role]}</small>` : ''}</span></a></th><td class="c" data-v="${c.score}">${tierBadgeA(c.tier)}</td>${arena
     ? `${rateTd(c.top1, mt1)}<td class="n" data-v="${c.pl}">${nf(c.pl, 1)}</td>`
     : `${wrTd(c.wr, c.g, c.dwr)}${rateTd(c.pr, mpr)}${bans ? rateTd(c.br, mbr, ' data-pri="2" data-m="ban"') : ''}`}<td class="n a-g" data-v="${c.g}" data-pri="2">${nf(c.g)}</td></tr>`).join('');
   return `<table class="a-tbl a-tlt" data-sortable><caption>${esc(caption)}</caption><thead><tr><th scope="col" class="n a-rk">#</th><th scope="col">Champion</th><th scope="col" class="c" data-sort>Tier</th>${arena
     ? `<th scope="col" class="n" data-sort>${TX('1re place', '1st place')}</th><th scope="col" class="n" data-sort="asc">${TX('Place moyenne', 'Avg. place')}</th>`
     : `<th scope="col" class="n" data-sort>${TX('Victoires', 'Win rate')}</th><th scope="col" class="n" data-sort>${TX('Pickrate', 'Pick rate')}</th>${bans ? '<th scope="col" class="n" data-sort data-pri="2">Bans</th>' : ''}`}<th scope="col" class="n" data-sort data-pri="2">${TX('Parties', 'Games')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-const tlPanel = (id, title, table, foot) => `<section class="a-panel" aria-labelledby="${id}"><header class="a-panel-h"><h2 class="a-panel-t" id="${id}">${esc(title)}</h2></header><div class="a-panel-b">${table}</div>${foot ? `<footer class="a-panel-f">${foot}</footer>` : ''}</section>`;
+// jumeaux de seo/tierlist.rs : panneau (la suite au-dela de 50 lignes est repliee en CSS) et portraits par tier
+const tlPanel = (id, title, board, table, n) => `<section class="a-panel tl-p${n > 70 ? ' tl-long' : ''}" aria-labelledby="${id}"><h2 class="tl-h" id="${id}">${title}</h2>${board}${table}${n > 70 ? `<label class="hb-more tl-more"><input type="checkbox" class="sr-only">${TX(`Afficher les ${n} lignes du classement`, `Show all ${n} rows of the ranking`)}</label>` : ''}</section>`;
+const tlBoard = (list, mode) => `<ol class="tl-b" aria-label="${TX('Champions par tier', 'Champions by tier')}">${Object.keys(TIER_CL).map((t) => {
+  const li = list.filter((c) => c.tier === t).map((c) => { const v = `${c.name} · ${mode === 'arena' ? nf(c.pl, 1) : pctTxt(c.wr)}`; return `<li><a href="${champLink(c, mode)}" title="${esc(v)}"><img src="${img('champion', c.champ)}" width="52" height="52" alt="${esc(c.name)}" loading="lazy"></a></li>`; }).join('');
+  return li ? `<li>${tierBadgeA(t, true)}<ul>${li}</ul></li>` : '';
+}).join('')}</ol>`;
 // tri au clic sur l'en-tete (bouton dans le <th>, aria-sort) ; l'ordre du serveur est l'ordre par defaut
 function sortable(root) {
   root.querySelectorAll('table[data-sortable]').forEach((tb) => {
@@ -596,6 +596,17 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 function tlFilter(root, q) {
   const k = fold(q.trim());
   root.querySelectorAll('table.a-tbl tbody tr').forEach((tr) => { const th = tr.querySelector('th'); tr.classList.toggle('a-hide', !!k && !!th && !fold(th.textContent).includes(k)); });
+  // aucune ligne : le dire, avec un bouton pour effacer
+  const tb = root.querySelector('.tl-p table.a-tbl');
+  if (!tb) return;
+  const none = !!k && !tb.querySelector('tbody tr:not(.a-hide)');
+  let p = root.querySelector('.tl-none');
+  if (none && !p) {
+    tb.insertAdjacentHTML('afterend', `<p class="tl-none" role="status">${TX('Aucun champion ne correspond.', 'No champion matches this name.')} <button type="button" class="a-btn">${TX('Effacer le filtre', 'Clear the filter')}</button></p>`);
+    p = root.querySelector('.tl-none');
+    p.querySelector('button').addEventListener('click', () => { const i = root.querySelector('#tlq'); i.value = ''; tlFilter(root, ''); i.focus(); });
+  }
+  if (p) p.hidden = !none;
 }
 // commandes de la tier list (page du serveur ou vue du script) : tri, filtre, rang, patch
 function tlWire(root, redraw) {
@@ -641,22 +652,23 @@ async function tierlist(mode, roleSel) {
   const h1 = EN
     ? (ranked ? (role ? `LoL ${ROLE_TITLE[role]} tier list: best ranked champions` : 'LoL tier list: the best champions in all five roles') : `${MODES[mode]} tier list: best champions`)
     : ranked ? (role ? `Tier list ${ROLE_TITLE[role]} LoL : meilleurs champions en classé` : 'Tier list LoL : les meilleurs champions des cinq postes') : `Tier list ${MODES[mode]} : meilleurs champions`;
-  let body = '';
+  let body = '', top = '';
   {
     // classé tous postes : un seul classement, tier puis score (meme ordre que seo/tierlist.rs global_order)
     const TO = ['S+', 'S', 'A', 'B', 'C', 'D'], tr = (c) => (TO.indexOf(c.tier) + 7) % 7;
     const l = role ? d.champs.filter((c) => c.role === role) : ranked ? d.champs.slice().sort((a, b) => tr(a) - tr(b) || b.score - a.score) : d.champs;
-    const t = role ? TX(`Classement complet des champions ${ROLE_FR[role].toLowerCase()}`, `Full ${ROLE_FR[role]} champion ranking`) : ranked ? TX('Classement de tous les champions, tous postes', 'Every champion, every role') : TX(`Tier list ${MODES[mode]}`, `${MODES[mode]} tier list`);
-    body = l.length ? tlPanel('tl-all', t, tlTable(t, l, mode), '') : '';
+    const t = role ? TX(`Classement complet des champions ${ROLE_FR[role].toLowerCase()}`, `Every ${ROLE_FR[role]} champion, ranked`) : ranked ? TX('Classement de tous les champions, <em>tous postes</em>', 'Every champion in <em>every role</em>, ranked') : TX(`Tier list ${MODES[mode]}`, `${MODES[mode]} tier list`);
+    body = l.length ? tlPanel('tl-all', t, ranked && !role ? '' : tlBoard(l, mode), tlTable(t.replace(/<\/?em>/g, ''), l, mode), l.length) : '';
+    top = (l.find((c) => !ranked || (c.pr >= 2 && c.g >= 1000)) || l[0] || {}).champ;
   }
   view.innerHTML = `<article class="a-page">
-    <h1>${esc(h1)}</h1>
+    ${top ? hx(top, '', `<h1>${esc(h1)}</h1>`) : `<h1>${esc(h1)}</h1>`}
     <p class="fresh">${scope}.</p>
     ${modeOld(mode) ? `<p class="fresh">${TX(`Le mode ${MODES[mode]} n'est plus dans le jeu depuis le patch ${esc(patchLbl(modeOld(mode)))} : ce sont les données de ce patch-là.`, `${MODES[mode]} left the game in patch ${esc(patchLbl(modeOld(mode)))}, so these are the stats from that patch.`)}</p>` : ''}
     <div class="a-controls" data-tl-controls>
-      <nav class="a-tabs" aria-label="${TX('Mode de jeu', 'Game mode')}">${modeTabs().map(([k, l]) => `<a href="/tierlist${k === 'ranked' ? '' : '/' + k}"${cur(k === mode)}>${l}</a>`).join('')}</nav>
-      ${ranked ? `<nav class="a-seg" aria-label="${TX('Poste', 'Role')}"><a href="/tierlist"${cur(!role)}>${TX('Tous', 'All')}</a>${Object.keys(ROLE_FR).map((r) => { const l = r === 'BOTTOM' ? 'ADC' : ROLE_FR[r]; return `<a class="a-rb" href="/tierlist/ranked/${r}" data-l="${l}"${cur(r === role)}>${roleBtn(r, l)}</a>`; }).join('')}</nav>` : ''}
-      <div class="a-push">${ranked ? `${rankOpts(d.scope).length ? `${rkChips('tlrank', d.scope, tlRank)}` : ''}${patchSelect(d.scope).replace('<select id="tlpatch"', '<select class="a-select" id="tlpatch"')}` : ''}
+      ${ranked ? '' : `<nav class="a-tabs" aria-label="${TX('Mode de jeu', 'Game mode')}">${modeTabs().map(([k, l]) => `<a href="/tierlist${k === 'ranked' ? '' : '/' + k}"${cur(k === mode)}>${l}</a>`).join('')}</nav>`}
+      ${ranked ? `<nav class="a-seg" aria-label="${TX('Poste', 'Role')}"><a href="/tierlist"${cur(!role)}>${TX('Tous<span> les postes</span>', 'All<span> roles</span>')}</a>${Object.keys(ROLE_FR).map((r) => `<a href="/tierlist/ranked/${r}"${cur(r === role)}>${roleSvg(r)}<span>${r === 'BOTTOM' ? 'ADC' : ROLE_FR[r]}</span></a>`).join('')}</nav>` : ''}
+      <div class="a-push">${ranked ? `${rankOpts(d.scope).length ? `<details class="a-pill a-pill-rk"><summary><img src="/ranks/mini/${(RK_ICON[tlRank] || RK_ICON[''])[0]}.svg" alt="" width="22" height="20"><span class="sr-only">${TX('Rang :', 'Rank:')}</span> <b>${rankLabel(d.scope)}</b></summary>${rkChips('tlrank', d.scope, tlRank)}</details>` : ''}${patchSelect(d.scope).replace('<select id="tlpatch"', '<label class="a-pill"><select class="a-select" id="tlpatch"').replace('</select>', '</select></label>')}` : ''}
       <input type="search" class="a-input" id="tlq" placeholder="${TX('Filtrer un champion', 'Filter champions')}" aria-label="${TX('Filtrer un champion', 'Filter champions')}"></div>
     </div>
     ${body}
@@ -664,196 +676,53 @@ async function tierlist(mode, roleSel) {
   tlWire(view, () => tierlist(mode, role));
 }
 
-// ---- page de champion (vue interactive) : memes composants que la page du serveur (seo/champion.rs)
-const icn = (k, id, px = 28) => (id == null || id === '' ? '' : `<img class="a-ic" src="${img(k, id)}" width="${px}" height="${px}" alt="" loading="lazy">`);
-const nameTh = (icons, name) => `<th scope="row"><span class="a-nm">${icons ? `<span class="a-ics">${icons}</span>` : ''}<span>${name}</span></span></th>`;
-const gTd = (g, pri = ' data-pri="2"') => `<td class="n a-g" data-v="${g}"${pri}>${nf(g)}</td>`;
-const pickWrG = (x, games = true) => `${rateTd(x.pick, 100)}${wrTd(x.wr, x.g != null ? x.g : 1e9, null)}${games && x.g != null ? gTd(x.g) : ''}`;
+// ---- tableaux et panneaux communs (profil, partie)
 const aTbl = (cap, head, rows, cls = '') => (rows.length ? `<table class="a-tbl${cls}"><caption>${esc(cap)}</caption><thead><tr>${head.map(([t, a]) => `<th scope="col"${a || ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '');
 const aPanel = (id, title, sub, body, foot = '', tag = 'h2') => `<section class="a-panel" id="${id}" aria-labelledby="${id}-t"><header class="a-panel-h"><div><${tag} class="a-panel-t" id="${id}-t">${esc(title)}</${tag}>${sub ? `<div class="a-panel-s"><p>${sub}</p></div>` : ''}</div></header><div class="a-panel-b">${body}</div>${foot ? `<footer class="a-panel-f"><p>${foot}</p></footer>` : ''}</section>`;
-const keysHtml = (o) => o.split('').map((k) => `<kbd class="a-key">${k}</kbd>`).join(TX(' puis ', ' then '));
 const H_N = ' class="n"', H_N2 = ' class="n" data-pri="2"';
-function runeVis(pg) {
-  if (!pg || !pg.perks || pg.perks.length < 6) return '';
-  const r = (i, px = 28) => icn('rune', pg.perks[i], px);
-  return `<div class="a-runes" aria-hidden="true"><span class="a-rtree">${icn('rune', pg.primary, 20)}${r(0, 40)}${r(1)}${r(2)}${r(3)}</span><span class="a-rtree">${icn('rune', pg.sub, 20)}${r(4)}${r(5)}</span></div>`;
-}
 function lvlGrid(seq) {
   const lv = seq.split('');
   return `<div class="a-lvl"><table class="a-grid"><caption>${TX('Compétence montée à chaque niveau', 'Skill leveled at each level')}</caption><thead><tr><td></td>${lv.map((_, i) => `<th scope="col">${i + 1}</th>`).join('')}</tr></thead><tbody>${['Q', 'W', 'E', 'R'].map((k) => `<tr><th scope="row"><kbd class="a-key">${k}</kbd></th>${lv.map((c, i) => (c === k ? `<td class="on${k === 'R' ? ' r' : ''}">${i + 1}</td>` : '<td></td>')).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-// tuiles de chiffres : apres un changement de patch ou de rang, une valeur qui change roule dans son sens
-// (haut si elle monte, bas si elle baisse) ; premier affichage : rien ne bouge
-let tilesPrev = { path: '', v: [] };
-function rollTiles(root) {
-  const bs = [...root.querySelectorAll('.a-tiles .a-tile b')];
-  const num = (t) => parseFloat((EN ? t.replace(/,/g, '') : t).replace(/[\s\u202f\u00a0%]/g, '').replace(',', '.').replace('−', '-'));
-  const now = bs.map((b) => b.textContent);
-  if (tilesPrev.path === location.pathname) {
-    bs.forEach((b, i) => {
-      const a = num(tilesPrev.v[i] || ''), c = num(now[i]);
-      if (now[i] !== tilesPrev.v[i] && !isNaN(a) && !isNaN(c)) b.classList.add(c >= a ? 'a-roll-up' : 'a-roll-down');
-    });
+// fiche recalculee pour un patch ou tous les rangs : la page du serveur (seo/champion.rs, ?patch= et ?rank=), memes blocs
+// et memes regles que la page indexee ; l'adresse du navigateur ne change pas
+async function championPage(mode) {
+  const q = new URLSearchParams();
+  if (!mode || mode === 'ranked') {
+    if (tlRank === 'tous') q.set('rank', 'tous');
+    if (tlPatch) q.set('patch', tlPatch);
   }
-  tilesPrev = { path: location.pathname, v: now };
+  // trop peu de parties dans cette vue (404) : retour a la vue par defaut, et on le dit
+  await ssrPage(false, q.toString() ? '?' + q : '', async () => {
+    tlPatch = ''; tlRank = '';
+    await ssrPage(false, '');
+    const c = view.querySelector('.cp-ctl');
+    if (c) c.insertAdjacentHTML('afterend', `<p class="cp-thin" role="status">${TX('Pas assez de parties sur ce champion pour ce rang et ce patch : voici la vue par défaut.', 'Not enough games on this champion for this rank and patch, so this is the default view.')}</p>`);
+  });
 }
-async function championPage(key, mode, role) {
-  mode = MODES[mode] ? mode : 'ranked';
-  loading(key, TX('Chargement du build.', 'Loading the build.'));
-  let d;
-  const view_q = mode === 'ranked' ? `${tlRank === 'tous' ? '&rank=tous' : ''}${tlPatch ? '&patch=' + encodeURIComponent(tlPatch) : ''}` : '';
-  try { d = await api(`/api/champion?key=${encodeURIComponent(key)}&mode=${mode}${role ? '&role=' + role : ''}${view_q}`); } catch (e) { problem(TX('Build indisponible', 'Build unavailable'), e.message); return; }
-  const e = d.entry || {}, ranked = mode === 'ranked', arena = mode === 'arena';
-  const name = esc(d.name);
-  const it = (i) => icn('item', i.id);
-  let body = '';
-  if (ranked) {
-    // blocs du design d'origine (memes que la page du serveur, seo/champion.rs : rl, rls, item_tile)
-    const rl = (icons, nm, x, games = true) => `<li class="a-rl"><span class="a-ics">${icons}</span><span class="a-rl-t"><b>${nm}</b><small>${pctTxt(x.pick)} ${TX('des parties', 'of games')}${games && x.g != null ? ' · ' + nf(x.g) : ''}</small></span><span class="a-rl-v num ${wrClass(x.wr, x.g)}">${pctTxt(x.wr)}</span></li>`;
-    const rls = (h, rows) => (rows.length ? `${h ? `<h3 class="a-sub">${h}</h3>` : ''}<ul class="a-rls">${rows.join('')}</ul>` : '');
-    const tileI = (x) => `<li class="a-it">${icn('item', x.id, 48)}<b>${esc(x.name)}</b><small>${pctTxt(x.pick)} · <span class="${wrClass(x.wr, x.g)}">${pctTxt(x.wr)}</span></small><small>${nf(x.g)} ${TX('parties', 'games')}</small></li>`;
-    const tilesI = (h, l) => (l.length ? `<h3 class="a-sub">${h}</h3><ul class="a-its">${l.map(tileI).join('')}</ul>` : '');
-    const shards = (pg) => { const l = (pg.perks || []).map((x) => SHARD_FR[x]).filter(Boolean); return l.length ? `<p class="a-shards"><span class="sr-only">${TX('Fragments : ', 'Shards: ')}</span>${l.map((x) => `<span class="a-chip">${esc(x)}</span>`).join('')}</p>` : ''; };
-    const pages = (d.pages || []).map((pg) => `<li>${runeVis(pg)}${shards(pg)}<p>${esc((pg.names || []).join(', '))}. ${TX(`Jouée dans ${pctTxt(pg.pick)} des pages, ${pctTxt(pg.wr)} de victoires sur ${nf(pg.g)} parties.`, `Used on ${pctTxt(pg.pick)} of pages, ${pctTxt(pg.wr)} win rate over ${nf(pg.g)} games.`)}</p></li>`).join('');
-    const runesP = aPanel('runes', TX(`Runes ${de(d.name)}`, `${de(d.name)} runes`), '', `${pages ? `<div class="a-rpages"><h3 class="a-sub">${TX('Pages de runes complètes', 'Full rune pages')}</h3><ol>${pages}</ol></div>` : ''}${rls(TX('Rune principale', 'Keystone'), d.runes.keystones.map((r) => rl(icn('rune', r.id, 32), esc(r.name), r)))}${rls(TX('Arbre secondaire', 'Secondary tree'), d.runes.secondary.map((r) => rl(icn('rune', r.id, 32), esc(r.name), r, false)))}`);
-    const sp = d.spells.map((x) => rl(x.spells.map((s) => icn('spell', s, 32)).join(''), esc(x.spells.map((s) => SPELL_FR[s] || s.replace('Summoner', '')).join(TX(' et ', ' and '))), x, false));
-    const sk = d.skills.map((x) => rl(`<span class="a-ord">${x.order.split('').join(' › ')}</span>`, TX(`${x.order[0]} en premier, puis ${x.order[1] || ''}`, `${x.order[0]} first, then ${x.order[1] || ''}`), x, false));
-    const big = d.skills[0] ? `<p class="a-keys">${d.skills[0].order.split('').map((c) => `<kbd class="a-key">${c}</kbd>`).join('<span aria-hidden="true">›</span>')}</p>` : '';
-    const lv = d.lvl && d.lvl[0];
-    const skP = aPanel('competences', TX("Sorts d'invocateur et ordre des compétences", 'Summoner spells and skill order'), '', rls(TX("Sorts d'invocateur", 'Summoner spells'), sp) + (sk.length ? `<h3 class="a-sub">${TX('Compétences montées en priorité', 'Skill priority')}</h3>` : '') + big + rls('', sk)
-      + (lv ? `<h3 class="a-sub">${TX('Niveau par niveau', 'Level by level')}</h3>${lvlGrid(lv.seq)}<div class="a-note"><p>${TX(`Montée la plus fréquente : ${pctTxt(lv.pick)} des parties relevées, ${pctTxt(lv.wr)} de victoires.`, `Most common order: ${pctTxt(lv.pick)} of tracked games, ${pctTxt(lv.wr)} win rate.`)}</p></div>` : ''));
-    body += `<div class="a-panels a-2 a-build2">${runesP}${skP}</div>`;
-    const st = (d.start || []).map((x) => rl(x.items.map((i) => icn('item', i.id, 32)).join(''), esc(x.items.map((i) => i.name + (i.n > 1 ? ' x' + i.n : '')).join(' + ')), x));
-    const pa = (d.paths || []).map((x) => rl(x.items.map((i) => icn('item', i.id, 32)).join('<i class="a-then" aria-hidden="true">›</i>'), esc(x.items.map((i) => i.name).join(TX(' puis ', ' then '))), x));
-    const duo = `<div class="a-duo${st.length && st.length === pa.length ? ' a-pair' : ''}">${st.length ? `<div>${rls(TX('Objets de départ', 'Starting items'), st)}</div>` : ''}${pa.length ? `<div>${rls(TX(`Ordre d'achat des trois premiers objets (${nf(d.n.paths)} parties)`, `Build order of the first three items (${nf(d.n.paths)} games)`), pa)}</div>` : ''}</div>`;
-    // ordre d'achat masque sous 100 chemins (tier.rs PATHS_MIN) ; biais du winrate des objets finis tard (seo/champion.rs t_items_wr)
-    const PATHS_MIN = 100, np = (d.n && d.n.paths) || 0;
-    const itNote = (!pa.length && d.n && d.n.start >= 10 ? TX(`L'ordre d'achat s'affiche à partir de ${PATHS_MIN} parties avec trois objets finis, il y en a ${nf(np)} sur ce poste. `, `Build order shows from ${PATHS_MIN} games with three completed items; this role has ${nf(np)}. `) : '')
-      + TX("Le winrate d'un objet fini tard est gonflé : on l'achète surtout dans les parties longues, souvent déjà gagnées.", "Late items have an inflated win rate: they're mostly bought in long games that are often already won.");
-    body += aPanel('objets', TX(`Objets ${de(d.name)} : départ, ordre d'achat, bottes`, `${de(d.name)} items: starters, build order, boots`), itNote, tilesI(TX('Objets finis les plus construits', 'Most built finished items'), d.items.core) + tilesI(TX('Bottes', 'Boots'), d.items.boots) + duo);
-    // « Bon contre / Contre par » juste sous l'en-tete, puis le build des OTP (#otp-slot, rempli par otpShelf),
-    // dans l'ordre de la page du serveur (seo/champion.rs)
-    const k = Math.min(d.matchups.strong.length, d.matchups.weak.length, 5);
-    let top = '';
-    if (k >= 2) {
-      const muHref = (m) => { const [x, y] = [d.key.toLowerCase(), m.key.toLowerCase()].sort(); return `/matchup/${encodeURIComponent(x)}-vs-${encodeURIComponent(y)}/${PICK_SLUG[e.role] || 'mid'}`; };
-      const muRow = (m) => `<li class="a-rl"><span class="a-ics">${icn('champion', m.champ, 40)}</span><span class="a-rl-t"><b><a href="${muHref(m)}">${esc(m.name)}</a></b><small>${plur(m.g, 'partie')}</small></span><span class="a-rl-v num ${wrClass(m.wr, m.g)}">${pctTxt(m.wr)}</span></li>`;
-      const sub = TX(`Victoires ${de(name)} en voie, classées par la borne basse à 95 %.`, `${de(name)} lane win rate, sorted by the 95% lower bound.`);
-      top = `<h2 id="matchups">${TX(`Matchups ${de(name)}`, `${name} matchups`)}</h2><div class="a-panels a-2">${aPanel('mu-fav', TX('Bon contre', 'Strong against'), sub, rls('', d.matchups.strong.slice(0, k).map(muRow)), '', 'h3')}${aPanel('mu-hard', TX('Contré par', 'Countered by'), sub, rls('', d.matchups.weak.slice(0, k).map(muRow)), '', 'h3')}</div>`;
-    }
-    // apres le build des OTP : leur classement et leurs parties (#otp-more), puis les videos (#vid-slot)
-    // ordre de la page du serveur (Edwin, 2026-12-13) : matchups, build des OTP, runes / sorts / objets, OTP
-    body = top + '<div id="otp-slot"></div>' + body + '<div id="otp-more"></div><div id="vid-slot" class="a-vslot"></div>';
-  } else {
-    // regles Riot : pas de winrate (ni place moyenne) pour les augments et les objets d'Arena, seulement la popularite
-    const augs = (d.augments && d.augments.popular) || [];
-    if (mode !== 'aram' && augs.length) body += aPanel('augments', TX(`Augments les plus choisis sur ${d.name}`, `Most picked augments on ${d.name}`), '', aTbl('Augments', [['Augment'], [TX('Choisi', 'Picked'), H_N], [TX('Parties', 'Games'), H_N]], augs.map((a) => `<tr>${nameTh(icn('aug', a.id), esc(a.name))}${rateTd(a.pick, 100)}${gTd(a.g, '')}</tr>`)));
-    const wr = !arena && d.items.core.some((i) => i.wr != null);
-    body += aPanel('objets-mode', TX(`Objets ${de(d.name)} en ${MODES[mode]}`, `${d.name} ${MODES[mode]} items`), '', aTbl(TX('Objets', 'Items'), [[TX('Objet', 'Item')], [TX('Construit', 'Built'), H_N]].concat(wr ? [[TX('Victoires', 'Win rate'), H_N]] : []).concat([[TX('Parties', 'Games'), H_N]]),
-      d.items.core.map((i) => `<tr>${nameTh(it(i), esc(i.name))}${rateTd(i.pick, 100)}${wr ? wrTd(i.wr, i.g, null) : ''}${i.g != null ? gTd(i.g, '') : '<td></td>'}</tr>`)));
-  }
-  // couleur selon ce que mesure la tuile (meme regle que seo/mod.rs meaning)
-  const meaning = (l) => (/pick|présence|choisi/i.test(l) ? 'a-m-pick' : /ban/i.test(l) ? 'a-m-ban' : /^(parties|games)/i.test(l) ? 'a-m-n' : '');
-  const tile = (l, v, c = '') => `<li class="a-tile"><small>${l}</small><b class="${c || meaning(l)}">${v}</b></li>`;
-  const chip = (x) => (x != null && Math.abs(x) >= 0.05 ? `<span class="a-delta${x < 0 ? ' down' : ''}" aria-label="${deltaAria(x)}">${x < 0 ? '▼' : '▲'} ${nf(Math.abs(x), 1)}</span>` : '');
-  const [L_WR, L_PR, L_G] = [TX('Winrate', 'Win rate'), TX('Pickrate', 'Pick rate'), TX('Parties', 'Games')];
-  const tiles = ranked ? tile(L_WR, pctTxt(e.wr) + chip(e.dwr), wrClass(e.wr, e.g)) + tile(L_PR, pctTxt(e.pr)) + (e.br != null ? tile('Bans', pctTxt(e.br)) : '') + tile(L_G, nf(e.g))
-    : arena ? tile('Top 1', pctTxt(d.stats.top1)) + tile(L_G, nf(d.g)) : tile(L_WR, pctTxt(d.stats.wr), wrClass(d.stats.wr, d.g)) + tile(L_PR, pctTxt(e.pr)) + tile(L_G, nf(d.g));
-  const cur = (b) => (b ? ' aria-current="page"' : '');
-  const tot = d.roles.reduce((n, r) => n + (r.pr || 0), 0) || 1;
-  const filters = d.scope ? `<div class="a-push">${rankOpts(d.scope).length ? `${rkChips('chrank', d.scope, tlRank)}` : ''}${patchSelect(d.scope).replace('<select id="tlpatch"', '<select class="a-select" id="tlpatch"')}</div>` : '';
-  const scope = d.scope ? TX(`${scopeTxt(d.scope)} : ${nf(d.scope.games)} parties.`, `${scopeTxt(d.scope)}: ${nf(d.scope.games)} games.`) : TX(`Données cumulées jusqu'au patch ${esc(patchLbl(d.patch) || '?')}.`, `Combined data up to patch ${esc(patchLbl(d.patch) || '?')}.`);
-  const roleN = e.role === 'BOTTOM' ? 'ADC' : ROLE_FR[e.role] || '';
-  view.innerHTML = `<article class="a-page">
-    <div class="a-hero a-bn"><span class="a-portrait">${icn('champion', d.champ, 64)}</span>
-      <div class="a-bn-id"><p class="a-bn-n">${name}${e.tier && !arena ? tierBadgeA(e.tier) : ''}</p><p class="a-bn-s">${TX(`Build ${ranked ? 'Classé ' + roleN : 'en ' + MODES[mode]}`, `${ranked ? 'Ranked ' + roleN : MODES[mode]} build`)} ${d.scope ? ' · ' + scopeTxt(d.scope) : ''}</p>
-      ${ranked && d.roles.length > 1 ? `<nav class="a-bn-r" aria-label="${TX('Poste', 'Role')}">${d.roles.map((r) => `<a href="/champion/${encodeURIComponent(d.key)}/${mode}/${r.role}"${cur(r.role === e.role)}>${roleSvg(r.role)}<b>${r.role === 'BOTTOM' ? 'ADC' : ROLE_FR[r.role]}</b><small>${nf(r.pr / tot * 100, 1)}${PC}</small></a>`).join('')}</nav>` : ''}</div>
-      <ul class="a-tiles">${tiles}</ul>
-      <img class="a-splash-h" src="/api/splash/${encodeURIComponent(d.champ)}?v=${encodeURIComponent(status.version || '')}" width="640" height="360" alt="" loading="lazy" decoding="async"></div>
-    <div class="a-bn-txt"><h1>${TX(`Build ${name} ${ranked ? (ROLE_FR[e.role] || '') : 'en ' + MODES[mode]}`, `${name} ${ranked ? (ROLE_FR[e.role] || '') : MODES[mode]} build`)}</h1><p class="fresh">${scope}</p></div>
-    <div class="a-controls a-ch-controls"><nav class="a-tabs" aria-label="${TX('Mode de jeu', 'Game mode')}">${modeTabs().map(([k, l]) => `<a href="/champion/${encodeURIComponent(d.key)}/${k}"${cur(k === mode)}>${l}</a>`).join('')}</nav>${filters}</div>
-    ${body}</article>`;
-  document.title = EN
-    ? (ranked ? `${d.name} ${ROLE_FR[e.role] || ''} build: runes, items and counters | ATMapp` : `${d.name} ${MODES[mode]}: build and items | ATMapp`)
-    : ranked ? `${d.name} build ${ROLE_FR[e.role] || ''} : runes, objets et counters | ATMapp` : `${d.name} ${MODES[mode]} : build et objets | ATMapp`;
-  rollTiles(view);
-  const cr = $('#chrank');
-  rkWire(cr, () => championPage(key, mode, role));
-  onPatch(() => championPage(key, mode, role));
-  const art = view.querySelector('article');
-  if (ranked) await otpShelf(art, d.key, d.name);
-  videoShelf(art, d.champ, d.name);
+// filtres de la fiche (rang, patch), poses par le serveur
+function champWire(root) {
+  const f = root.querySelector('[data-ch-filters]');
+  if (!f) return;
+  // une vue jamais demandee se calcule en 3 a 5 s : la page s'estompe et la barre du haut avance
+  const redo = async () => {
+    liveView = true; NAV++;
+    root.querySelector('article').setAttribute('aria-busy', 'true');
+    document.body.classList.add('nav-wait');
+    await championPage();
+    document.body.classList.remove('nav-wait');
+  };
+  rkWire(f.querySelector('.a-rankf'), redo);
+  onPatch(redo);
 }
-// ---- OTP : les meilleurs one-tricks EUW du champion (liste LegendsTracker), leur build et leurs parties ----
-// page de runes complete stockee en texte : "8100:8112,8139,8138,8135|8200:8226,8210|5008,5008,5011"
-function rpParse(s) {
-  const [a, b, c] = (s || '').split('|');
-  if (!a || !b) return null;
-  const [p, pk] = a.split(':'), [q, sk] = b.split(':');
-  const perks = [...(pk || '').split(','), ...(sk || '').split(','), ...(c || '').split(',')].map(Number);
-  return perks.length >= 6 ? { primary: Number(p), sub: Number(q), perks } : null;
-}
-// One-tricks du champion (spec 6.9) : classement, build tire de leurs parties, dernieres parties
-async function otpShelf(root, key, name) {
-  let r; try { r = await api(`/api/otp?key=${encodeURIComponent(key)}`); } catch (e) { return; }
-  if (!r) return;
-  await ddNames();
-  const nmOf = (k, id) => (DDN && DDN[k] && DDN[k][id]) || '';
-  const it = (id, t) => tipImg(icn('item', id, 24), nmOf('items', id) + (t != null && t >= 0 ? ` · ${t} min` : ''));
-  const ru = (id, px = 24) => tipImg(icn('rune', id, px), nmOf('runes', id));
-  const players = r.players.filter((o) => o.src !== 'video');
-  const b = r.build;
-  let out = '';
-  if (players.length) {
-    const rows = players.slice(0, 10).map((o, i) => `<tr><td class="a-rk">${i + 1}</td><th scope="row"><a class="a-champ" href="/p/${o.reg || 'euw1'}/${idPath(o.n + '#' + o.t)}">${esc(o.n)} <small>#${esc(o.t)}</small></a></th>
-      <td data-pri="2"><span class="a-lv-r">${o.tier ? `<img src="/ranks/${esc(o.tier)}.png" alt="" width="20" height="20">` : ''}${esc(TIER[o.tier] || o.tier || '')}${o.lp ? ` <span class="num">${nf(o.lp)} LP</span>` : ''}</span></td>
-      <td class="n a-g">${nf(o.g)}</td><td class="n" data-pri="2">${P(o.share)}</td><td class="n">${wrB(o.wr, 100)}</td></tr>`);
-    const np = plur(r.nPlayers || players.length, 'joueur');
-    out += EN
-      ? aPanel('one-tricks', `${name} one-tricks: ranking`, `${np} tracked · at least 40% of their games on ${esc(name)} · sorted by rank, then games on ${esc(name)}`, aTbl(`${name} one-tricks`, [['#', ' class="a-rk"'], ['Player'], ['Rank', ' data-pri="2"'], [`Games on ${esc(name)}`, H_N], ['Share of their games', H_N2], ['Win rate', H_N]], rows))
-      : aPanel('one-tricks', `One-tricks ${de(name)} : classement`, `${np} suivis · au moins 40 % de leurs parties sur ${esc(name)} · classés par rang et par nombre de parties sur ${esc(name)}`, aTbl(`One-tricks ${de(name)}`, [['#', ' class="a-rk"'], ['Joueur'], ['Rang', ' data-pri="2"'], [`Parties sur ${esc(name)}`, H_N], ['Part de ses parties', H_N2], ['Victoires', H_N]], rows));
-  }
-  // build des OTP : meme bloc que la page du serveur (seo/champion.rs otp_block), seuil OTP_MIN
-  const slot = root.querySelector('#otp-slot');
-  if (b && b.g >= 30 && slot) {
-    const wrs = (wr, g) => `<span class="num ${wrClass(wr, g)}">${P(wr)}</span>`;
-    const col = (h, inner) => (inner ? `<div><h3 class="a-sub">${h}</h3>${inner}</div>` : '');
-    const keys = b.keystones.slice(0, 2).map((k) => `<li>${icn('rune', k.id, 32)}<b>${esc(k.name)}</b><span class="num">${P(k.pick)}</span></li>`).join('');
-    const sp = b.spells[0] ? `<p class="a-otp-l"><span class="a-ics">${b.spells[0].spells.map((x) => icn('spell', x, 32)).join('')}</span><span class="num">${P(b.spells[0].pick)}</span></p>` : '';
-    const sk = b.skills[0] && b.skills[0].order ? `<p class="a-keys">${b.skills[0].order.split('').map((c) => `<kbd class="a-key">${c}</kbd>`).join('<span aria-hidden="true">›</span>')}</p>` : '';
-    const its = [...b.items.core, ...b.items.boots.slice(0, 1)];
-    const top = `<div class="a-otp-top">${col(TX('Rune clé', 'Keystone'), keys ? `<ul class="a-otp-k">${keys}</ul>` : '')}<div>${col(TX('Sorts', 'Spells'), sp)}${col(TX('Compétences', 'Skills'), sk)}</div>${col(TX('Objets', 'Items'), its.length ? `<p class="a-otp-ics">${its.map((x) => icn('item', x.id, 40)).join('')}</p>` : '')}</div>`;
-    const sets = (l, sep) => (l || []).slice(0, 3).map((x) => `<li><span class="a-ics">${x.items.map((id) => icn('item', id, 32)).join(sep)}</span><small>${plur(x.g, 'partie')} · ${wrs(x.wr, x.g)}</small></li>`).join('');
-    const v = [[TX('Départ', 'Starting items'), sets(b.starts, '')], [TX('Ordre des objets', 'Item order'), sets(b.paths, '<i class="a-then" aria-hidden="true">›</i>')]].filter((x) => x[1]).map(([h, l]) => `<div class="a-otp-v"><h3 class="a-sub">${h}</h3><ul>${l}</ul></div>`).join('');
-    const champs = (l) => (l || []).map((c) => `<li><a href="/champion/${encodeURIComponent(c.key)}">${icn('champion', c.champ, 40)}</a>${wrs(c.wr, c.g)}<span class="sr-only"> ${esc(c.name)} ${TX('sur', 'over')} ${plur(c.g, 'partie')}</span></li>`).join('');
-    const three = [[TX('Meilleurs alliés', 'Best allies'), b.with && b.with.best], [TX('Contre qui ça gagne', 'Wins against'), b.foes && b.foes.easy], [TX('Contre qui ça perd', 'Loses against'), b.foes && b.foes.hard]].map(([h, l]) => { const x = champs(l); return x ? `<div><h3 class="a-sub">${h}</h3><ul class="a-otp-p">${x}</ul></div>` : ''; }).join('');
-    slot.outerHTML = aPanel('otp', TX(`Build des OTP ${de(name)}`, `${name} OTP build`), '', top + v + (three ? `<div class="a-otp-3">${three}</div>` : ''), TX(`D'après les ${nf(b.nTop || 0)} one-tricks les plus haut classés et les plus assidus sur ${esc(name)}, ${plur(b.g, 'partie')} classées, ${P(b.wr, 1)} de victoires.`, `Based on the ${nf(b.nTop || 0)} highest-ranked, most dedicated ${esc(name)} one-tricks: ${nf(b.g)} ranked games, ${P(b.wr, 1)} win rate.`));
-  }
-  if (r.games.length) {
-    const rows = r.games.map((g) => {
-      const pg = rpParse(g.rp);
-      const order = (g.order || []).slice(0, 7);
-      const items = order.length ? order.map((id, i) => it(id, g.order_t ? g.order_t[i] : null)).join('') : (g.items || []).filter((x) => x).map((x) => it(x)).join('');
-      return `<tr><td><b class="${g.win ? 'up' : 'down'}">${g.win ? TX('Victoire', 'Victory') : TX('Défaite', 'Defeat')}</b><small class="a-g"> ${g.at ? ago(g.at) : ''}</small></td><th scope="row">${esc(g.n)} <small class="a-g">${REG[g.reg] || 'EUW'}</small></th>
-        <td class="n">${kdaH(g.k, g.d, g.a)}</td><td data-pri="2">${g.vsImg ? `${portrait(g.vsImg, 24)} <small class="a-g">${TX('contre', 'vs')} ${esc(g.vsName)}</small>` : ''}</td>
-        <td data-pri="2"><span class="a-ics">${pg ? [pg.perks[0], pg.sub].map((x) => ru(x)).join('') : ru(g.key)}${(g.spellIds || []).map((s) => icn('spell', s, 24)).join('')}</span></td>
-        <td><span class="a-ics a-otp-it">${items}</span></td></tr>`;
-    });
-    const gt = TX(`Dernières parties des one-tricks sur ${name}`, `Recent ${name} one-trick games`);
-    out += aPanel('otp-games', gt, order0(r.games) ? TX('objets dans l\'ordre d\'achat, minute dans la bulle', 'items in purchase order, minute in the tooltip') : TX('objets de fin de partie', 'end-of-game items'), aTbl(gt, [[TX('Résultat', 'Result')], [TX('Joueur', 'Player')], ['KDA', H_N], [TX('Adversaire', 'Opponent'), ' data-pri="2"'], [TX('Runes et sorts', 'Runes and spells'), ' data-pri="2"'], [TX('Objets', 'Items')]], rows));
-  }
-  const more = root.querySelector('#otp-more');
-  if (more) more.outerHTML = out; else if (out) root.insertAdjacentHTML('beforeend', out);
-}
-const order0 = (games) => games.some((g) => g.order && g.order.length);
 // ---- videos de Challengers (flux RSS publics des chaines YouTube, sans telechargement) ----
 // Vignette d'abord ; le lecteur YouTube officiel ne se charge qu'au clic.
 function videoCard(v) {
-  const vs = v.vs ? ` <small>${TX('contre', 'vs')} ${esc((typeof DDN !== 'undefined' && DDN && DDN.champs[v.vs] ? DDN.champs[v.vs].n : v.vs))}</small>` : '';
-  return `<button class="vid" type="button" data-yt="${esc(v.id)}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy">
-    <span class="vt">${esc(v.title)}</span><small>${v.player ? esc(v.player) + (v.lp ? ' · ' + nf(v.lp) + ' LP' : '') : esc(v.channel || '')}${v.dur ? ' · ' + mmss2(v.dur) : ''}</small>${vs}
-    ${v.kda ? `<small class="${v.win === true ? 'win-t' : v.win === false ? 'loss-t' : ''}">${v.win === true ? TX('Victoire', 'Victory') : v.win === false ? TX('Défaite', 'Defeat') : ''} ${esc(v.kda.split(' |')[0])}</small>` : ''}
-    ${v.build ? `<small class="vb">${esc(v.build)}</small>` : ''}</button>`;
+  // l'adversaire est dans le titre, le build sur la vignette : une ligne pour le joueur, son score en gras (vert ou rouge
+  // quand le resultat est connu)
+  const kda = v.kda ? `<b class="num${v.win === true ? ' up' : v.win === false ? ' dn' : ''}">${v.win === true ? TX('Victoire ', 'Victory ') : v.win === false ? TX('Défaite ', 'Defeat ') : ''}${esc(v.kda.split(' |')[0])}</b>` : '';
+  return `<button class="vid" type="button" data-yt="${esc(v.id)}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" width="320" height="180" alt="" loading="lazy">
+    <span class="vt">${esc(v.title)}</span>${kda}<small>${v.player ? esc(v.player) + (v.lp ? ' · ' + nf(v.lp) + ' LP' : '') : esc(v.channel || '')}${v.dur ? ' · ' + mmss2(v.dur) : ''}</small></button>`;
 }
 const mmss2 = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function bindVideos(root) {
@@ -995,12 +864,12 @@ function matchRow(g, d, reg) {
   </li>`;
 }
 
-function profHeader(d, reg, id, sub, full) {
-  return `<header class="a-ph">
-    <div class="a-ph-av"><img src="${img('profileicon', d.icon)}" alt="" width="64" height="64"><span class="num">${nf(d.level)}</span></div>
-    <div class="a-ph-id"><h1 tabindex="-1">${esc(d.name)} <small>#${esc(d.tag)}</small></h1><p>${sub}</p></div>
-    <div class="a-ph-act">${full ? `<button class="a-btn" id="fresh" type="button">${TX('Actualiser', 'Update')}</button>` : ''}<a class="a-btn" href="/live/${reg}/${idPath(id)}">${TX('Partie en direct', 'Live game')}</a><a class="a-btn" href="/duel/${reg}/${idPath(id)}">${TX('Comparer', 'Compare')}</a>${full ? `<button class="a-btn primary" id="share" type="button">${TX('Copier le lien', 'Copy link')}</button>` : ''}</div>
-  </header>`;
+// champion le plus joue des parties chargees : son splash et sa teinte portent le profil
+const topChamp = (games) => { const n = {}; (games || []).forEach((g) => { n[g.champ] = (n[g.champ] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
+function profHeader(d, reg, id, sub, full, champ) {
+  const inner = `<div class="pf-id"><span class="pf-av"><img src="${img('profileicon', d.icon)}" alt="" width="104" height="104"><span class="num">${nf(d.level)}</span></span><div><h1 tabindex="-1">${esc(d.name)} <small>#${esc(d.tag)}</small></h1><p>${sub}</p></div></div>
+    <div class="pf-act">${full ? `<button class="a-btn primary" id="fresh" type="button">${TX('Actualiser', 'Update')}</button>` : ''}<a class="a-btn" href="/live/${reg}/${idPath(id)}">${TX('Partie en direct', 'Live game')}</a><a class="a-btn" href="/duel/${reg}/${idPath(id)}">${TX('Comparer', 'Compare')}</a>${full ? `<button class="a-btn" id="share" type="button">${TX('Copier le lien', 'Copy link')}</button>` : ''}</div>`;
+  return champ ? hx(champ, 'pf-h', inner) : `<header class="hx pf-h"><div class="hx-in">${inner}</div></header>`;
 }
 const QNAME = { 'Solo/Duo': 'Solo/Duo', Flex: 'Flex' };
 // ---- colonne du profil (reference DPM, capture 182) : carte du classement avec courbe des LP relevees, autres files,
@@ -1198,8 +1067,8 @@ function gamesPanel(d, reg) {
 }
 
 function profileHead(reg, id, h) {
-  view.innerHTML = `${profHeader(h, reg, id, `${REG[h.region] || h.region} · ${TX('analyse des parties…', 'analyzing games…')}`, false)}
-    <div class="a-pgrid"><aside class="a-pside">${rankPanel(h.ranks, h.lph, h)}</aside><div class="a-pmain">${skelPanel(TX('Dernières parties', 'Recent games'), TX('Lecture des dernières parties classées…', 'Reading recent ranked games…'), 6)}</div></div>`;
+  view.innerHTML = `<article class="pf">${profHeader(h, reg, id, `${REG[h.region] || h.region} · ${TX('analyse des parties…', 'analyzing games…')}`, false)}
+    <div class="a-pgrid"><aside class="a-pside">${rankPanel(h.ranks, h.lph, h)}</aside><div class="a-pmain">${skelPanel(TX('Dernières parties', 'Recent games'), TX('Lecture des dernières parties classées…', 'Reading recent ranked games…'), 6)}</div></div></article>`;
   rankWire(view);
 }
 const profAuto = {};
@@ -1208,7 +1077,7 @@ function profileWait(reg, id, tab, count, fresh, secs) {
   const my = NAV, at = location.pathname, end = Date.now() + secs * 1000;
   profileWait.until = end;
   // limite de Riot : le compte a rebours change en place (sans annonce chaque seconde), nouvel essai a zero
-  view.innerHTML = `<section class="a-panel a-msg"><header class="a-panel-h"><h2 class="a-panel-t">${esc(id.split('#')[0])}</h2></header><div class="a-panel-b"><p>${TX('Riot limite les requêtes. Actualisation dans', 'Riot is rate limiting requests. Refreshing in')} <span class="a-count">${secs}</span> s.</p><p class="sr-only" role="status">${TX(`Riot limite les requêtes, nouvel essai dans ${secs} secondes.`, `Riot is rate limiting requests, retrying in ${secs} seconds.`)}</p></div></section>`;
+  view.innerHTML = `<article class="pf">${hx('Amumu', 'tool', `<h1 tabindex="-1">${esc(id.split('#')[0])}</h1><div class="answer"><p>${TX('Riot limite les requêtes. Actualisation dans', 'Riot is rate limiting requests. Refreshing in')} <span class="a-count num">${secs}</span> s.</p><p class="sr-only" role="status">${TX(`Riot limite les requêtes, nouvel essai dans ${secs} secondes.`, `Riot is rate limiting requests, retrying in ${secs} seconds.`)}</p></div>`)}</article>`;
   const n = view.querySelector('.a-count');
   const tick = () => {
     if (my !== NAV || location.pathname !== at) return;
@@ -1266,14 +1135,10 @@ async function profile(reg, id, tab, count, fresh) {
   await ddNames();
   if (my0 !== NAV) return;
   const sub = `${REG[d.region] || d.region}${r.role ? ' · ' + esc(r.role_fr) : ''} · ${plur(d.games.length, 'partie')} ${TX(`analysée${d.games.length > 1 ? 's' : ''}`, 'analyzed')}${d.views ? ` · ${plur(d.views, 'vue')}` : ''}`;
-  view.innerHTML = `${profHeader(d, reg, id, sub, true)}
+  const topC = topChamp(d.games);
+  view.innerHTML = `<article class="pf"${topC ? ` style="--h:${toneOf(topC)}"` : ''}>${profHeader(d, reg, id, sub, true, topC)}
     <nav class="a-tabs a-ptabs" aria-label="${TX('Sections du profil', 'Profile sections')}">${tabs.map(([k, l]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-    <div id="tab"></div>`;
-  // banniere d'origine : l'image du champion le plus joue des parties chargees, estompee derriere l'en-tete
-  const cnt = {};
-  d.games.forEach((g) => { cnt[g.champ] = (cnt[g.champ] || 0) + 1; });
-  const topC = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-  if (topC) banner($('.a-ph'), topC);
+    <div id="tab"></div></article>`;
   const fb = $('#fresh');
   let retryAt = d.retry ? Date.now() + d.retry * 1000 : 0;
   const tickFresh = () => {
@@ -1329,7 +1194,7 @@ function tabBilan(t, d, reg) {
   const base = (location.pathname.match(/^(\/fr)?\/p\/[^/]+\/[^/]+\/[^/]+/) || [''])[0];
   t.innerHTML = `<div class="a-pgrid">
     <aside class="a-pside">${rankPanel(d.ranks, d.lph, d)}${queueTabs(d.games)}${mainsPanel(d, base)}${rolesPanel(d.games)}${habitsPanel(d)}${masteryPanel(d, reg)}</aside>
-    <div class="a-pmain">${verdictPanel(d)}${gamesPanel(d, reg)}${fixPanel(d)}</div></div>`;
+    <div class="a-pmain">${verdictPanel(d)}${gamesPanel(d, reg)}</div></div>${fixPanel(d)}`;
   rankWire(t, d);
   // file choisie : l'historique et la performance par champion ne gardent que ses parties
   segWire(t, 'data-pq', (q) => {
@@ -1495,27 +1360,30 @@ const DUEL = [
   [TX('Morts avant 14 min', 'Deaths before 14 min'), (s) => s.early, (v) => nf(v, 1), -1],
   [TX('Kills en solo', 'Solo kills'), (s) => s.solo, (v) => nf(v, 1), 1],
 ];
-// bandeau-formulaire des outils (duel, recherche multiple) : refonte-pages.css .rf-hero.rf-tool, splash d'un champion
-const toolHero = (champ, title, lead, form) => `<header class="rf-hero rf-tool" style="--rf-img:url(/api/splash/${encodeURIComponent(champ)})"><div class="rf-hero-t"><h1 tabindex="-1">${title}</h1><div class="answer"><p>${lead}</p></div>${form}</div></header>`;
+// bandeau-formulaire des outils (duel, recherche multiple, partie en direct) ; `cls` : « tool » remplit l'ecran quand la page
+// n'a encore rien d'autre a montrer (r-patch-players.css)
+const toolHero = (champ, title, lead, form, cls = 'tool') => hx(champ, cls, `<h1 tabindex="-1">${title}</h1><div class="answer"><p>${lead}</p></div>${form}`);
 async function duel(reg, a, b) {
   const [J1, J2, VS] = [TX('Joueur 1', 'Player 1'), TX('Joueur 2', 'Player 2'), TX('contre', 'vs')], PH = TX(' : Pseudo#TAG', ': Name#TAG');
-  const form = `<form class="rf-form" id="duelForm" autocomplete="off"><label class="sr-only" for="dA">${J1}</label><input class="a-input" id="dA" name="a" placeholder="${J1}${PH}" value="${esc(a || '')}"><span class="rf-x2">${VS}</span><label class="sr-only" for="dB">${J2}</label><input class="a-input" id="dB" name="b" placeholder="${J2}${PH}" value="${esc(b || '')}"><button class="a-btn primary" type="submit">${TX('Comparer', 'Compare')}</button><p class="rf-form-e" id="duelErr" role="status"></p></form>`;
+  const form = `<form class="hs hs-2" id="duelForm" autocomplete="off"><label class="sr-only" for="dA">${J1}</label><input id="dA" name="a" placeholder="${J1}${PH}" value="${esc(a || '')}"><i>${VS}</i><label class="sr-only" for="dB">${J2}</label><input id="dB" name="b" placeholder="${J2}${PH}" value="${esc(b || '')}"><button type="submit">${TX('Comparer', 'Compare')}</button></form><p class="hs-e" id="duelErr" role="status"></p>`;
   const lead = TX('Victoires, KDA, or à 15 min, farm, vision et morts en début de partie, sur les dernières parties classées de chacun.', "Win rate, KDA, gold at 15 min, farm, vision and early deaths, from each player's recent ranked games.");
-  const page = (champ, err, body) => { view.innerHTML = `<article class="seo">${toolHero(champ, TX('Duel de joueurs', 'Player duel'), lead, form)}${body || ''}</article>`; if (err) $('#duelErr').textContent = err; bind(); };
+  const page = (err, body) => { view.innerHTML = `<article class="seo">${body || toolHero('Fiora', TX('Duel de joueurs', 'Player duel'), lead, form)}</article>`; if (err) $('#duelErr').textContent = err; bind(); };
   const bind = () => { const df = $('#duelForm'); attachSuggest(df.a, () => {}); attachSuggest(df.b, () => {}); df.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target, ok = (v) => /^.{1,32}#.{1,8}$/.test(v.trim());
     if (!ok(f.a.value) || !ok(f.b.value)) { $('#duelErr').textContent = TX('Il manque un joueur : écrire les deux Riot ID complets, avec le #tag.', 'A player is missing: enter both full Riot IDs, including the #tag.'); return; }
     go(`/duel/${region}/${idPath(f.a.value)}/${idPath(f.b.value)}`);
   }); };
-  if (!a || !b) { page('Annie'); return; }
+  const my = NAV; await ddNames(); if (my !== NAV) return;
+  if (!a || !b) { page(); return; }
   loading(`${a.split('#')[0]} ${VS} ${b.split('#')[0]}`, TX('Analyse des deux joueurs en cours.', 'Analyzing both players.'));
   let A, B;
   try { [A, B] = await Promise.all([api(`/api/profile?region=${reg}&id=${encodeURIComponent(a)}`), api(`/api/profile?region=${reg}&id=${encodeURIComponent(b)}`)]); }
-  catch (e) { page('Annie', `${TX('Duel impossible', "Couldn't load the duel")} : ${e.message}`); return; }
+  catch (e) { page(`${TX('Duel impossible', "Couldn't load the duel")} : ${e.message}`); return; }
   cache[`${reg}|${a}|20`] = A; cache[`${reg}|${b}|20`] = B;
   let sa = 0, sb = 0;
-  // valeur meilleure en --ink, l'autre en --muted ; barre vers le meilleur en or, l'autre en gris (pas de couleur victoire/defaite entre deux joueurs)
+  // la meilleure valeur en grand et en violet, l'autre en gris ; la barre penche vers le meilleur (pas de couleur
+  // victoire/defaite entre deux joueurs)
   const rows = DUEL.map(([lab, f, fmt, dir]) => {
     const va = f(A.report.stats), vb = f(B.report.stats);
     let win = 0;
@@ -1523,34 +1391,40 @@ async function duel(reg, a, b) {
     if (win === 1) sa++; if (win === 2) sb++;
     const tot = Math.abs(va || 0) + Math.abs(vb || 0) || 1;
     const pa = Math.round((Math.abs(va || 0) / tot) * 100), pb = 100 - pa;
-    return `<li><b class="num${win === 1 ? ' best' : ''}">${va == null ? '' : fmt(va)}</b><span class="rf-db l" aria-hidden="true"><i class="${win === 1 ? 'best' : ''}" style="width:${pa}%"></i></span><span>${lab}</span><span class="rf-db" aria-hidden="true"><i class="${win === 2 ? 'best' : ''}" style="width:${pb}%"></i></span><b class="num${win === 2 ? ' best' : ''}">${vb == null ? '' : fmt(vb)}</b></li>`;
+    return `<li><b class="num${win === 1 ? ' best' : ''}">${va == null ? '' : fmt(va)}</b><i aria-hidden="true"><u class="${win === 1 ? 'best' : ''}" style="width:${pa}%"></u></i><span>${lab}</span><i aria-hidden="true"><u class="${win === 2 ? 'best' : ''}" style="width:${pb}%"></u></i><b class="num${win === 2 ? ' best' : ''}">${vb == null ? '' : fmt(vb)}</b></li>`;
   }).join('');
   const sA = A.ranks.find((r) => r.queue === 'Solo/Duo'), sB = B.ranks.find((r) => r.queue === 'Solo/Duo');
   const verdict = EN
     ? (sa === sb ? `Tied, ${sa} each` : `${sa > sb ? A.name : B.name} leads on ${Math.max(sa, sb)} of ${sa + sb} stats`)
     : sa === sb ? `Égalité, ${sa} partout` : `${sa > sb ? A.name : B.name} devant sur ${Math.max(sa, sb)} stats sur ${sa + sb}`;
-  const who = (P_, id, s) => `<a href="/p/${reg}/${idPath(id)}"><img src="${img('profileicon', P_.icon)}" alt="" width="44" height="44"><span><b>${esc(P_.name)}</b><small>${esc(rankTxt(s))}${P_.report.role_fr ? ' · ' + esc(P_.report.role_fr) : ''}</small></span></a>`;
-  // bandeau : le champion le plus joue du joueur 1, s'il est connu
-  const champ = ((A.report.champs || [])[0] || {}).champ || 'Annie';
-  page(champ, '', `<section class="rf-sec" aria-labelledby="p-duel"><h2 id="p-duel">${esc(verdict)}</h2><p>${TX(`Sur les ${A.report.stats.n} et ${B.report.stats.n} dernières parties classées. Pour les morts avant 14 min, le plus bas l'emporte. La barre penche vers le meilleur des deux, sans couleur de victoire ou de défaite.`, `Over the last ${A.report.stats.n} and ${B.report.stats.n} ranked games. For deaths before 14 min, lower wins. The bar leans toward the better of the two, with no win or loss color.`)}</p>
-    <div class="rf-duel"><div class="rf-duel-h">${who(A, a, sA)}<span>${VS}</span>${who(B, b, sB)}</div><ol aria-label="${TX('Comparaison stat par stat', 'Stat-by-stat comparison')}">${rows}</ol></div></section>`);
+  // le champion le plus joue de chacun, s'il est connu, en grand de chaque cote (meme montage que le duel de l'accueil)
+  const main = (P_, no) => { const c = (P_.report.champs || []).map((x) => x.champ).find((x) => x !== no); return c || no || 'Yone'; };
+  const cA = main(A), cB = main(B, cA);
+  const art = (c, cls) => `<div class="mx-i ${cls}" style="--h:${toneOf(c)}"><img src="/api/splash/${encodeURIComponent(c)}" width="1215" height="717" alt=""></div>`;
+  const who = (P_, id, s, n) => `<a href="/p/${reg}/${idPath(id)}"><img src="${img('profileicon', P_.icon)}" alt="" width="64" height="64"><span><b>${esc(P_.name)}</b><small>${esc(rankTxt(s))}${P_.report.role_fr ? ' · ' + esc(P_.report.role_fr) : ''}</small></span><em class="num">${n}</em></a>`;
+  page('', `<section class="band mx du" style="--h:${toneOf(cA)}">${art(cA, 'l')}${art(cB, 'r')}
+      <h1>${TX('Duel de joueurs', 'Player duel')}</h1>
+      <div class="du-h">${who(A, a, sA, sa)}<span>${VS}</span>${who(B, b, sB, sb)}</div>
+      <ol class="du-l" aria-label="${TX('Comparaison stat par stat', 'Stat-by-stat comparison')}">${rows}</ol></section>
+    <section class="band du-f" style="--h:312" aria-labelledby="p-duel"><div><h2 id="p-duel">${esc(verdict)}</h2><p>${TX(`Sur les ${A.report.stats.n} et ${B.report.stats.n} dernières parties classées. Pour les morts avant 14 min, le plus bas l'emporte. La barre penche vers le meilleur des deux, sans couleur de victoire ou de défaite.`, `Over the last ${A.report.stats.n} and ${B.report.stats.n} ranked games. For deaths before 14 min, lower wins. The bar leans toward the better of the two, with no win or loss color.`)}</p></div>
+      <div>${form}</div></section>`);
 }
 
 // ---------------------------------------------------------------- en direct
 async function live(reg, id, local) {
   const pub = typeof publicSite !== 'undefined' && publicSite;
-  const form = `<form class="a-pform" id="liveForm" autocomplete="off"><label class="sr-only" for="lId">Riot ID</label><input class="a-input" id="lId" name="id" placeholder="${TX("Pseudo#TAG d'un joueur en partie", 'Name#TAG of a player in game')}" value="${esc(id || '')}"><button class="a-btn primary" type="submit">${TX('Voir la partie', 'Find the game')}</button>${pub ? '' : `<a class="a-btn" href="/live/local">${TX('Ma partie (ce PC)', 'My game (this PC)')}</a>`}</form>`;
+  const form = `<form class="hs" id="liveForm" autocomplete="off"><label class="sr-only" for="lId">Riot ID</label><input id="lId" name="id" placeholder="${TX("Pseudo#TAG d'un joueur en partie", 'Name#TAG of a player in game')}" value="${esc(id || '')}"><button type="submit">${TX('Voir la partie', 'Find the game')}</button></form>${pub ? '' : `<p class="pn-go"><a class="a-btn" href="/live/local">${TX('Ma partie (ce PC)', 'My game (this PC)')}</a></p>`}`;
   const bind = () => { const lf = $('#liveForm'); attachSuggest(lf.id, (p) => go(`/live/${region}/${idPath(p.name + '#' + p.tag)}`)); lf.addEventListener('submit', (e) => { e.preventDefault(); const v = readId(e.target); if (v) go(`/live/${region}/${idPath(v)}`); }); };
-  const head = (t, s) => `<header class="a-ph a-ph-tool"><div class="a-ph-id"><h1 tabindex="-1">${t}</h1><p>${s}</p></div></header>`;
-  if (!id && !local) { view.innerHTML = `${head(TX('Partie en direct', 'Live game'), TX('Les dix joueurs d\'une partie en cours : rang, saison, résultats récents sur le champion joué.', 'All ten players in a game in progress: rank, season record and recent results on the champion they picked.'))}${form}`; bind(); return; }
+  const my = NAV; await ddNames(); if (my !== NAV) return;
+  if (!id && !local) { view.innerHTML = `<article class="seo">${toolHero('TwistedFate', TX('Partie en direct', 'Live game'), TX('Les dix joueurs d\'une partie en cours : rang, saison, résultats récents sur le champion joué.', 'All ten players in a game in progress: rank, season record and recent results on the champion they picked.'), form)}</article>`; bind(); return; }
   loading(TX('Recherche de la partie', 'Looking for the game'), local ? TX('Lecture de la partie en cours sur ce PC.', 'Reading the current game on this PC.') : TX(`${id} est-il en jeu ?`, `Is ${id} in a game?`));
   let g;
-  try { g = await api(local ? `/api/live?region=${reg}&local=1` : `/api/live?region=${reg}&id=${encodeURIComponent(id)}`); } catch (e) { problem(TX('Partie introuvable', 'Game not found'), e.message, false); view.insertAdjacentHTML('afterbegin', form); bind(); return; }
+  try { g = await api(local ? `/api/live?region=${reg}&local=1` : `/api/live?region=${reg}&id=${encodeURIComponent(id)}`); } catch (e) { view.innerHTML = `<article class="seo">${toolHero('TwistedFate', TX('Partie introuvable', 'Game not found'), esc(e.message), form)}</article>`; bind(); return; }
   if (!g.live) {
     const msg = local
       ? [TX('Aucune partie en cours sur ce PC', 'No game in progress on this PC'), `<p>${TX('League doit être en partie (pas dans le salon ni la sélection des champions). Réessayer une fois l\'écran de chargement passé.', 'League has to be in a game (not in the lobby or champ select). Try again once the loading screen is over.')}</p>`]
       : [TX(`Riot ne trouve pas de partie pour ${esc(g.name)}`, `Riot can't find a game for ${esc(g.name)}`), `<p>${TX(`La partie n'a pas commencé, le mode n'est pas montré par Riot (Arena, Swiftplay, entraînement, partie personnalisée), ou le joueur est sur un autre serveur que ${REG[reg] || reg}.`, `The game hasn't started, Riot doesn't show this mode (Arena, Swiftplay, Practice Tool, custom games), or the player is on a server other than ${REG[reg] || reg}.`)}</p><p>${pub ? '' : `<a class="a-btn primary" href="/live/local">${TX('Ma partie (ce PC)', 'My game (this PC)')}</a> `}<a class="a-btn" href="/p/${reg}/${idPath(id)}">${TX('Voir son profil', 'View profile')}</a></p>`];
-    view.innerHTML = `${form}<section class="a-panel a-msg" role="alert"><header class="a-panel-h"><h2 class="a-panel-t">${msg[0]}</h2></header><div class="a-panel-b">${msg[1]}</div></section>`;
+    view.innerHTML = `<article class="seo">${hx('TwistedFate', 'tool', `<h1 tabindex="-1">${msg[0]}</h1><div class="answer" role="alert">${msg[1]}</div>${form}`)}</article>`;
     bind(); return;
   }
   const solo = (p) => p.ranks.find((r) => r.queue === 'Solo/Duo');
@@ -1576,13 +1450,15 @@ async function live(reg, id, local) {
     const bans = (g.bans || []).filter((x) => x.team === tid && x.champ);
     const tn = tid === 100 ? TX('Équipe bleue', 'Blue team') : TX('Équipe rouge', 'Red team');
     return `<section class="rl-t" aria-labelledby="lv${tid}"><header class="rl-h"><h2 id="lv${tid}">${tn}</h2><p data-team-kda="${tid}"></p>
-      ${bans.length ? `<div class="a-lv-bans" aria-label="${TX('Champions bannis', 'Banned champions')}">${bans.map((x) => portrait(x.champ, 24)).join('')}</div>` : ''}</header>
+      ${bans.length ? `<div class="a-lv-bans" aria-label="${TX('Champions bannis', 'Banned champions')}">${bans.map((x) => portrait(x.champ, 32)).join('')}</div>` : ''}</header>
       <ol class="rl-ls ${tid === 100 ? 'blue' : 'red'}">${ps.map(([p, i]) => row(p, i)).join('')}</ol></section>`;
   };
   const gmin = Math.max(1, Math.round((g.length || 0) / 60));
   const tids = [...new Set(g.players.map((p) => p.team))];
-  view.innerHTML = `${head(esc(g.mode), TX(`Partie de ${esc(g.name)} · commencée il y a ${gmin} min${g.local ? ' · lue sur ce PC' : ''}`, `${de(esc(g.name))} game · started ${gmin} min ago${g.local ? ' · read from this PC' : ''}`))}${form}
-    <div class="rl-g">${tids.map(team).join('<div class="rw-vs" aria-hidden="true"><span>VS</span></div>')}</div>`;
+  // bandeau : le champion du joueur cherche (sinon celui du premier joueur)
+  const me = g.players.find((p) => p.me) || g.players.find((p) => p.name === g.name) || g.players[0];
+  view.innerHTML = `<article class="seo" style="--h:${toneOf(me && me.champ)}">${toolHero((me && me.champ) || 'TwistedFate', esc(g.mode), TX(`Partie de ${esc(g.name)} · commencée il y a ${gmin} min${g.local ? ' · lue sur ce PC' : ''}`, `${de(esc(g.name))} game · started ${gmin} min ago${g.local ? ' · read from this PC' : ''}`), form, 'hx-l')}
+    <div class="rl-g">${tids.map(team).join('')}</div></article>`;
   bind();
   // lignes chargees 2 par 2 (la cle Riot limite le rythme) ; KDA d'equipe mis a jour au fil de l'eau
   const kdas = {};
@@ -1655,7 +1531,7 @@ let liveView = false, ssrFirst = true;
 function ssrWire() {
   view.querySelectorAll('[data-live]').forEach((b) => b.addEventListener('click', () => { liveView = true; route(); }));
   if (view.querySelector('[data-tl-controls]')) tlWire(view, null);
-  homeWire(view); pickWire(view); homeRoles(view);
+  homeWire(view); regsWire(view); pickWire(view); homeRoles(view); champWire(view);
   // videos de Challengers : jamais dans la page du serveur (pas de nom de createur pour les moteurs), chargees ici
   const vs = view.querySelector('#vid-slot[data-champ]');
   if (vs) videoShelf(view, vs.dataset.champ, vs.dataset.name);
@@ -1682,7 +1558,7 @@ function ssrWire() {
     pf.addEventListener('submit', (e) => e.preventDefault());
   }
 }
-async function ssrPage(first) {
+async function ssrPage(first, search = location.search, thin) {
   if (first && view.querySelector('article.seo')) {
     navPending = false; clearTimeout(navT);
     ssrWire();
@@ -1690,9 +1566,10 @@ async function ssrPage(first) {
   }
   const nav = NAV;
   try {
-    const r = await fetch(location.pathname + location.search, { cache: 'no-store' });
+    const r = await fetch(location.pathname + search, { cache: 'no-store' });
     const html = await r.text();
     if (nav !== NAV) return;
+    if (thin && r.status === 404) return thin();
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const art = doc.querySelector('article.seo');
     if (!art) throw new Error('vide');
@@ -1744,7 +1621,7 @@ function route() {
   // appli sans compte relie : l'accueil du site (recherche, tier list, classement) ; « Relier ton compte » en haut
   if (!page && !pub && typeof meGet === 'function' && !meGet()) return ssrPage(ssrFirstLoad);
   // appli comme site en ligne : la page du serveur est la vue (meme dessin) ; l'accueil de l'appli reste le tableau de bord
-  if ((pub || page) && SSR_PAGES.includes(page) && !(page === 'ladder' && reg) && (!liveView || SSR_ONLY.includes(page) || (page === 'champion' && n1 === 'counters'))) return ssrPage(ssrFirstLoad);
+  if ((pub || page) && SSR_PAGES.includes(page) && !((page === 'ladder' || page === 'pros') && reg) && (!liveView || SSR_ONLY.includes(page) || (page === 'champion' && n1 === 'counters'))) return ssrPage(ssrFirstLoad);
   // titre de l'onglet / de la fenetre (les pages qui en ont un plus precis le remplacent)
   const TITLES = EN
     ? { tierlist: 'Tier list & builds', champion: 'Tier list & builds', p: n1 ? `${n1}#${t1 || ''}` : 'Profile', live: 'Live game', game: 'Game', ladder: 'Leaderboards', watch: 'Watch', pros: 'Pro teams', studio: 'Stats', matchups: 'Matchups', matchup: 'Matchups', multi: 'Multi-search', recordings: 'Recordings', champselect: 'Champ select', collections: 'Collections', settings: 'Settings', overlays: 'Overlays', duel: 'Duel', search: 'Find a player' }
@@ -1768,7 +1645,7 @@ function route() {
   if (page === 'live') return reg === 'local' ? live(region, '', true) : live(pageReg, n1 && t1 ? `${n1}#${t1}` : '');
   if (page === 'tierlist') return tierlist(reg || 'ranked', n1);
   if (page === 'champion' && reg && n1 === 'counters') return legalPage(LP().slice(1));
-  if (page === 'champion' && reg) return championPage(reg, n1, t1);
+  if (page === 'champion' && reg) return championPage(n1);
   dashboard();
 }
 
@@ -1776,7 +1653,7 @@ function route() {
 (function () {
   const b = $('#nav-menu'), nav = $('#a-nav'), tools = $('.a-tools');
   if (!b || !nav) return;
-  const narrow = matchMedia('(max-width: 899px)');
+  const narrow = matchMedia('(max-width: 1023px)');
   const isOpen = () => document.body.classList.contains('menu-open');
   // « Outils » (et « Tier list ») : menus deroulants dans la barre du haut du site en ligne ; liste ouverte dans la
   // colonne de l'appli et dans le tiroir du telephone
@@ -1824,7 +1701,7 @@ function route() {
   const ts = $('#topSearch');
   ts.region.innerHTML = regionOptions();
   attachSuggest(ts.id, (p, reg) => { setRegion(reg); ts.id.value = ''; go(`/p/${reg}/${idPath(p.name + '#' + p.tag)}`); });
-  ts.addEventListener('submit', (e) => { e.preventDefault(); const id = readId(ts); if (id) { setRegion(ts.region.value); ts.id.value = ''; go(`/p/${region}/${idPath(id)}`); } });
+  ts.addEventListener('submit', (e) => { e.preventDefault(); searchGo(ts); });
   const b = $('#banner');
   if (status.demo) { b.hidden = false; b.textContent = TX('Mode démo : les joueurs et les parties sont fictifs. Lance site.bat (sans démo) pour analyser de vrais joueurs.', 'Demo mode: players and games are made up. Run site.bat (without demo) to analyze real players.'); }
   else if (!status.key) { b.hidden = false; b.textContent = TX('Aucune clé Riot : copie ta clé du jour sur developer.riotgames.com puis lance cle-riot.bat.', 'No Riot key: copy your daily key from developer.riotgames.com, then run cle-riot.bat.'); }
@@ -1852,7 +1729,7 @@ function route() {
 // une bulle ouverte, la voisine s'affiche tout de suite. Rien sur un ecran tactile, rien pour une icone sans nom.
 (() => {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  const SEL = '.a-rpages img, .a-fb img, .a-fb-g img, .a-bc img, .a-rt img, .a-abil img, .a-otp-ics img, .a-otp-it img, .a-otpg img, .a-m-it img, .a-ics img, .a-otp-k img, .a-otp-p img, .a-its img, .a-go-i img, .a-kic img';
+  const SEL = '.cp img:not(.hx-i, .a-tipi img), .a-rpages img, .a-fb img, .a-fb-g img, .a-bc img, .a-rt img, .a-abil img, .a-otp-ics img, .a-otp-it img, .a-otpg img, .a-m-it img, .a-ics img, .a-otp-k img, .a-otp-p img, .a-its img, .a-go-i img, .a-kic img';
   const tip = document.createElement('div');
   tip.className = 'a-ttip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
   document.body.appendChild(tip);
@@ -1902,8 +1779,6 @@ function homeRoles(root) {
     const r = a.dataset.hrole;
     nav.querySelectorAll('a').forEach((x) => (x === a ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')));
     root.querySelectorAll('tbody[data-hrole]').forEach((tb) => { tb.hidden = tb.dataset.hrole !== r; });
-    const t = root.querySelector('#tier-t a');
-    if (t) t.textContent = t.textContent.replace(/—.*$/, `— ${r ? (a.textContent.trim()) : TX('tous les postes', 'all roles')}`);
   });
 }
 
@@ -1921,13 +1796,13 @@ function homeRoles(root) {
 
 // accueil : « Comparer deux autres champions » ouvre directement la page du duel (/matchup/a-vs-b/poste)
 document.addEventListener('submit', (e) => {
-  const f = e.target.closest && e.target.closest('.a-hm-cmp');
+  const f = e.target.closest && e.target.closest('.mx-cmp');
   if (!f) return;
   e.preventDefault();
   let map = {}; try { map = JSON.parse(f.dataset.champs || '{}'); } catch (x) { /* ignore */ }
   const a = map[(f.querySelector('#hm-a').value || '').trim().toLowerCase()];
   const b = map[(f.querySelector('#hm-b').value || '').trim().toLowerCase()];
-  const err = f.querySelector('.a-hm-err');
+  const err = f.querySelector('.mx-err');
   if (!a || !b || a[0] === b[0]) {
     if (err) { err.hidden = false; err.textContent = TX('Choisis deux champions différents dans la liste.', 'Pick two different champions from the list.'); }
     return;
@@ -1938,7 +1813,7 @@ document.addEventListener('submit', (e) => {
 
 // accueil : liste des champions avec leur portrait (la datalist native n'affiche pas d'icones)
 document.addEventListener('focusin', (e) => {
-  const inp = e.target.closest && e.target.closest('.a-hm-cmp input');
+  const inp = e.target.closest && e.target.closest('.mx-cmp input');
   if (!inp || inp.dataset.ac) return;
   inp.dataset.ac = '1';
   inp.removeAttribute('list');

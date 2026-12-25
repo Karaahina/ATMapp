@@ -307,7 +307,7 @@ fn filters() -> String {
     )
 }
 
-// ---------------------------------------------------------------- affiche du patch (refonte-pages.css .rf-pb)
+// ---------------------------------------------------------------- notes du patch (r-patch-players.css .pn-)
 
 /// un champion modifie, pris dans la note officielle si elle est lue (crate::notes), sinon dans Data Dragon
 struct PChamp {
@@ -318,6 +318,8 @@ struct PChamp {
 }
 /// une ligne de la colonne « Systemes » : icone (objet) ou sigle, nom, detail
 struct PSys {
+    /// up (vert), dn (rouge) ou vide : couleur de la nouvelle valeur
+    cls: &'static str,
     icon: String,
     name: String,
     sub: String,
@@ -334,6 +336,13 @@ fn ty_static(t: &str) -> &'static str {
         "buff" => "buff",
         "nerf" => "nerf",
         _ => "adjust",
+    }
+}
+fn sense_cls(ty: &str) -> &'static str {
+    match ty {
+        "buff" => "up",
+        "nerf" => "dn",
+        _ => "",
     }
 }
 /// ligne courte d'un changement de Data Dragon : « Q · Délai de récupération (s) : 8 → 7 »
@@ -360,12 +369,14 @@ fn poster_data(app: &App, d: &PatchDiff) -> Poster {
             .items
             .iter()
             .map(|i| PSys {
+                cls: sense_cls(crate::notes::sense(&i.en)),
                 icon: if i.id.is_empty() { String::new() } else { icon("item", &i.id, 40, "") },
                 name: esc(if en { &i.name_en } else { &i.name_fr }),
                 sub: esc(&if en { &i.en } else { &i.fr }.join(". ")),
             })
             .collect();
         systems.extend(n.systems.iter().map(|x| PSys {
+            cls: "",
             icon: String::new(),
             name: esc(if en { &x.name_en } else { &x.name_fr }),
             sub: if x.n == 0 { String::new() } else { cnt(x.n, "changement", "change") },
@@ -375,8 +386,8 @@ fn poster_data(app: &App, d: &PatchDiff) -> Poster {
     }
     let champs = groups(d, "champion").iter().map(|g| PChamp { id: g[0].id.clone(), name: name(g[0]).to_string(), ty: crate::patch::verdict(g.iter().copied()), lines: g.iter().take(3).map(|c| dd_line(c)).collect() }).collect();
     let items = groups(d, "item");
-    let mut systems: Vec<PSys> = items.iter().map(|g| PSys { icon: icon("item", &g[0].id, 40, ""), name: esc(name(g[0])), sub: esc(&g.iter().take(2).map(|c| dd_line(c)).collect::<Vec<_>>().join(". ")) }).collect();
-    systems.extend(groups(d, "rune").iter().map(|g| PSys { icon: icon("rune", &g[0].id, 40, ""), name: esc(name(g[0])), sub: esc(&dd_line(g[0])) }));
+    let mut systems: Vec<PSys> = items.iter().map(|g| PSys { cls: sense_cls(crate::patch::verdict(g.iter().copied())), icon: icon("item", &g[0].id, 40, ""), name: esc(name(g[0])), sub: esc(&g.iter().take(2).map(|c| dd_line(c)).collect::<Vec<_>>().join(". ")) }).collect();
+    systems.extend(groups(d, "rune").iter().map(|g| PSys { cls: "", icon: icon("rune", &g[0].id, 40, ""), name: esc(name(g[0])), sub: esc(&dd_line(g[0])) }));
     Poster { champs, systems, skins: vec![], official: false }
 }
 /// (champions, objets, buffs, nerfs, ajustements) : note officielle si elle est lue, sinon Data Dragon
@@ -389,48 +400,170 @@ fn counts_any(app: &App, d: &PatchDiff) -> (usize, usize, usize, usize, usize) {
         None => counts(d),
     }
 }
-const KINDS: [(&str, &str, &str, &str, &str); 3] = [("nerf", "dn", "▼", "Nerfs", "Nerfs"), ("buff", "up", "▲", "Buffs", "Buffs"), ("adjust", "", "◆", "Ajustements", "Adjustments")];
-/// l'affiche : numero du patch et icones des champions par sens a gauche, objets, systemes et skins a droite
-fn poster_html(app: &App, d: &PatchDiff, p: &Poster) -> String {
-    let roles = champ_roles(app);
-    let href = |id: &str| format!("/champion/{}", esc(&roles.get(id).map(|x| x.0.clone()).unwrap_or_else(|| id.to_string())));
-    let mut left = format!("<h2 class=\"rf-pb-n\"><b class=\"num\">{}</b><span>{}</span></h2>", patch_label(&d.patch), t("Notes de patch", "Patch notes"));
-    for (ty, cls, mk, fr, en) in KINDS {
-        let li: String = p
-            .champs
-            .iter()
-            .filter(|c| c.ty == ty)
-            .map(|c| format!("<li class=\"{cls}\"><a href=\"{}\">{}<span>{}</span></a></li>", href(&c.id), rf_ci(&c.id, 48), esc(&c.name)))
-            .collect();
-        if !li.is_empty() {
-            left.push_str(&format!("<h3 class=\"{cls}\"><span class=\"rf-mk\" aria-hidden=\"true\">{mk}</span> {}</h3><ul class=\"rf-ico\">{li}</ul>", t(fr, en)));
+/// (sens, classe de couleur, ancre, titre fr, titre en) ; meme ordre que l'accueil
+const KINDS: [(&str, &str, &str, &str, &str); 3] = [("buff", "up", "buffs", "Buffs", "Buffs"), ("nerf", "dn", "nerfs", "Nerfs", "Nerfs"), ("adjust", "ad", "ajustements", "Ajustements", "Adjustments")];
+/// ligne d'un changement decoupee : touche Data Dragon (P Q W E R, vide pour une statistique), touche ecrite, libelle, avant, apres
+#[derive(Debug, PartialEq)]
+struct Line<'a> {
+    key: &'static str,
+    shown: &'a str,
+    label: &'a str,
+    before: &'a str,
+    after: &'a str,
+}
+/// « A · Dégâts : 40 / 55 → 35 / 50 » (touches francaises de la note officielle) ; « Projectiles : nouveau » n'a pas d'avant
+fn split_line(l: &str) -> Line<'_> {
+    let (shown, rest) = l.split_once(" · ").unwrap_or(("", l));
+    let key = match shown {
+        "Passif" | "Passive" | "P" => "P",
+        "A" | "Q" => "Q",
+        "Z" | "W" => "W",
+        "E" => "E",
+        "R" => "R",
+        _ => "",
+    };
+    // « Calibrum · Dégâts » (arme d'Aphelios) : pas une touche, le nom reste dans le libelle
+    let (shown, rest) = if key.is_empty() { ("", l) } else { (shown, rest) };
+    let (head, after) = rest.split_once(" → ").unwrap_or((rest, ""));
+    let (label, v) = head.split_once(": ").unwrap_or((head, ""));
+    let (before, after) = if after.is_empty() { ("", v) } else { (v, after) };
+    Line { key, shown, label: label.trim_end(), before, after }
+}
+/// changement resume pour une petite carte : (nom, avant, apres, fin commune). Une serie par rang garde son premier et son
+/// dernier nombre (« 8 / 16 / 24 / 32 / 40 » devient « 8-40 ») ; les mots communs aux deux valeurs ne sont ecrits qu'une fois.
+pub(crate) fn brief(line: &str) -> (String, String, String, String) {
+    let l = split_line(line);
+    let label = if l.shown.is_empty() { l.label.to_string() } else { format!("{} · {}", l.shown, l.label) };
+    let short = |v: &str| -> (Vec<String>, String) {
+        let p: Vec<&str> = v.split(" / ").map(str::trim).collect();
+        let v = if p.len() > 2 && p.iter().all(|x| x.trim_start_matches(['+', ' ']).starts_with(|c: char| c.is_ascii_digit())) { format!("{}-{}", p[0], p[p.len() - 1]) } else { v.to_string() };
+        let v = v.strip_prefix("+ ").map_or(v.clone(), |x| format!("+{x}"));
+        let mut w: Vec<String> = v.split(' ').map(String::from).collect();
+        // valeur coupee dans la note (« 20% de la… ») : on s'arrete au dernier nombre entier
+        if v.ends_with('…') {
+            let k = w[..w.len() - 1].iter().rposition(|x| x.ends_with(|c: char| c.is_ascii_digit() || c == '%'));
+            let cut = w.split_off(k.map_or(w.len(), |k| k + 1)).join(" ");
+            return (w, cut);
+        }
+        (w, String::new())
+    };
+    let ((mut b, bc), (mut a, ac)) = (short(l.before), short(l.after));
+    // mots coupes identiques des deux cotes : rien a dire ; sinon « … » garde la trace de ce qui manque
+    if bc != ac {
+        for (w, c) in [(&mut b, bc), (&mut a, ac)] {
+            if !c.is_empty() {
+                w.last_mut().unwrap().push('…');
+            }
         }
     }
-    let mut right = String::new();
+    let mut k = b.iter().rev().zip(a.iter().rev()).take_while(|(x, y)| x == y).count().min(b.len().min(a.len()) - 1);
+    // la fin commune commence par un mot, jamais au milieu d'un « / niveau » ou d'un « + 10% »
+    while k > 0 && (!b[b.len() - k].starts_with(char::is_alphabetic) || !b[b.len() - k - 1].ends_with(|c: char| c.is_ascii_digit() || c == '%')) {
+        k -= 1;
+    }
+    let tail = if k > 0 { format!(" {}", b[b.len() - k..].join(" ")) } else { String::new() };
+    (label, b[..b.len() - k].join(" "), a[..a.len() - k].join(" "), tail)
+}
+/// champions a mettre dans le bandeau : renforces d'abord (sinon affaiblis), du plus joue au moins joue.
+/// ponytail: liste tenue a la main des splash illisibles une fois recadres (Akshan a l'envers, Nocturne noir sur noir)
+fn hero_picks(app: &App, p: &Poster) -> Vec<String> {
+    const SKIP: [&str; 2] = ["Akshan", "Nocturne"];
+    let roles = champ_roles(app);
+    let mut v: Vec<(&PChamp, f64)> = p.champs.iter().filter(|c| !SKIP.contains(&c.id.as_str())).map(|c| (c, roles.get(&c.id).map_or(0.0, |x| x.2))).collect();
+    let rank = |t: &str| match t { "buff" => 0, "nerf" => 1, _ => 2 };
+    v.sort_by(|a, b| rank(a.0.ty).cmp(&rank(b.0.ty)).then(b.1.total_cmp(&a.1)));
+    v.into_iter().map(|x| x.0.id.clone()).collect()
+}
+type Abil = std::collections::HashMap<String, Vec<(String, String, String, String)>>;
+/// competences (icone et nom) des champions du patch, lues dans leur fiche Data Dragon gardee sur le disque
+async fn abilities(app: &App, p: &Poster) -> Abil {
+    futures::future::join_all(p.champs.iter().map(|c| async { (c.id.clone(), app.dd.abilities(&c.id).await) })).await.into_iter().collect()
+}
+/// valeurs avant (en retrait) et apres (coloree) d'une ligne, deja echappees
+fn values(before: &str, after: &str) -> String {
+    let b = if before.is_empty() { String::new() } else { format!("<span>{before}</span> → ") };
+    if after.is_empty() { String::new() } else { format!("<p>{b}<b>{after}</b></p>") }
+}
+/// chiffres du patch, en tete de page : un lien vers chaque partie
+fn sum_html(p: &Poster, items: usize) -> String {
+    let n = |ty: &str| p.champs.iter().filter(|c| c.ty == ty).count();
+    let li = |k: usize, cls: &str, to: &str, fr: &str, en: &str| {
+        if k == 0 {
+            return String::new();
+        }
+        let l = cnt(k, fr, en).replace("nouveau skins", "nouveaux skins");
+        format!("<li class=\"{cls}\"><a href=\"#{to}\"><b class=\"num\">{k}</b> {}</a></li>", l.split_once(' ').map_or("", |x| x.1))
+    };
+    format!(
+        "<ul class=\"fx pn-sum\">{}{}{}{}{}</ul>",
+        li(n("buff"), "up", "buffs", "buff", "buff"),
+        li(n("nerf"), "dn", "nerfs", "nerf", "nerf"),
+        li(n("adjust"), "", "ajustements", "ajustement", "adjustment"),
+        li(items, "", "systemes", "objet", "item"),
+        li(p.skins.len(), "", "skins", "nouveau skin", "new skin")
+    )
+}
+/// les champions du patch, une bande par sens (vert, rouge, blanc). `inner` : liens vers le detail de la meme page (/patch/26-24),
+/// sinon vers la page de chaque champion
+fn poster_html(app: &App, d: &PatchDiff, p: &Poster, inner: bool) -> String {
+    let roles = champ_roles(app);
+    // un champion sans ligne de detail n'a pas de bloc plus bas : son lien va a sa page
+    let href = |c: &PChamp| if inner && !c.lines.is_empty() { format!("#c-{}", esc(&c.id.to_lowercase())) } else { format!("/champion/{}", esc(&roles.get(&c.id).map(|x| x.0.clone()).unwrap_or_else(|| c.id.clone()))) };
+    let mut o = String::new();
+    for (ty, cls, to, fr, en) in KINDS {
+        let cs: Vec<&PChamp> = p.champs.iter().filter(|c| c.ty == ty).collect();
+        if cs.is_empty() {
+            continue;
+        }
+        let li: String = cs.iter().map(|c| format!("<li><a href=\"{}\">{}<b>{}</b></a></li>", href(c), tile_img(app.dd.champ_by_id(&c.id).key), esc(&c.name))).collect();
+        // --n : largeur demandee par la bande (deux bandes courtes se partagent une rangee) ; --per : cases par ligne, neuf au plus
+        o.push_str(&format!("<div class=\"pn-r {cls}\" id=\"{to}\" style=\"--n:{};--per:{}\"><h3>{}</h3><ul>{li}</ul></div>", cs.len().min(9), cs.len().div_ceil(cs.len().div_ceil(9)), t(fr, en)));
+    }
+    format!("<section class=\"pn\" aria-labelledby=\"pn-t\"><h2 id=\"pn-t\"><em class=\"num\">{}</em> {}</h2><div class=\"pn-rs\">{o}</div></section>", patch_label(&d.patch), t("Notes de patch", "Patch notes"))
+}
+/// objets et systemes, puis nouveaux skins en grand
+fn extras_html(p: &Poster) -> String {
+    let mut o = String::new();
     if !p.systems.is_empty() {
         let li: String = p
             .systems
             .iter()
             .map(|x| {
-                let ic = if x.icon.is_empty() { format!("<span class=\"rf-g\">{}</span>", esc(&x.name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase())) } else { x.icon.clone() };
-                let sub = if x.sub.is_empty() { String::new() } else { format!("<small>{}</small>", x.sub) };
-                format!("<li>{ic}<div><b>{}</b>{sub}</div></li>", x.name)
+                let sub = if x.sub.is_empty() {
+                    String::new()
+                } else if x.sub.contains(" → ") {
+                    let row = |l: &str| {
+                        let l = split_line(l);
+                        let k = if l.shown.is_empty() { String::new() } else { format!("{} · ", l.shown) };
+                        format!("<small>{k}{}</small>{}", l.label, values(l.before, l.after))
+                    };
+                    x.sub.split(". ").map(row).collect()
+                } else {
+                    format!("<small>{}</small>", x.sub)
+                };
+                format!("<li class=\"{}\">{}<div><b>{}</b>{sub}</div></li>", x.cls, x.icon, x.name)
             })
             .collect();
-        right.push_str(&format!("<h3><span class=\"rf-mk\" aria-hidden=\"true\">⚙</span> {}</h3><ul class=\"rf-sys\">{li}</ul>", t("Systèmes", "Systems")));
+        o.push_str(&format!("<h3 id=\"systemes\">{}</h3><ul class=\"pn-sys\">{li}</ul>", t("Systèmes", "Systems")));
     }
     if !p.skins.is_empty() {
-        let li: String = p.skins.iter().map(|(c, s, n)| format!("<li><img src=\"/api/skin/splash/{c}/{s}.jpg\" width=\"640\" height=\"360\" alt=\"{0}\" loading=\"lazy\" decoding=\"async\"><span>{0}</span></li>", esc(n))).collect();
-        right.push_str(&format!("<h3><span class=\"rf-mk\" aria-hidden=\"true\">✦</span> {}</h3><ul class=\"rf-skins\">{li}</ul>", t("Nouveaux skins", "New skins")));
+        let n = p.skins.len();
+        let li: String = p.skins.iter().map(|(c, s, n)| format!("<li><img src=\"/api/skin/splash/{c}/{s}.jpg\" width=\"1280\" height=\"720\" alt=\"{0}\" loading=\"lazy\" decoding=\"async\"><span>{0}</span></li>", esc(n))).collect();
+        o.push_str(&format!("<h3 id=\"skins\">{}</h3><ul class=\"pn-skins\" style=\"--per:{}\">{li}</ul>", t("Nouveaux skins", "New skins"), n.div_ceil(n.div_ceil(3))));
     }
-    let right = if right.is_empty() { String::new() } else { format!("<div class=\"rf-pb-r\">{right}</div>") };
-    format!("<section class=\"rf-pb{}\"><div class=\"rf-pb-l\">{left}</div>{right}</section>", if right.is_empty() { " one" } else { "" })
+    if o.is_empty() {
+        return o;
+    }
+    format!("<section class=\"band pn-x\" style=\"--h:328\">{o}</section>")
 }
-/// « Ce qui change pour chaque champion » : un bloc par sens, une ligne par champion
-fn details_html(app: &App, p: &Poster) -> String {
+/// « Ce qui change pour chaque champion » : comme la note de Riot, un bloc par champion (portrait, poste), une ligne par
+/// changement avec l'icone de la competence, la valeur d'avant et celle d'apres
+fn details_html(app: &App, p: &Poster, ab: &Abil) -> String {
+    // une statistique de base n'a pas d'icone chez Riot : trois barres, comme « Stats du patch » dans le menu
+    const STAT: &str = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z\"/></svg>";
     let roles = champ_roles(app);
     let mut o = String::new();
-    for (ty, cls, mk, fr, en) in KINDS {
+    for (ty, cls, _, fr, en) in KINDS {
         let cs: Vec<&PChamp> = p.champs.iter().filter(|c| c.ty == ty && !c.lines.is_empty()).collect();
         if cs.is_empty() {
             continue;
@@ -438,17 +571,39 @@ fn details_html(app: &App, p: &Poster) -> String {
         let li: String = cs
             .iter()
             .map(|c| {
-                let key = roles.get(&c.id).map(|x| x.0.clone()).unwrap_or_else(|| c.id.clone());
-                format!("<li>{}<a href=\"/champion/{}\"><b>{}</b></a><p>{}</p></li>", rf_ci(&c.id, 32), esc(&key), esc(&c.name), c.lines.iter().map(|x| esc(x)).collect::<Vec<_>>().join("<br>"))
+                let (key, role) = roles.get(&c.id).map(|x| (x.0.clone(), x.1.clone())).unwrap_or_else(|| (c.id.clone(), String::new()));
+                let role = if role.is_empty() { role } else { format!("<small>{}{}</small>", role_svg(&role), if role == "BOTTOM" { "ADC" } else { role_fr(&role) }) };
+                let lines: String = c
+                    .lines
+                    .iter()
+                    .map(|l| {
+                        let l = split_line(l);
+                        let ic = ab.get(&c.id).and_then(|v| v.iter().find(|a| a.0 == l.key)).map(|a| format!("<img src=\"/api/img/{}/{}\" width=\"40\" height=\"40\" alt=\"\" title=\"{}\" loading=\"lazy\">", a.1, esc(&a.2), esc(&a.3))).unwrap_or_default();
+                        // « Passif » ne tient pas sur l'icone : il passe devant le libelle
+                        let (k, pre) = match l.key {
+                            "" => (STAT.to_string(), String::new()),
+                            "P" => (ic, format!("{} · ", esc(l.shown))),
+                            _ => (format!("{ic}<kbd>{}</kbd>", esc(l.shown)), String::new()),
+                        };
+                        format!("<li><span class=\"pn-k\">{k}</span><div><b>{pre}{}</b>{}</div></li>", esc(l.label), values(&esc(l.before), &esc(l.after)))
+                    })
+                    .collect();
+                format!(
+                    "<li class=\"pn-c\" id=\"c-{}\"><a class=\"pn-p\" href=\"/champion/{}\">{}<span><b>{}</b>{role}</span></a><ul>{lines}</ul></li>",
+                    esc(&c.id.to_lowercase()),
+                    esc(&key),
+                    tile_img(app.dd.champ_by_id(&c.id).key),
+                    esc(&c.name)
+                )
             })
             .collect();
-        o.push_str(&format!("<section class=\"rf-pd {cls}\"><h3><span class=\"rf-mk\" aria-hidden=\"true\">{mk}</span> {} <small class=\"num\">{}</small></h3><ol>{li}</ol></section>", t(fr, en), cs.len()));
+        o.push_str(&format!("<section class=\"pn-g {cls}\"><h3>{} <small class=\"num\">{}</small></h3><ol>{li}</ol></section>", t(fr, en), cs.len()));
     }
     o
 }
 /// « Ce qui change pour chaque champion » avec sa source (note officielle si elle est lue, sinon Data Dragon)
-fn details_section(app: &App, d: &PatchDiff, p: &Poster) -> String {
-    let det = details_html(app, p);
+fn details_section(app: &App, d: &PatchDiff, p: &Poster, ab: &Abil) -> String {
+    let det = details_html(app, p, ab);
     if det.is_empty() {
         return String::new();
     }
@@ -467,7 +622,7 @@ fn details_section(app: &App, d: &PatchDiff, p: &Poster) -> String {
             dd_patch(&d.to)
         )
     };
-    format!("<section><h2>{}</h2><p class=\"rf-lead\">{src}</p><div class=\"rf-pds\">{det}</div></section>", t("Ce qui change pour chaque champion", "What changes for each champion"))
+    format!("<section class=\"band\" style=\"--h:312\" id=\"detail\"><header class=\"band-h\"><h2>{}</h2><p>{src}</p></header>{det}</section>", t("Ce qui change pour chaque champion", "What changes for each champion"))
 }
 /// champions modifies dans le plus de patchs : huit lignes, la hauteur des dix patchs de history_html
 fn often_html(app: &App, all: &[PatchDiff]) -> String {
@@ -477,16 +632,20 @@ fn often_html(app: &App, all: &[PatchDiff]) -> String {
         /// buffs, nerfs, ajustements
         n: [usize; 3],
         last: String,
+        /// sens du changement a chaque patch, dans l'ordre de `all` (b, n, a, vide)
+        by: Vec<&'static str>,
     }
     let roles = champ_roles(app);
     let mut v: Vec<Row> = vec![];
-    for d in all {
+    for (j, d) in all.iter().enumerate() {
         for c in poster_data(app, d).champs {
             let i = v.iter().position(|r| r.id == c.id).unwrap_or_else(|| {
-                v.push(Row { id: c.id.clone(), name: c.name.clone(), n: [0; 3], last: d.patch.clone() });
+                v.push(Row { id: c.id.clone(), name: c.name.clone(), n: [0; 3], last: d.patch.clone(), by: vec![""; all.len()] });
                 v.len() - 1
             });
-            v[i].n[match c.ty { "buff" => 0, "nerf" => 1, _ => 2 }] += 1;
+            let k = match c.ty { "buff" => 0, "nerf" => 1, _ => 2 };
+            v[i].n[k] += 1;
+            v[i].by[j] = ["b", "n", "a"][k];
         }
     }
     // tri stable : a egalite, l'ordre de `all` reste (le changement le plus recent d'abord)
@@ -500,10 +659,11 @@ fn often_html(app: &App, all: &[PatchDiff]) -> String {
             let key = roles.get(&r.id).map(|x| x.0.clone()).unwrap_or_else(|| r.id.clone());
             let kinds: Vec<String> = [("buff", "buff"), ("nerf", "nerf"), ("ajustement", "adjustment")].iter().zip(r.n).filter(|x| x.1 > 0).map(|((fr, en), n)| cnt(n, fr, en)).collect();
             format!(
-                "<tr><th scope=\"row\"><a class=\"a-champ\" href=\"/champion/{}\">{}{}</a></th><td>{}</td><td><a href=\"/patch/{}\">{}</a></td></tr>",
+                "<tr><th scope=\"row\"><a class=\"a-champ\" href=\"/champion/{}\">{}{}</a></th><td class=\"ph-m\"><span aria-hidden=\"true\">{}</span></td><td>{}</td><td><a href=\"/patch/{}\">{}</a></td></tr>",
                 esc(&key),
-                icon("champion", &r.id, 24, ""),
+                icon("champion", &r.id, 40, ""),
                 esc(&r.name),
+                r.by.iter().map(|k| format!("<i class=\"{k}\"></i>")).collect::<String>(),
                 kinds.join(", "),
                 slug(&r.last),
                 patch_label(&r.last)
@@ -514,36 +674,77 @@ fn often_html(app: &App, all: &[PatchDiff]) -> String {
         return String::new();
     }
     let cap = l!("Champions les plus modifiés sur {} patchs", "Champions changed most often over {} patches", all.len());
-    let head = [("Champion", ""), (t("Changements", "Changes"), ""), (t("Dernier", "Latest"), "")];
+    // en-tete de la frise : du patch le plus recent (a gauche) au plus ancien, comme l'histogramme au-dessus
+    let span = all.first().zip(all.last()).map(|(a, z)| format!("{} › {}", patch_label(&a.patch), patch_label(&z.patch))).unwrap_or_default();
+    let head = [("Champion", ""), (span.as_str(), " class=\"ph-m num\""), (t("Changements", "Changes"), ""), (t("Dernier", "Latest"), "")];
     format!(
-        "<section><h2>{cap}</h2><p class=\"rf-lead\">{}</p>{}</section>",
+        "<section class=\"ph-o\"><header class=\"band-h\"><h2>{cap}</h2><p>{}</p></header><div class=\"a-panel\">{}</div></section>",
         t("Nombre de patchs où le champion a eu un buff, un nerf ou un ajustement ; à égalité, le changement le plus récent passe devant.", "Number of patches where the champion got a buff, a nerf or an adjustment; ties go to the most recent change."),
         tbl_rows(&cap, &head, &rows, "")
     )
 }
-/// colonne des derniers patchs : barre buff / nerf / ajustement, longueur = nombre de changements
+/// histogramme des derniers patchs, le plus recent a gauche : buffs au-dessus de l'axe, nerfs au-dessous, ajustements a
+/// cheval sur l'axe ; sur telephone, une ligne par patch (nerfs a gauche, buffs a droite)
 fn history_html(app: &App, all: &[PatchDiff]) -> String {
     let c: Vec<(&PatchDiff, (usize, usize, usize, usize, usize))> = all.iter().map(|d| (d, counts_any(app, d))).collect();
-    let mx = c.iter().map(|(_, x)| x.2 + x.3 + x.4).max().unwrap_or(1).max(1);
+    let mu = c.iter().map(|(_, x)| x.2).max().unwrap_or(1).max(1);
+    let md = c.iter().map(|(_, x)| x.3).max().unwrap_or(1).max(1);
     let li: String = c
         .iter()
         .map(|(d, (ch, it, b, n, a))| {
-            let lab = l!("{b} buffs, {n} nerfs, {a} ajustements", "{b} buffs, {n} nerfs, {a} adjustments");
+            let lab = [cnt(*b, "buff", "buff"), cnt(*n, "nerf", "nerf"), cnt(*a, "ajustement", "adjustment")].join(", ");
+            let bar = |k: &str, v: usize| if v == 0 { String::new() } else { format!("<i class=\"{k}\" style=\"--v:{v}\"><b>{v}</b></i>") };
             format!(
-                "<li><a href=\"/patch/{}\">Patch {}</a><span class=\"rf-hb\" style=\"width:{:.0}%\" role=\"img\" aria-label=\"{lab}\"><i class=\"b\" style=\"flex:{b}\"></i><i class=\"n\" style=\"flex:{n}\"></i><i class=\"a\" style=\"flex:{a}\"></i></span><span class=\"num\">{} · {}</span></li>",
+                "<li><a href=\"/patch/{}\">Patch {}</a><span class=\"ph-b num\" role=\"img\" aria-label=\"{lab}\">{}{}{}</span><small class=\"num\">{} · {}</small></li>",
                 slug(&d.patch),
                 patch_label(&d.patch),
-                (b + n + a) as f64 * 100.0 / mx as f64,
-                l!("{ch} champ.", "{ch} champs"),
-                l!("{it} obj.", "{it} items")
+                bar("b", *b),
+                bar("n", *n),
+                bar("a", *a),
+                l!("{ch} champ{}", "{ch} champ{}", t(".", if *ch == 1 { "" } else { "s" })),
+                l!("{it} obj{}", "{it} item{}", t(".", if *it == 1 { "" } else { "s" }))
             )
         })
         .collect();
     format!(
-        "<aside class=\"rf-side\"><h2>{}</h2><p class=\"rf-lead\">{} <span class=\"rf-lg\"><i class=\"b\"></i>buff <i class=\"n\"></i>nerf <i class=\"a\"></i>{}</span></p><ol class=\"rf-hist\">{li}</ol></aside>",
+        "<section class=\"ph\"><header class=\"band-h\"><h2 id=\"classement\">{}</h2><p>{} <span class=\"ph-lg\"><i class=\"b\"></i>buff <i class=\"n\"></i>nerf <i class=\"a\"></i>{}</span></p></header><ol class=\"ph-h\" style=\"--mu:{mu};--md:{md}\">{li}</ol></section>",
         l!("Les {} derniers patchs", "The last {} patches", all.len()),
         t("Longueur de la barre : nombre de changements.", "Bar length: number of changes."),
         t("ajustement", "adjustment")
+    )
+}
+
+// ---------------------------------------------------------------- accueil et menu
+
+/// dernier patch, pour l'accueil : (numero officiel, adresse, note officielle, champions par sens (buff, nerf, adjust),
+/// chacun (id, cle d'adresse, nom, lignes des changements))
+pub(crate) struct Last {
+    pub(crate) label: String,
+    pub(crate) href: String,
+    pub(crate) official: bool,
+    pub(crate) by: [Vec<(String, String, String, Vec<String>)>; 3],
+}
+pub(crate) fn last(app: &App) -> Option<Last> {
+    let all = crate::patch::all(app.dd.cache_dir());
+    let d = all.first()?;
+    let p = poster_data(app, d);
+    let roles = champ_roles(app);
+    let of = |ty: &str| p.champs.iter().filter(|c| c.ty == ty).map(|c| (c.id.clone(), roles.get(&c.id).map(|x| x.0.clone()).unwrap_or_else(|| c.id.clone()), c.name.clone(), c.lines.clone())).collect();
+    Some(Last { label: patch_label(&d.patch), href: format!("/patch/{}", slug(&d.patch)), official: p.official, by: [of("buff"), of("nerf"), of("adjust")] })
+}
+/// carte du dernier patch au pied du menu (index.html #nav-patch) : image d'un champion renforce, nombre de buffs et nerfs
+pub(crate) fn nav_card(app: &App) -> String {
+    let Some(l) = last(app) else { return String::new() };
+    let Some(c) = l.by.iter().flatten().next() else { return String::new() };
+    format!(
+        "<a class=\"a-nav-p\" href=\"{}\"><img src=\"/api/img/champion/{}.png\" width=\"48\" height=\"48\" alt=\"\" loading=\"lazy\"><span><b>Patch {}</b><small><span class=\"up\">{} {}</span> <span class=\"dn\">{} {}</span></small></span></a>",
+        l.href,
+        esc(&c.0),
+        l.label,
+        l.by[0].len(),
+        if l.by[0].len() == 1 { "buff" } else { "buffs" },
+        l.by[1].len(),
+        if l.by[1].len() == 1 { "nerf" } else { "nerfs" }
     )
 }
 
@@ -561,9 +762,21 @@ pub async fn patch_hub(State(app): St, h: HeaderMap) -> Response {
     m.fresh = page_fresh(&all.last().map(|d| d.from.clone()).unwrap_or_default(), &last.to, p.official);
     m.crumbs = vec![(t("Patchs", "Patches").into(), "/patch".into())];
     m.updated = all.iter().map(|d| d.at).max();
-    let art = p.champs.iter().find(|c| c.ty == "buff").or(p.champs.first()).map(|c| c.id.clone()).unwrap_or_else(|| "Ahri".into());
-    m.amb = rf_splash(&art);
-    m.body = format!("{}<div class=\"rf-split\">{}{}</div><h2 id=\"classement\">{}</h2>{}", poster_html(&app, last, &p), often_html(&app, &all), history_html(&app, &all), how_h2(), how_text());
+    // le deuxieme choix : le premier est sur la page du patch
+    let picks = hero_picks(&app, &p);
+    m.amb = rf_splash(picks.get(1).or(picks.first()).map_or("Ahri", |x| x));
+    m.hero = true;
+    m.hue = Some(312); // la teinte du site : celle du champion du bandeau virait au bleu nuit sur toute la page
+    m.aside = format!("{}<p class=\"pn-go\"><a class=\"a-btn primary\" href=\"/patch/{}\">{}</a></p>", sum_html(&p, i), slug(&last.patch), l!("Tout le patch {lp}", "All of patch {lp}"));
+    m.body = format!(
+        "{}{}{}{}<section class=\"band tone-white pn-how\" style=\"--h:308\"><h2>{}</h2><div>{}</div></section>",
+        poster_html(&app, last, &p, false),
+        extras_html(&p),
+        history_html(&app, &all),
+        often_html(&app, &all),
+        how_h2(),
+        how_text()
+    );
     render(&app, &h, m)
 }
 
@@ -579,8 +792,8 @@ pub async fn patch_page(State(app): St, h: HeaderMap, Path(n): Path<String>) -> 
     let pd = poster_data(&app, &d);
     let all = crate::patch::all(app.dd.cache_dir());
     let pos = all.iter().position(|x| x.patch == d.patch);
-    let near = |i: Option<usize>, lbl: &str| i.and_then(|i| all.get(i)).map(|x| format!("<a href=\"/patch/{}\">{lbl} {}</a>", slug(&x.patch), patch_label(&x.patch)));
-    let nav: Vec<String> = [near(pos.and_then(|i| i.checked_sub(1)), t("Patch suivant :", "Next patch:")), near(pos.map(|i| i + 1), t("Patch précédent :", "Previous patch:")), Some(format!("<a href=\"/patch#classement\">{}</a>", t("Tous les patchs", "All patches")))].into_iter().flatten().collect();
+    let near = |i: Option<usize>, lbl: &str| i.and_then(|i| all.get(i)).map(|x| format!("<a class=\"a-btn\" href=\"/patch/{}\">{lbl} {}</a>", slug(&x.patch), patch_label(&x.patch)));
+    let nav: Vec<String> = [near(pos.and_then(|i| i.checked_sub(1)), t("Patch suivant :", "Next patch:")), near(pos.map(|i| i + 1), t("Patch précédent :", "Previous patch:")), Some(format!("<a class=\"a-btn\" href=\"/patch#classement\">{}</a>", t("Tous les patchs", "All patches")))].into_iter().flatten().collect();
     // cartes Nerfs / Buffs / Ajustements du hub /patch ; les valeurs lues dans les fichiers du jeu, en repli dessous
     let mut files = String::new();
     for (kind, h2, cap) in [
@@ -603,15 +816,22 @@ pub async fn patch_page(State(app): St, h: HeaderMap, Path(n): Path<String>) -> 
             filters()
         )
     };
-    let body = format!("{}{}{files}<p class=\"rf-ctl\">{}</p>", poster_html(&app, &d, &pd), details_section(&app, &d, &pd), nav.join(""));
+    let ab = abilities(&app, &pd).await;
+    let body = format!("{}{}{}{files}<nav class=\"pn-nav\" aria-label=\"{}\">{}</nav>", poster_html(&app, &d, &pd, true), details_section(&app, &d, &pd, &ab), extras_html(&pd), t("Patchs", "Patches"), nav.join(""));
     let mut m = Meta::new(format!("/patch/{canon}"), page_title(&p), page_desc(&p, c, i));
     let roles = champ_roles(&app);
     let most = |ty: &str| {
         let mut l: Vec<(&str, f64)> = pd.champs.iter().filter(|c| c.ty == ty).map(|c| (c.name.as_str(), roles.get(&c.id).map_or(0.0, |x| x.2))).collect();
         l.sort_by(|a, b| b.1.total_cmp(&a.1));
-        l.iter().take(2).map(|x| esc(x.0)).collect::<Vec<String>>()
+        l.iter().take(2).map(|x| x.0.to_string()).collect::<Vec<String>>()
     };
-    m.h1 = page_h1(&p, &most("buff"), &most("nerf"));
+    let (up, dn) = (most("buff"), most("nerf"));
+    let hue = |v: &[String], cls: &str| v.iter().map(|x| format!("<span class=\"{cls}\">{}</span>", esc(x))).collect::<Vec<_>>();
+    m.h1 = page_h1(&p, &hue(&up, "up"), &hue(&dn, "dn"));
+    m.amb = rf_splash(hero_picks(&app, &pd).first().map_or("Ahri", |x| x));
+    m.hero = true;
+    m.hue = Some(312);
+    m.aside = sum_html(&pd, i);
     m.answer = page_answer(&p, &prev, c, i, b, nf, a);
     m.fresh = page_fresh(&d.from, &d.to, pd.official);
     m.crumbs = vec![(t("Patchs", "Patches").into(), "/patch".into()), (format!("Patch {p}"), format!("/patch/{canon}"))];
@@ -641,6 +861,19 @@ pub(crate) fn sitemap_patches(app: &App) -> Vec<(String, Option<i64>)> {
 mod tests {
     use super::*;
     #[test]
+    fn changement_resume() {
+        let b = |l: &str| { let (n, x, y, z) = brief(l); [n, x, y, z].join("|") };
+        assert_eq!(b("E · Dégâts : 8 / 16 / 24 / 32 / 40 → 10 / 20 / 30 / 40 / 50"), "E · Dégâts|8-40|10-50|");
+        assert_eq!(b("A · Coût en mana : 46 / 42 / 38 / 34 / 30 → 30"), "A · Coût en mana|46-30|30|");
+        assert_eq!(b("A · Dégâts : + 70% des dégâts d'attaque → + 60% des dégâts d'attaque"), "A · Dégâts|+70%|+60%| des dégâts d'attaque");
+        assert_eq!(b("A · Dégâts : + 55 / 70 / 85% des dégâts → + 45 / 60 / 75% des dégâts"), "A · Dégâts|+55-85%|+45-75%| des dégâts");
+        assert_eq!(b("E · Bouclier : 75 / 115 / 235 + 50% de la… → 75 / 110 / 215 + 60% de la…"), "E · Bouclier|75-235 + 50%|75-215 + 60%|");
+        assert_eq!(b("Z · Dégâts : 20 / 35 / 50 + 20% de la… → 20 / 40 / 60 + 30% de la puissance"), "Z · Dégâts|20-50 + 20%…|20-60 + 30% de la puissance|");
+        assert_eq!(b("Passif · Poison : 15 - 50 + 10% → 15 - 30 + 10% + 10% des…"), "Passif · Poison|15 - 50 + 10%|15 - 30 + 10% + 10%…|");
+        assert_eq!(b("Armure : 43 → 38"), "Armure|43|38|");
+        assert_eq!(b("R · Balles : nouveau"), "R · Balles||nouveau|");
+    }
+    #[test]
     fn adresses_de_patch() {
         assert_eq!(slug("16.24"), "26-24");
         assert_eq!(api_of("26-24").as_deref(), Some("16.24"));
@@ -652,6 +885,12 @@ mod tests {
         assert_eq!(join_and(&["a".into(), "b".into(), "c".into()]), "a, b et c");
         assert!(same_value("Z · Dégâts à l'impact : + 60% → + 60%") && !same_value("Armure : 43 → 38") && !same_value("R · Balles : nouveau"));
         let v = |x: &[&str]| x.iter().map(|y| y.to_string()).collect::<Vec<_>>();
+        let l = |x| { let l = split_line(x); (l.key, l.shown, l.label, l.before, l.after) };
+        assert_eq!(l("A · Dégâts : 40 / 55 → 35 / 50"), ("Q", "A", "Dégâts", "40 / 55", "35 / 50"));
+        assert_eq!(l("Passive · Bleed: +30% → +25%"), ("P", "Passive", "Bleed", "+30%", "+25%"));
+        assert_eq!(l("R · Projectiles : nouveau"), ("R", "R", "Projectiles", "", "nouveau"));
+        assert_eq!(l("Calibrum · Dégâts : 1 → 2"), ("", "", "Calibrum · Dégâts", "1", "2"));
+        assert_eq!(l("Changement du kit"), ("", "", "Changement du kit", "", ""));
         assert_eq!(page_h1("26.24", &v(&["Vayne", "Ryze"]), &v(&["Kai'Sa"])), "Patch 26.24 : buffs pour Vayne et Ryze, nerfs pour Kai'Sa");
     }
 }

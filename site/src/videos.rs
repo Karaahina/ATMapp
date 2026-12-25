@@ -94,6 +94,15 @@ impl Videos {
             st.0 = true;
             st.2 = "Lecture des chaînes YouTube…".into();
         }
+        // videos gardees sans champion ou sans adversaire reconnu : relues avec la detection actuelle
+        for v in self.list.lock().unwrap().iter_mut().filter(|v| v["champ"].is_null() || v["vs"].is_null()) {
+            let (c, o) = detect(v["title"].as_str().unwrap_or(""), &names);
+            for (k, x) in [("champ", c), ("vs", o)] {
+                if v[k].is_null() {
+                    v[k] = x;
+                }
+            }
+        }
         let mut msg = String::new();
         let mut seen: Vec<String> = vec![];
         for ch in self.channels() {
@@ -329,22 +338,15 @@ fn iso_ts(s: &str) -> Option<i64> {
 /// Champion joue et adversaire d'apres le titre : « Fiora vs Jax », « Challenger Fiora Top vs Jax », etc.
 /// Le premier champion cite avant « vs » est celui joue, le premier apres est l'adversaire.
 fn detect(title: &str, names: &[(String, String)]) -> (Value, Value) {
-    let t = format!(" {} ", title.to_lowercase().replace(['|', '-', '(', ')', '[', ']', ',', ':', '!', '.', '?', '/', '#', '"'], " "));
-    let split = [" vs ", " versus ", " contre "].iter().filter_map(|s| t.find(s)).min();
-    let find_in = |part: &str| -> Option<(usize, String)> {
-        names
-            .iter()
-            .filter_map(|(id, name)| {
-                [name.to_lowercase(), id.to_lowercase()].iter().filter(|n| n.len() >= 3).filter_map(|n| part.find(&format!(" {n} ")).map(|i| (i, id.clone()))).min()
-            })
-            .min()
-    };
-    match split {
-        Some(i) => (
-            find_in(&t[..i + 1]).map(|x| json!(x.1)).unwrap_or(Value::Null),
-            find_in(&t[i + 1..]).map(|x| json!(x.1)).unwrap_or(Value::Null),
-        ),
-        None => (find_in(&t).map(|x| json!(x.1)).unwrap_or(Value::Null), Value::Null),
+    // noms compares sans espace ni ponctuation, un a trois mots a la fois : « Master Yi » = MasterYi, « Dr. Mundo » = DrMundo
+    let squash = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let keys: std::collections::HashMap<String, &str> = names.iter().flat_map(|(id, n)| [(squash(n), id.as_str()), (squash(id), id.as_str())]).collect();
+    let low: String = title.to_lowercase().chars().filter(|c| !matches!(c, '\'' | '’' | '.')).map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
+    let w: Vec<&str> = low.split_whitespace().collect();
+    let find = |p: &[&str]| -> Value { (0..p.len()).find_map(|i| (1..=3).filter(|n| i + n <= p.len()).find_map(|n| keys.get(&p[i..i + n].concat()))).map_or(Value::Null, |id| json!(id)) };
+    match w.iter().position(|x| matches!(*x, "vs" | "versus" | "contre")) {
+        Some(i) => (find(&w[..i]), find(&w[i + 1..])),
+        None => (find(&w), Value::Null),
     }
 }
 
@@ -353,9 +355,18 @@ mod t {
     #[test]
     fn titres() {
         let n: Vec<(String, String)> = [("Fiora", "Fiora"), ("Jax", "Jax"), ("LeeSin", "Lee Sin"), ("MonkeyKing", "Wukong"), ("Ahri", "Ahri"), ("Kaisa", "Kai'Sa")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-        for t in ["Challenger Fiora vs Jax - Top", "KR Grandmaster | Lee Sin JUNGLE vs Wukong", "Ahri Mid - Patch 26.23", "Kai'Sa vs Ahri? ADC"] {
-            println!("{t} => {:?}", super::detect(t, &n));
+        let n: Vec<(String, String)> = n.into_iter().chain([("MasterYi", "Maître Yi"), ("DrMundo", "Dr. Mundo"), ("Vi", "Vi"), ("KSante", "K'Santé"), ("Renata", "Renata Glasc")].map(|(a, b)| (a.to_string(), b.to_string()))).collect();
+        for (t, a, b) in [
+            ("Challenger Fiora vs Jax - Top", "Fiora", "Jax"),
+            ("KR Grandmaster | Lee Sin JUNGLE vs Wukong", "LeeSin", "MonkeyKing"),
+            ("Kai'Sa vs Ahri? ADC", "Kaisa", "Ahri"),
+            ("Master Yi Top vs Dr. Mundo - EUW Master Patch 26.24", "MasterYi", "DrMundo"),
+            ("Vi Jungle vs K'Sante (Renata) - EUW", "Vi", "KSante"),
+            ("Renata Glasc Support vs Vi", "Renata", "Vi"),
+        ] {
+            assert_eq!(super::detect(t, &n), (serde_json::json!(a), serde_json::json!(b)), "{t}");
         }
+        assert_eq!(super::detect("Ahri Mid - Patch 26.23", &n).1, serde_json::Value::Null);
         assert_eq!(super::player_of("Shen Top vs Jax — 4/5/18 (WIN) | KR Grandmaster 1499 LP\nSkin: x\n- Played by: 잘 자#461\n\nTimeline:"), Some(("잘 자".into(), "461".into(), 1499)));
         assert_eq!(super::player_of("#Janna Support played by \"물만난물고기@KR33\", KR Master 98 LP Watch more"), Some(("물만난물고기".into(), "KR33".into(), 98)));
         let m = super::meta_of("Janna Support vs Pyke - KR Master Patch 25.24");

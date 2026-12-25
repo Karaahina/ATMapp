@@ -143,6 +143,11 @@ impl Pros {
     pub async fn get(&self, year: i32) -> Value {
         localize(self.images(dedup(self.get_fr(year).await)))
     }
+    /// Derniere liste gardee sur le disque, quel que soit son age (aucune requete).
+    pub fn last(&self) -> Option<Value> {
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&self.file).ok()?).ok()?;
+        Some(localize(self.images(dedup(v))))
+    }
     /// logos et photos deja telecharges (scripts/pros_images.py : cache/pros-img.json + cache/logos/*.webp)
     fn images(&self, mut v: Value) -> Value {
         let idx: Value = std::fs::read_to_string(self.file.with_file_name("pros-img.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
@@ -160,12 +165,15 @@ impl Pros {
         v
     }
     async fn get_fr(&self, year: i32) -> Value {
-        if let Some((at, v)) = self.mem.lock().unwrap().as_ref() {
-            if at.elapsed() < Duration::from_secs(6 * 3600) {
-                return v.clone();
-            }
+        let kept = || self.mem.lock().unwrap().as_ref().filter(|(at, _)| at.elapsed() < Duration::from_secs(6 * 3600)).map(|x| x.1.clone());
+        if let Some(v) = kept() {
+            return v;
         }
         let _g = self.busy.lock().await;
+        // une autre visite vient de la relire pendant l'attente
+        if let Some(v) = kept() {
+            return v;
+        }
         let fresh_file = std::fs::metadata(&self.file).ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).map(|e| e < Duration::from_secs(86400)).unwrap_or(false);
         if fresh_file {
             if let Some(v) = std::fs::read_to_string(&self.file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) {

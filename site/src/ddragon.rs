@@ -389,7 +389,7 @@ impl Dd {
         let items: serde_json::Map<String, Value> = self.items.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(self.en_name(format!("i:{k}")).unwrap_or_else(|| v.name.clone())))).collect();
         let runes: serde_json::Map<String, Value> = self.runes.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(self.en_name(format!("r:{k}")).unwrap_or_else(|| v.name.clone())))).collect();
         let spells: serde_json::Map<String, Value> = self.spells.read().unwrap().iter().map(|(k, v)| (k.to_string(), Value::String(v.clone()))).collect();
-        let champs: serde_json::Map<String, Value> = self.by_id.read().unwrap().values().map(|c| self.loc_champ(c.clone())).map(|c| (c.id.clone(), serde_json::json!({ "n": c.name, "k": c.key, "t": c.tags, "i": c.info }))).collect();
+        let champs: serde_json::Map<String, Value> = self.by_id.read().unwrap().values().map(|c| self.loc_champ(c.clone())).map(|c| (c.id.clone(), serde_json::json!({ "n": c.name, "k": c.key, "t": c.tags, "i": c.info, "h": crate::seo::tone(&c.id) }))).collect();
         serde_json::json!({ "version": *self.version.read().unwrap(), "items": items, "runes": runes, "spells": spells, "champs": champs })
     }
     pub fn item(&self, id: i64) -> Option<Item> {
@@ -535,13 +535,21 @@ impl Dd {
         self.spells.read().unwrap().get(&key).cloned().unwrap_or_default()
     }
 
+    /// identifiants complets des skins d'un champion (266000, 266035...) : le skin de base, puis du plus recent au plus ancien
+    pub async fn skin_ids(&self, id: &str) -> Vec<i64> {
+        let key = self.champ_by_id(id).key;
+        let mut v: Vec<i64> = self.skins_of(id).await.iter().map(|x| x.0).collect();
+        v.sort_by_key(|n| if *n == 0 { i64::MIN } else { -n });
+        v.into_iter().map(|n| key * 1000 + n).collect()
+    }
     async fn skins_of(&self, id: &str) -> Vec<(i64, String)> {
         let v = self.version.read().unwrap().clone();
         let file = format!("champ_{id}{}.json", crate::i18n::t("", "_en"));
         self.json_cached(&format!("{DD}/cdn/{v}/data/{}/champion/{id}.json", crate::i18n::t("fr_FR", "en_US")), &file)
             .await
             .and_then(|j| j["data"][id]["skins"].as_array().cloned())
-            .map(|a| a.iter().filter_map(|s| Some((s["num"].as_i64()?, s["name"].as_str().unwrap_or("").to_string()))).collect())
+            // « parentSkin » : variante de couleur d'un skin, sans image a elle
+            .map(|a| a.iter().filter(|s| s["parentSkin"].is_null()).filter_map(|s| Some((s["num"].as_i64()?, s["name"].as_str().unwrap_or("").to_string()))).collect())
             .unwrap_or_default()
     }
 

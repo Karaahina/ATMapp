@@ -14,15 +14,13 @@
 
 /* ---------------------------------------------------------------- fond d'art et bandeau */
 article.seo:has(> .rf-amb) { position: relative; isolation: isolate; }
-.rf-amb { position: absolute; z-index: -1; top: 0; right: 0; width: 62%; height: 1100px; pointer-events: none;
-  background: var(--rf-img) 30% 20% / cover no-repeat; opacity: 0.16; filter: blur(2px);
-  mask-image: linear-gradient(to left, #000 10%, transparent 85%), linear-gradient(#000 40%, transparent); mask-composite: intersect; }
+
 .rf-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: var(--s-16) var(--s-24); align-items: flex-end; justify-content: space-between;
   min-height: 150px; padding: var(--s-24); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-panel); }
 .rf-hero::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 62%; background: var(--rf-img) 50% 22% / cover no-repeat; opacity: 0.42;
   mask-image: linear-gradient(to left, #000 35%, transparent); }
 .rf-hero > * { position: relative; min-width: 0; }
-.rf-hero-t { flex: 1 1 30rem; }
+
 .seo .rf-hero h1 { margin: 0 0 var(--s-8); font-size: 1.5rem; line-height: 1.2; text-wrap: balance; }
 .seo .rf-hero .answer p { margin: 0; max-width: 68ch; font-size: var(--fs-14); line-height: 1.5; }
 .rf-hero + .rf-kpi, .rf-hero + .fresh { margin-top: var(--s-8); }
@@ -66,7 +64,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 .rf-nm > small { color: var(--muted); font-size: var(--fs-12); }
 .rf-rk .rf-v { font-weight: 600; white-space: nowrap; text-align: right; }
 .rf-bar { height: 6px; overflow: hidden; background: var(--surface-3); border-radius: 9999px; }
-.rf-bar i { display: block; height: 100%; background: var(--accent); opacity: 0.75; }
+.rf-bar i { display: block; height: 100%; background: var(--action); opacity: 0.75; }
 .rf-rk .rf-nm b:has(.a-key) { display: flex; gap: 4px; }
 .rf-rk .a-key { min-width: 0; height: auto; padding: 0 5px; font-size: 11px; line-height: 16px; }
 
@@ -191,8 +189,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 .seo .rf-sec > h2 + p { margin: 0 0 var(--s-12); color: var(--ink-2); max-width: 68ch; }
 
 /* outils : formulaire dans le bandeau (duel, recherche multiple, 404) */
-.rf-hero.rf-tool { align-items: flex-start; }
-.rf-hero.rf-tool .rf-hero-t { flex-basis: 100%; }
+
 .rf-form { display: flex; flex-wrap: wrap; gap: var(--s-8); align-items: center; width: 100%; margin-top: var(--s-16); }
 .rf-form .a-input { flex: 1 1 14rem; min-width: 0; width: auto; height: var(--ctl-lg); }
 .rf-form textarea.a-input { height: auto; min-height: 6.5rem; flex-basis: 100%; padding: 10px 12px; line-height: 1.4; }
@@ -221,7 +218,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 .rf-r1 .rf-mp img { width: 40px; height: 40px; }
 
 /* patch : valeurs des fichiers du jeu en repli */
-.rf-pd li small.rf-role { margin-left: 6px; color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
+
 .rf-files { margin-top: var(--s-24); padding-top: var(--s-12); border-top: 1px solid var(--line); }
 .rf-files > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
 .rf-files[open] > summary { margin-bottom: var(--s-12); }
@@ -235,7 +232,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 .seo .rf-toc { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: var(--s-16) 0 0; }
 .rf-toc a { display: inline-block; padding: 4px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--ink-2); font-size: var(--fs-13); }
 .rf-toc a:hover { border-color: var(--hover-line); color: var(--ink); }
-.rf-hero:has(> .rf-toc) .rf-hero-t { flex-basis: 100%; }
+
 .rf-hero > .rf-toc { margin-top: 0; }
 .seo.legal h2[id] { scroll-margin-top: 80px; }
 
@@ -258,7 +255,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 .rf-db { display: flex; height: 6px; overflow: hidden; background: var(--surface-3); border-radius: 9999px; }
 .rf-db.l { justify-content: flex-end; }
 .rf-db i { display: block; height: 100%; background: var(--muted); opacity: 0.6; }
-.rf-db i.best { background: var(--accent); opacity: 0.85; }
+.rf-db i.best { background: var(--action); opacity: 0.85; }
 @media (max-width: 640px) { .rf-duel li { grid-template-columns: 3.5rem minmax(1rem, 1fr) 6.5rem minmax(1rem, 1fr) 3.5rem; gap: 6px; padding: 7px 10px; } }
 
 /* recherche multiple : grille de /ladder, une ligne par joueur */
@@ -291,9 +288,7 @@ article.seo > .rf-hero ~ p.fresh { margin: var(--s-8) 0 0; padding: 0; backgroun
 
 /* mobile : cibles tactiles de 44 px au moins (norme §18), en-tete, onglets, filtres et depliants */
 @media (max-width: 767px) {
-  .a-top :is(.a-burger, .a-search-go) { min-width: 44px; min-height: 44px; }
-  .a-top :is(.a-brand, .a-lang a, .a-search input, .a-dd2-b) { min-height: 44px; }
-  .a-top .a-lang a { min-width: 40px; justify-content: center; }
+
   :is(.a-rkc, .a-fchip, .a-ficon, .rf-ctl a, .a-hb-roles a, .a-hb-pick, .a-select, .a-input, .pt-f select, .pt-f input) { min-height: 44px; }
   :is(.rf-ctl a, .a-hb-roles a, .a-hb-pick) { display: inline-flex; align-items: center; }
   :is(.seo, .a-page) summary { min-height: 44px; align-content: center; }

@@ -9,6 +9,7 @@
 //! une ligne de fraicheur, puis les sections H2.
 
 pub(crate) mod champion;
+mod home;
 mod hubs;
 mod legal;
 mod matchup;
@@ -16,7 +17,8 @@ mod patch;
 mod tierlist;
 
 pub use champion::{champion, counters};
-pub use hubs::{home, ladder, matchups_hub, pros, studio};
+pub use home::home;
+pub use hubs::{ladder, matchups_hub, pros, studio};
 pub(crate) use hubs::warm_home;
 pub use legal::{about, contact, legal, mentions};
 pub use tierlist::tierlist;
@@ -53,6 +55,14 @@ fn band_fr(b: &str) -> &'static str {
     match b {
         "emerald_plus" => t("Émeraude et plus", "Emerald and above"),
         "other" => t("sous Émeraude", "below Emerald"),
+        // filtre de rang de la tier list (?rank=, tier::rank_tiers)
+        "fer-bronze" => t("Fer et Bronze", "Iron and Bronze"),
+        "argent" => t("Argent", "Silver"),
+        "or" => t("Or", "Gold"),
+        "platine" => t("Platine", "Platinum"),
+        "emeraude" => t("Émeraude", "Emerald"),
+        "diamant" => t("Diamant", "Diamond"),
+        "master" => t("Maître et plus", "Master and above"),
         _ => t("tous rangs", "all ranks"),
     }
 }
@@ -267,10 +277,6 @@ pub(crate) fn role_svg(r: &str) -> String {
     };
     format!("<svg class=\"a-ri\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">{p}</svg>")
 }
-/// filtre de poste du design d'origine : l'icone seule, le nom en texte accessible (et en bulle au survol, ui.css)
-pub(crate) fn role_btn_inner(r: &str, label: &str) -> String {
-    format!("{}<span class=\"sr-only\">{label}</span>", role_svg(r))
-}
 /// « 1 partie », « 2 parties » (nombre au format francais)
 pub(crate) fn plural(n: f64, w: &str) -> String {
     format!("{} {w}{}", int(n), if n >= 2.0 { "s" } else { "" })
@@ -382,11 +388,11 @@ pub(crate) fn table(head: &[&str], rows: Vec<Vec<String>>) -> String {
     t.push_str("</tbody></table>");
     t
 }
-/// Echelle de couleur des winrates (decision d'Edwin du 2026-12-13) : seule source des seuils. render() les
-/// recopie dans <html data-wr> pour le script (app.js wrClass) ; ui.css a une classe par palier (a-wr0 a a-wr5).
-/// Bornes basses des paliers 1 a 5, en % (decision du 2026-12-13, bleu des 50 %) : < 45 rouge, 45-48 orange clair,
-/// 48-50 gris, 50-55 bleu, 55-60 ambre, >= 60 orange vif.
-pub(crate) const WR_SCALE: [f64; 5] = [45.0, 48.0, 50.0, 55.0, 60.0];
+/// Echelle de couleur des winrates (refonte du 2026-12-24) : seule source des seuils. render() les recopie dans
+/// <html data-wr> pour le script (app.js wrClass) ; atm.css a une classe par palier (a-wr0 a a-wr6, jetons --wr-0 a 6).
+/// Bornes basses des paliers 1 a 6, en % : sous 50 rouge, au-dessus vert, plus fort en s'eloignant de 50.
+/// < 46 rouge vif, 46-48 rouge, 48-49,9 rouge pale, 50,0 neutre, 50,1-52 vert pale, 52-54 vert, >= 54 vert vif.
+pub(crate) const WR_SCALE: [f64; 6] = [46.0, 48.0, 50.0, 50.1, 52.0, 54.0];
 /// Echelle de couleur des notes /100 d'une partie (anneaux de score ; decision d'Edwin du 2026-12-13), seule source :
 /// recopiee dans <html data-sc> pour le script (app.js scClass), une classe par palier dans ui.css (a-sc0 a a-sc5).
 /// < 40 rouge, 40-50 orange clair, 50-60 gris, 60-70 bleu, 70-85 ambre, >= 85 orange vif. La note vaut 4 + 40 si
@@ -400,7 +406,7 @@ pub(crate) fn wr_class(wr: f64, games: f64) -> &'static str {
         return "a-wrn";
     }
     let wr = (wr * 10.0).round() / 10.0;
-    ["a-wr0", "a-wr1", "a-wr2", "a-wr3", "a-wr4", "a-wr5"][WR_SCALE.iter().filter(|t| wr >= **t).count()]
+    ["a-wr0", "a-wr1", "a-wr2", "a-wr3", "a-wr4", "a-wr5", "a-wr6"][WR_SCALE.iter().filter(|t| wr >= **t).count()]
 }
 /// cellule de winrate : valeur coloree par l'echelle, puce d'evolution, barre divergente autour de 50 %
 /// (dessinee en CSS a partir de --d, sans script). `delta` : evolution depuis le patch precedent, en points.
@@ -502,37 +508,6 @@ pub(crate) fn icon(kind: &str, id: &str, px: u32, alt: &str) -> String {
     }
     format!("<img class=\"a-ic\" src=\"/api/img/{kind}/{}.png\" width=\"{px}\" height=\"{px}\" alt=\"{}\" loading=\"lazy\">", esc(id), esc(alt))
 }
-/// panneau : titre (h2 ou h3, le texte de la section), sous-titre facultatif (une phrase sur la source des
-/// chiffres), contenu, pied facultatif. `id` sert d'ancre (#runes, #objets...).
-pub(crate) fn panel(tag: &str, id: &str, title: &str, sub: &str, body: &str, foot: &str) -> String {
-    let sub = if sub.is_empty() { String::new() } else { format!("<div class=\"a-panel-s\">{sub}</div>") };
-    let foot = if foot.is_empty() { String::new() } else { format!("<footer class=\"a-panel-f\">{foot}</footer>") };
-    format!("<section class=\"a-panel\" id=\"{id}\" aria-labelledby=\"{id}-t\"><header class=\"a-panel-h\"><div><{tag} class=\"a-panel-t\" id=\"{id}-t\">{title}</{tag}>{sub}</div></header><div class=\"a-panel-b\">{body}</div>{foot}</section>")
-}
-/// tuiles de chiffres de l'en-tete : (libelle, valeur deja formatee, classe de la valeur)
-pub(crate) fn tiles(t: &[(&str, String, &str)]) -> String {
-    let li: String = t.iter().map(|(l, v, c)| format!("<li class=\"a-tile\"><small>{l}</small><b class=\"{}\">{v}</b></li>", if c.is_empty() { meaning(l, v) } else { c })).collect();
-    format!("<ul class=\"a-tiles\">{li}</ul>")
-}
-/// couleur d'une valeur selon ce qu'elle mesure (une couleur par sens, ui.css « accents ») : choix et presence en
-/// ambre, bans en corail, parties en blanc attenue, or et niveaux colores par le signe (+ bleu, - rouge)
-pub(crate) fn meaning(label: &str, v: &str) -> &'static str {
-    let l = label.to_lowercase();
-    let sign = |up: &'static str, down: &'static str, flat: &'static str| if v.starts_with('-') || v.starts_with('−') { down } else if v.starts_with('+') { up } else { flat };
-    if l.contains("pick") || l.contains("présence") || l.contains("choisi") || l.contains("presence") {
-        "a-m-pick"
-    } else if l.contains("ban") {
-        "a-m-ban"
-    } else if l.starts_with("parties") || l.starts_with("games") {
-        "a-m-n"
-    } else if l.contains("or ") || l.starts_with("or") || l.contains("d'or") || l.contains("gold") {
-        sign("a-m-gold up", "a-m-gold down", "a-m-gold")
-    } else if l.contains("niveau") || l.contains("xp") || l.contains("level") {
-        sign("a-m-xp up", "a-m-xp down", "a-m-xp")
-    } else {
-        ""
-    }
-}
 /// tableau a-tbl : en-tetes (texte, attributs du <th>), lignes <tr> deja formees ; rien si aucune ligne
 pub(crate) fn tbl_rows(caption: &str, head: &[(&str, &str)], rows: &[String], cls: &str) -> String {
     if rows.is_empty() {
@@ -580,8 +555,7 @@ pub(crate) struct Meta {
     pub badge: String,
     pub tiles: String,
     pub aside: String,
-    /// banniere du design d'origine (pages de champion) : nom, sous-titre, pastilles de poste ; si `bn_name` est
-    /// rempli, le portrait, le badge et les tuiles vont dans la banniere et le H1, la reponse et la fraicheur dessous
+    /// bandeau des fiches de champion : identifiant du splash (vide ailleurs), competences, controles (main_html)
     pub bn_name: String,
     pub bn_sub: String,
     pub bn_pills: String,
@@ -593,6 +567,8 @@ pub(crate) struct Meta {
     /// reponse courte dans un bandeau a l'image de ce splash (m.aside a droite), tuiles dessous
     pub amb: String,
     pub hero: bool,
+    /// teinte de la page et de son bandeau ; None : celle du champion du splash
+    pub hue: Option<i64>,
 }
 impl Meta {
     pub fn new(path: impl Into<String>, title: impl Into<String>, desc: impl Into<String>) -> Self {
@@ -619,6 +595,7 @@ impl Meta {
             image: String::new(),
             amb: String::new(),
             hero: false,
+            hue: None,
         }
     }
 }
@@ -691,38 +668,53 @@ fn main_html(m: &Meta) -> String {
         c.push_str(&format!(" › <a href=\"{}\">{}</a>", esc(p), esc(n)));
     }
     c.push_str("</nav>");
-    // accueil : pas de fil d'Ariane visible (une seule etape) ; le JSON-LD reste
+    // 404 (chemin « / », non indexee) : pas de fil d'Ariane d'un seul element
     if m.path == "/" {
         c.clear();
     }
     let answer = if m.answer.is_empty() { String::new() } else { format!("<div class=\"answer\"><p>{}</p></div>", m.answer) };
-    // date visible = dateModified du JSON-LD = lastmod du sitemap (une seule source : Meta::updated)
-    let date = m.updated.map(|ts| l!(" Dernière mise à jour le {}.", " Last updated {}.", date_fr(ts))).unwrap_or_default();
-    let fresh = if m.fresh.is_empty() { String::new() } else { format!("<p class=\"fresh\">{}{date}</p>", m.fresh) };
+    let fresh = fresh_p(m);
+    // accueil : H1, reponse courte et fraicheur sont places par hubs::home dans m.top (bandeau, bande blanche) ; pas de
+    // fil d'Ariane visible (une seule etape), le JSON-LD reste
+    if m.path == "/" && m.index {
+        return format!("<article class=\"seo home\">{}{}</article>", m.top, m.body);
+    }
     // pages fixes : meme classe que celle que leur donne le script (sinon la page bougerait au chargement)
     let cls = if ["/a-propos", "/contact", "/conditions", "/confidentialite", "/mentions-legales"].contains(&m.path.as_str()) { "seo legal" } else { "seo" };
+    // fiche de champion (champion.rs) : bandeau au splash `bn_name` (alt `pic`) avec le H1, la reponse courte, les
+    // competences (bn_sub) et les controles (bn_pills) ; puis la bande des chiffres cles (tiles) et le corps
     if !m.bn_name.is_empty() {
-        // carte d'en-tete (reference) : portrait, H1 (nom en grand, suite plus legere), competences et reponse
-        // courte, onglets en bas ; pas de fil d'Ariane visible (JSON-LD seulement) ; la ligne de fraicheur va sous
-        // la colonne de droite de la carte, sous la reponse courte
-        let _ = &m.bn_name;
-        let bn = format!(
-            "<div class=\"a-hero a-bn\">{}<div class=\"a-bn-id\"><h1 class=\"a-bn-n\">{}</h1><div class=\"a-bn-row\">{}<div class=\"a-bn-t\">{answer}{fresh}</div></div></div>{}{}</div>{}",
-            m.pic, m.h1, m.bn_sub, m.tiles, m.aside, m.bn_pills
-        );
-        // onglets hors de la carte : ils restent colles sous l'en-tete avec la barre de filtres au defilement
-        return format!("<article class=\"{cls}\">{bn}{}{}</article>", live_button(&m.path), m.body);
+        let inner = format!("<div class=\"cp-id\">{c}<h1>{}</h1>{answer}{fresh}</div>{}{}", m.h1, m.bn_sub, m.bn_pills);
+        return format!("<article class=\"{cls} cp\" style=\"--h:{}\">{}{}{}</article>", tone(&m.bn_name), hx(&m.bn_name, &m.pic, "cp-hx", &inner), m.tiles, m.body)
+            .replace(" %", "\u{a0}%"); // « 50 % » ne se coupe pas en fin de ligne
+    }
+    // duel et hub des matchups (matchup.rs, hubs.rs) : tout le bandeau est dans m.pic, H1 et reponse compris ; reperes du
+    // fil d'Ariane et de la ligne de fraicheur
+    if m.hero && m.amb.is_empty() && !m.pic.is_empty() {
+        return format!("<article class=\"{cls}\">{}{}</article>", m.pic.replace("@crumbs@", &c).replace("@fresh@", &fresh), m.body);
     }
     let h1 = if m.pic.is_empty() && m.badge.is_empty() { format!("<h1>{}</h1>", m.h1) } else { format!("<div class=\"a-head\">{}<h1>{}</h1>{}</div>", m.pic, m.h1, m.badge) };
-    let amb = if m.amb.is_empty() { String::new() } else { format!("<div class=\"rf-amb\" style=\"--rf-img:url({})\" aria-hidden=\"true\"></div>", esc(&m.amb)) };
-    let head = if m.hero {
-        format!("<header class=\"rf-hero\" style=\"--rf-img:url({})\"><div class=\"rf-hero-t\">{h1}{answer}</div>{}</header>{}{fresh}", esc(&m.amb), m.aside, m.tiles)
-    } else {
+    // bandeau des hubs (m.amb + m.hero) : fil d'Ariane, H1 et reponse courte sur le splash, tuiles et fraicheur dessous
+    let art = m.amb.trim_start_matches("/api/splash/").split('?').next().unwrap_or("");
+    if m.hero && !art.is_empty() {
+        let hue = m.hue.unwrap_or(tone(art));
+        let head = hx(art, "", "", &format!("{c}{h1}{answer}{}", m.aside)).replacen(&format!("--h:{}", tone(art)), &format!("--h:{hue}"), 1);
+        return format!("<article class=\"{cls}\" style=\"--h:{hue}\">{head}{}{fresh}{}{}</article>", m.tiles, m.top, m.body);
+    }
+    let head = {
         let head = format!("{h1}{answer}{fresh}{}", m.tiles);
         if m.aside.is_empty() { head } else { format!("<div class=\"a-hero\"><div class=\"a-hero-t\">{head}</div>{}</div>", m.aside) }
     };
-    let live = if m.hero { String::new() } else { live_button(&m.path) };
-    format!("<article class=\"{cls}\">{amb}{c}{}{head}{live}{}</article>", m.top, m.body)
+    let live = live_button(&m.path);
+    format!("<article class=\"{cls}\">{c}{}{head}{live}{}</article>", m.top, m.body)
+}
+/// ligne de fraicheur ; date visible = dateModified du JSON-LD = lastmod du sitemap (une seule source : Meta::updated)
+pub(crate) fn fresh_p(m: &Meta) -> String {
+    if m.fresh.is_empty() {
+        return String::new();
+    }
+    let date = m.updated.map(|ts| l!(" Dernière mise à jour le {}.", " Last updated {}.", date_fr(ts))).unwrap_or_default();
+    format!("<p class=\"fresh\">{}{date}</p>", m.fresh)
 }
 /// Bouton vers la vue interactive (selecteurs de patch, de rang, tri) : rendu par le serveur pour que la page
 /// ne bouge pas au chargement ; le script n'affiche cette vue qu'au clic, jamais a la place du contenu.
@@ -744,11 +736,6 @@ fn live_button(path: &str) -> String {
     format!("<p class=\"ssr-live\"><button type=\"button\" class=\"btn ghost\" data-live>{label}</button></p>")
 }
 
-/// rangee de tuiles chiffres des hubs refaits (refonte-pages.css) : (icone ou vide, libelle, valeur en HTML)
-pub(crate) fn rf_kpi(t: &[(String, String, String)]) -> String {
-    let li: String = t.iter().map(|(ic, l, v)| format!("<li>{ic}<span>{l}</span><b class=\"num\">{v}</b></li>")).collect();
-    format!("<ul class=\"rf-kpi\">{li}</ul>")
-}
 /// icone de champion (identifiant Data Dragon) des hubs refaits
 pub(crate) fn rf_ci(id: &str, px: u32) -> String {
     format!("<img class=\"rf-ci\" src=\"/api/img/champion/{}.png\" width=\"{px}\" height=\"{px}\" alt=\"\" loading=\"lazy\">", esc(id))
@@ -758,15 +745,78 @@ pub(crate) fn rf_splash(id: &str) -> String {
     format!("/api/splash/{}?v={DDV}", esc(id))
 }
 
-/// feuilles servies ensemble sous /site.css, dans cet ordre (lib.rs site_css)
-pub(crate) const CSS_FILES: [&str; 4] = ["tokens.css", "ui.css", "patch.css", "refonte-pages.css"];
+// ---------------------------------------------------------------- teintes et bandeau (DESIGN.md)
+
+/// teinte OKLCH (0 a 359) d'un champion, lue dans son splash (data/champ-tones.json, scripts/champion-tones.py).
+/// Se pose en style="--h:NNN" ; clarte et force sont fixes dans tokens.css. Champion absent du fichier : violet du logo.
+pub(crate) fn tone(id: &str) -> i64 {
+    static T: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    T.get_or_init(|| serde_json::from_str(include_str!("../../data/champ-tones.json")).unwrap_or_default())[id].as_i64().unwrap_or(290)
+}
+/// teinte de chaque poste (listes, colonnes par poste)
+pub(crate) fn role_tone(r: &str) -> i64 {
+    match r {
+        "TOP" => 42,
+        "JUNGLE" => 142,
+        "MIDDLE" => 292,
+        "BOTTOM" => 245,
+        "UTILITY" => 345,
+        _ => 312,
+    }
+}
+/// Bandeau d'un bord a l'autre : splash officiel du champion (1215 x 717, la plus grande taille publiee par Riot), sa
+/// teinte, puis `inner` pose dessus. `alt` : nom de l'image, vide si le champion n'est pas le sujet de la page.
+pub(crate) fn hx(id: &str, alt: &str, cls: &str, inner: &str) -> String {
+    let id = esc(id);
+    format!(
+        "<header class=\"hx{}{cls}\" style=\"--h:{}\"><img class=\"hx-i\" src=\"/api/splash/{id}?v={DDV}\" width=\"1215\" height=\"717\" alt=\"{}\" fetchpriority=\"high\"><div class=\"hx-in\">{inner}</div></header>",
+        if cls.is_empty() { "" } else { " " },
+        tone(&id),
+        esc(alt)
+    )
+}
+
+/// petit drapeau en SVG (nos traces, pas d'image ni d'emoji), un par serveur Riot ; jumeau de app.js FLAG
+pub(crate) fn flag_svg(region: &str) -> String {
+    let body = match region {
+        "euw1" => r##"<rect width="24" height="16" fill="#1f4fbf"/><g fill="#f5c400"><circle cx="12" cy="3.5" r="1"/><circle cx="12" cy="12.5" r="1"/><circle cx="7.5" cy="8" r="1"/><circle cx="16.5" cy="8" r="1"/><circle cx="8.8" cy="4.8" r="1"/><circle cx="15.2" cy="4.8" r="1"/><circle cx="8.8" cy="11.2" r="1"/><circle cx="15.2" cy="11.2" r="1"/></g>"##,
+        "kr" => r##"<rect width="24" height="16" fill="#f4f4f4"/><path d="M8.4 8a3.6 3.6 0 0 1 7.2 0z" fill="#cd2e3a"/><path d="M8.4 8a3.6 3.6 0 0 0 7.2 0z" fill="#0047a0"/><g stroke="#111" stroke-width=".8"><path d="M3.5 3.5l2 1.5M3 5l2 1.5M19 10l2 1.5M18.5 11.5l2 1.5M18.5 4.5l2-1.5M19 6l2-1.5M3 11l2 1.5M3.5 12.5l2-1.5"/></g>"##,
+        "na1" => r##"<rect width="24" height="16" fill="#f4f4f4"/><g fill="#b22234"><rect width="24" height="1.8"/><rect y="3.6" width="24" height="1.8"/><rect y="7.2" width="24" height="1.8"/><rect y="10.8" width="24" height="1.8"/><rect y="14.2" width="24" height="1.8"/></g><rect width="10" height="8.6" fill="#3c3b6e"/>"##,
+        "vn2" => r##"<rect width="24" height="16" fill="#da251d"/><path d="M12 3.6l1.2 3.4h3.6l-2.9 2.1 1.1 3.4-3-2.1-3 2.1 1.1-3.4-2.9-2.1h3.6z" fill="#ffcd00"/>"##,
+        "br1" => r##"<rect width="24" height="16" fill="#009c3b"/><path d="M12 2l9 6-9 6-9-6z" fill="#ffdf00"/><circle cx="12" cy="8" r="3.2" fill="#002776"/>"##,
+        "la1" => r##"<rect width="24" height="16" fill="#f4f4f4"/><rect width="8" height="16" fill="#006847"/><rect x="16" width="8" height="16" fill="#ce1126"/>"##,
+        "la2" => r##"<rect width="24" height="16" fill="#74acdf"/><rect y="5.3" width="24" height="5.4" fill="#f4f4f4"/><circle cx="12" cy="8" r="1.6" fill="#f6b40e"/>"##,
+        "oc1" => r##"<rect width="24" height="16" fill="#012169"/><path d="M0 0l10 7M10 0L0 7" stroke="#f4f4f4" stroke-width="1.6"/><g fill="#f4f4f4"><circle cx="18" cy="4" r=".9"/><circle cx="20" cy="9" r=".9"/><circle cx="16" cy="12" r=".9"/><circle cx="5" cy="12" r="1.4"/></g>"##,
+        "tr1" => r##"<rect width="24" height="16" fill="#e30a17"/><circle cx="9.5" cy="8" r="4" fill="#f4f4f4"/><circle cx="10.6" cy="8" r="3.2" fill="#e30a17"/><circle cx="14.6" cy="8" r="1.3" fill="#f4f4f4"/>"##,
+        "ru" => r##"<rect width="24" height="16" fill="#f4f4f4"/><rect y="5.3" width="24" height="5.4" fill="#0039a6"/><rect y="10.7" width="24" height="5.3" fill="#d52b1e"/>"##,
+        "jp1" => r##"<rect width="24" height="16" fill="#f4f4f4"/><circle cx="12" cy="8" r="4" fill="#bc002d"/>"##,
+        "me1" => r##"<rect width="24" height="16" fill="#006c35"/><rect x="5" y="9.5" width="14" height="1.4" fill="#f4f4f4"/>"##,
+        "sg2" => r##"<rect width="24" height="16" fill="#f4f4f4"/><rect width="24" height="8" fill="#ef3340"/><circle cx="5.5" cy="4" r="2.4" fill="#f4f4f4"/><circle cx="6.5" cy="4" r="2.2" fill="#ef3340"/>"##,
+        "tw2" => r##"<rect width="24" height="16" fill="#fe0000"/><rect width="12" height="8" fill="#000095"/><circle cx="6" cy="4" r="2" fill="#f4f4f4"/>"##,
+        "eun1" => r##"<rect width="24" height="16" fill="#1f4fbf"/><g fill="#f5c400"><circle cx="12" cy="3.5" r="1"/><circle cx="12" cy="12.5" r="1"/><circle cx="7.5" cy="8" r="1"/><circle cx="16.5" cy="8" r="1"/></g>"##,
+        _ => return String::new(),
+    };
+    format!("<svg class=\"a-flag\" viewBox=\"0 0 24 16\" width=\"20\" height=\"14\" aria-hidden=\"true\">{body}</svg>")
+}
+
+/// feuilles servies ensemble sous /site.css (lib.rs site_css) : jetons, anciennes feuilles dans @layer old, puis la
+/// refonte hors couche (elle gagne toujours). Une feuille de page s'ajoute a la fin de CSS_NEW.
+pub(crate) const CSS_OLD: [&str; 4] = ["ui.css", "patch.css", "refonte-pages.css", "refonte-watch.css"];
+pub(crate) const CSS_NEW: &[&str] = &["atm.css", "r-lists.css", "r-patch-players.css", "r-champion.css"];
+pub(crate) fn css_bundle(web: &std::path::Path) -> String {
+    let rd = |f: &&str| std::fs::read_to_string(web.join(f)).unwrap_or_default();
+    let old: Vec<String> = CSS_OLD.iter().map(rd).collect();
+    let new: Vec<String> = CSS_NEW.iter().map(rd).collect();
+    format!("{}\n@layer old {{\n{}\n}}\n{}", rd(&"tokens.css"), old.join("\n"), new.join("\n"))
+}
 
 /// version des fichiers statiques (date de modification la plus recente) : ajoutee a leurs adresses (?v=),
 /// pour qu'ils soient gardes en cache un an et recharges des qu'ils changent
 pub(crate) fn asset_ver(web: &std::path::Path) -> String {
-    let t = ["app.js", "client.js", "patch-alert.js"]
+    let t = ["app.js", "client.js", "patch-alert.js", "tokens.css"]
         .iter()
-        .chain(CSS_FILES.iter())
+        .chain(CSS_OLD.iter())
+        .chain(CSS_NEW.iter())
         .filter_map(|f| std::fs::metadata(web.join(f)).and_then(|m| m.modified()).ok())
         .filter_map(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
@@ -868,13 +918,14 @@ fn render_status(app: &App, h: &HeaderMap, m: Meta, code: StatusCode) -> Respons
             out.replace_range(a..a + b + 9, "");
         }
     }
+    out = out.replacen("<div id=\"nav-patch\"></div>", &patch::nav_card(app), 1);
     // seuils de l'echelle de winrate pour le script (une seule source : WR_SCALE)
     let scale: Vec<String> = WR_SCALE.iter().map(|x| x.to_string()).collect();
     let sc: Vec<String> = SCORE_SCALE.iter().map(|x| x.to_string()).collect();
     let lang = t("fr", "en");
     out = out.replacen(&format!("<html lang=\"{lang}\">"), &format!("<html lang=\"{lang}\" data-wr=\"{}\" data-wr-min=\"{WR_MIN_GAMES}\" data-sc=\"{}\">", scale.join(" "), sc.join(" ")), 1);
     // contenu de la page dans <main> : lu par les moteurs, remplace par l'interface des que le script tourne
-    out = out.replacen("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\"></main>", &format!("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\">{}</main>", main_html(&m)), 1);
+    out = out.replacen("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\"></main>", &format!("<main id=\"view\" class=\"pg-in\" tabindex=\"-1\">{}</main>", main_html(&m).replace(" %", "\u{a0}%")), 1); // « 50 % » ne se coupe pas en fin de ligne
     out = nofollow(&out, &indexed_paths(app));
     // page francaise : tous les liens internes passent sous /fr (avant d'ajouter le selecteur de langue)
     out = if en { crate::i18n::en_links(&out) } else { crate::i18n::fr_links(&out) };
@@ -926,7 +977,7 @@ pub(crate) fn not_found(app: &App, h: &HeaderMap) -> Response {
     m.amb = rf_splash("Bard");
     let ph = t("Joueur#TAG, champion, équipe pro", "Player#TAG, champion, pro team");
     m.aside = format!(
-        "<form class=\"rf-big\" data-nf role=\"search\" autocomplete=\"off\"><input class=\"a-input\" name=\"id\" data-global=\"1\" placeholder=\"{ph}\" aria-label=\"{ph}\"><select class=\"a-select\" name=\"region\" aria-label=\"{}\"><option value=\"euw1\">EUW</option></select><button class=\"a-btn primary\" type=\"submit\">{}</button></form>",
+        "<form class=\"hs\" data-nf role=\"search\" autocomplete=\"off\"><input name=\"id\" data-global=\"1\" placeholder=\"{ph}\" aria-label=\"{ph}\"><select name=\"region\" aria-label=\"{}\"><option value=\"euw1\">EUW</option></select><button type=\"submit\">{}</button></form>",
         t("Serveur", "Server"),
         t("Rechercher", "Search")
     );
@@ -937,11 +988,13 @@ pub(crate) fn not_found(app: &App, h: &HeaderMap) -> Response {
         .filter_map(|(r, rn)| champs.iter().find(|c| s(&c["role"]) == *r && tierlist::headline(c)).map(|c| (rn, c)))
         .map(|(rn, c)| {
             format!(
-                "<li><a href=\"/champion/{}\">{}<span>{}<small>{} · {}</small></span></a></li>",
+                "<li style=\"--h:{}\"><a class=\"ro-1\" href=\"/champion/{}\">{}<span><b>{}</b><small>{}</small></span><span class=\"num {}\">{}</span></a></li>",
+                role_tone(s(&c["role"])),
                 esc(s(&c["key"])),
-                rf_ci(s(&c["champ"]), 32),
+                tile_img(app.dd.champ_by_id(s(&c["champ"])).key),
                 esc(s(&c["name"])),
                 l!("n°1 {rn}", "#1 {rn}"),
+                wr_class(f(&c["wr"]), f(&c["g"])),
                 pct(f(&c["wr"]))
             )
         })
@@ -949,7 +1002,7 @@ pub(crate) fn not_found(app: &App, h: &HeaderMap) -> Response {
     let mut b = String::new();
     if !tops.is_empty() {
         b.push_str(&format!(
-            "<section class=\"rf-sec\"><h2>{}</h2><p>{}</p><ul class=\"rf-links\">{tops}</ul></section>",
+            "<section class=\"nf\"><h2>{}</h2><p>{}</p><ul class=\"ro-g\">{tops}</ul></section>",
             t("Les n°1 de chaque poste", "The #1 in each role"),
             l!("Tier list classée : {}.", "Ranked tier list: {}.", scope_title(&tl["scope"]))
         ));
@@ -962,8 +1015,8 @@ pub(crate) fn not_found(app: &App, h: &HeaderMap) -> Response {
         ("/watch", t("Regarder", "Watch"), t("parties en cours du top", "live games from the top of the ladder")),
         ("/duel", "Duel", t("deux joueurs stat par stat", "two players stat by stat")),
     ];
-    let li: String = pages.iter().map(|(u, n, d)| format!("<li><a href=\"{u}\"><span>{n}<small>{d}</small></span></a></li>")).collect();
-    b.push_str(&format!("<section class=\"rf-sec\"><h2>{}</h2><ul class=\"rf-links\">{li}</ul></section>", t("Pages du site", "Site pages")));
+    let li: String = pages.iter().map(|(u, n, d)| format!("<li><a href=\"{u}\"><b>{n}</b><small>{d}</small></a></li>")).collect();
+    b.push_str(&format!("<section class=\"nf\"><h2>{}</h2><ul class=\"nf-l\">{li}</ul></section>", t("Pages du site", "Site pages")));
     m.body = b;
     render_status(app, h, m, StatusCode::NOT_FOUND)
 }
@@ -1125,19 +1178,19 @@ mod tests {
     }
     #[test]
     fn echelle_winrate() {
-        assert_eq!(wr_class(44.9, 100.0), "a-wr0");
-        assert_eq!(wr_class(45.0, 100.0), "a-wr1");
+        assert_eq!(wr_class(45.9, 100.0), "a-wr0");
+        assert_eq!(wr_class(46.0, 100.0), "a-wr1");
         assert_eq!(wr_class(47.96, 100.0), "a-wr2"); // affiche 48,0 %
-        assert_eq!(wr_class(49.94, 100.0), "a-wr2"); // affiche 49,9 %
-        assert_eq!(wr_class(49.96, 100.0), "a-wr3"); // affiche 50,0 % : bleu des 50 %
-        assert_eq!(wr_class(54.9, 100.0), "a-wr3");
-        assert_eq!(wr_class(55.0, 100.0), "a-wr4");
-        assert_eq!(wr_class(57.0, 100.0), "a-wr4");
-        assert_eq!(wr_class(60.0, 100.0), "a-wr5");
-        assert_eq!(wr_class(85.0, 100.0), "a-wr5");
+        assert_eq!(wr_class(49.94, 100.0), "a-wr2"); // affiche 49,9 % : encore rouge
+        assert_eq!(wr_class(49.96, 100.0), "a-wr3"); // affiche 50,0 % : neutre
+        assert_eq!(wr_class(50.04, 100.0), "a-wr3");
+        assert_eq!(wr_class(50.1, 100.0), "a-wr4"); // vert des 50,1 %
+        assert_eq!(wr_class(52.0, 100.0), "a-wr5");
+        assert_eq!(wr_class(54.0, 100.0), "a-wr6");
+        assert_eq!(wr_class(85.0, 100.0), "a-wr6");
         assert_eq!(wr_class(85.0, 9.0), "a-wrn");
         let c = wr_td(52.94, 500.0, Some(-0.31));
-        assert!(c.contains("a-wr3") && c.contains("52,9 %") && c.contains("a-delta down") && c.contains(">−0,3") && c.contains("--d:2.94"), "{c}");
+        assert!(c.contains("a-wr5") && c.contains("52,9 %") && c.contains("a-delta down") && c.contains(">−0,3") && c.contains("--d:2.94"), "{c}");
         assert!(wr_td(50.0, 500.0, Some(0.01)).contains("a-delta eq")); // ecart nul : « = »
     }
     #[test]

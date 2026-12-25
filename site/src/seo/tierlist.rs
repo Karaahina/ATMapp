@@ -130,7 +130,7 @@ fn t_answer_mode(mf: &str, top: &[String], n: usize, games: f64, arena: bool) ->
 fn h_role_table(rl: &str) -> String {
     l!("Classement complet des champions {rl}", "Every {rl} champion, ranked")
 }
-/// maquette refs/target_tierlist.jpeg (Edwin, 2026-12-16) : dix champions par poste, un tableau par poste
+/// titre d'une colonne du classement par poste
 fn h_role_top(rl: &str) -> String {
     l!("Les 10 meilleurs champions {rl}", "The 10 best {rl} champions")
 }
@@ -140,9 +140,18 @@ fn t_role_more(r: &str, rl: &str, n: usize) -> String {
         "<a href=\"/tierlist/ranked/{r}\">All {n} ranked {rl} champions</a> with their ban rate · updated continuously"
     )
 }
-#[allow(dead_code)]
 fn h_all_table() -> &'static str {
-    t("Classement de tous les champions, tous postes", "Every champion in every role, ranked")
+    t("Classement de tous les champions, <em>tous postes</em>", "Every champion in <em>every role</em>, ranked")
+}
+/// commande qui deplie la fin du tableau unique (TL_FIRST lignes visibles, le reste est dans la page)
+fn t_all_rows(n: usize) -> String {
+    l!("Afficher les {n} lignes du classement", "Show all {n} rows of the ranking")
+}
+fn h_by_role() -> &'static str {
+    t("Le top 10 <em>de chaque poste</em>", "The top 10 <em>in each role</em>")
+}
+fn t_by_role() -> &'static str {
+    t("Chaque champion est noté face aux autres champions de son poste : un tier S en jungle ne se compare pas à un tier S en support.", "Each champion is rated against the others in its role: an S tier jungler can't be compared with an S tier support.")
 }
 /// ordre du classement global : tier d'abord (calcule dans chaque poste), puis score ; meme ordre dans app.js tierlist()
 pub(super) fn global_order<'a>(champs: &[&'a Value]) -> Vec<&'a Value> {
@@ -161,7 +170,7 @@ fn t_rare(at: &str, l: &[String]) -> String {
     )
 }
 fn h_climb(at: &str) -> String {
-    l!("Les picks les plus sûrs {at} pour monter en classé", "Safest picks {at} to climb ranked")
+    l!("Les picks les plus sûrs {at} <em>pour monter en classé</em>", "Safest picks {at} <em>to climb ranked</em>")
 }
 fn t_climb(at: &str, med: f64) -> String {
     l!(
@@ -171,7 +180,7 @@ fn t_climb(at: &str, med: f64) -> String {
     )
 }
 fn h_method() -> &'static str {
-    t("Comment ATMapp calcule les tiers", "How ATMapp calculates tiers")
+    t("Comment ATMapp <em>calcule les tiers</em>", "How ATMapp <em>calculates tiers</em>")
 }
 fn t_method(min_g: f64) -> String {
     l!(
@@ -209,7 +218,7 @@ fn t_other_roles(links: &[String]) -> String {
     )
 }
 fn h_modes() -> &'static str {
-    t("Tier list ARAM et Arena", "ARAM and Arena tier lists")
+    t("Tier list <em>ARAM et Arena</em>", "<em>ARAM and Arena</em> tier lists")
 }
 fn t_modes() -> &'static str {
     t(
@@ -305,11 +314,13 @@ pub(crate) fn role_small(r: &str) -> String {
 /// tableau d'une tier list : rang, champion, tier, winrate (echelle + barre), pickrate et bans (barres), parties.
 /// Les barres et les couleurs sont dans le HTML (variables CSS) : rien ne depend du script.
 fn tl_table(caption: &str, l: &[&Value], arena: bool, ex: Option<&Extra>) -> String {
-    if l.is_empty() {
-        return String::new();
-    }
-    let max = |k: &str| l.iter().map(|c| f(&c[k])).fold(0.0, f64::max);
-    let bans = !arena && l.iter().any(|c| c["br"].is_number());
+    tl_table_multi(caption, &[("", l.to_vec())], arena, ex)
+}
+/// meme tableau, une ou plusieurs listes : une <tbody data-hrole="POSTE"> par liste, la premiere visible (accueil :
+/// le script bascule d'un poste a l'autre sur place)
+pub(crate) fn tl_table_multi(caption: &str, lists: &[(&str, Vec<&Value>)], arena: bool, ex: Option<&Extra>) -> String {
+    let Some((_, first)) = lists.first().filter(|x| !x.1.is_empty()) else { return String::new() };
+    let bans = !arena && first.iter().any(|c| c["br"].is_number());
     let mut h = format!("<table class=\"a-tbl a-tlt\" data-sortable><caption>{}</caption><thead><tr><th scope=\"col\" class=\"n a-rk\">#</th><th scope=\"col\">Champion</th><th scope=\"col\" class=\"c\" data-sort>Tier</th>", esc(caption));
     if arena {
         h.push_str(t("<th scope=\"col\" class=\"n\" data-sort>1re place</th><th scope=\"col\" class=\"n\" data-sort=\"asc\">Place moyenne</th>", "<th scope=\"col\" class=\"n\" data-sort>1st place</th><th scope=\"col\" class=\"n\" data-sort=\"asc\">Avg. placement</th>"));
@@ -323,12 +334,23 @@ fn tl_table(caption: &str, l: &[&Value], arena: bool, ex: Option<&Extra>) -> Str
     if ex.is_some() {
         h.push_str(t("<th scope=\"col\" class=\"c\" data-pri=\"3\">Tendance</th><th scope=\"col\" data-pri=\"3\">Recommandé</th>", "<th scope=\"col\" class=\"c\" data-pri=\"3\">Trend</th><th scope=\"col\" data-pri=\"3\">Recommended</th>"));
     }
-    h.push_str("</tr></thead><tbody>");
+    h.push_str("</tr></thead>");
+    for (n, (reg, l)) in lists.iter().enumerate() {
+        h.push_str(&if lists.len() == 1 { "<tbody>".to_string() } else { format!("<tbody data-hrole=\"{reg}\"{}>", if n == 0 { "" } else { " hidden" }) });
+        h.push_str(&tl_rows(l, arena, bans, ex));
+        h.push_str("</tbody>");
+    }
+    h.push_str("</table>");
+    h
+}
+fn tl_rows(l: &[&Value], arena: bool, bans: bool, ex: Option<&Extra>) -> String {
+    let max = |k: &str| l.iter().map(|c| f(&c[k])).fold(0.0, f64::max);
     let (mpr, mbr, mt1) = (max("pr"), max("br"), max("top1"));
+    let mut h = String::new();
     for (i, c) in l.iter().enumerate() {
         let g = f(&c["g"]);
         let th = champ_th(s(&c["champ"]), s(&c["key"]), s(&c["name"]));
-        let th = if ex.is_some() { format!("<th scope=\"row\"><a class=\"a-champ\" href=\"/champion/{}\"><img src=\"/api/img/champion/{}.png\" width=\"28\" height=\"28\" alt=\"\" loading=\"lazy\"><span><b>{}</b>{}</span></a></th>", esc(s(&c["key"])), esc(s(&c["champ"])), esc(s(&c["name"])), role_small(s(&c["role"]))) } else { th };
+        let th = if ex.is_some() { format!("<th scope=\"row\"><a class=\"a-champ\" href=\"/champion/{}\"><img src=\"/api/img/champion/{}.png\" width=\"40\" height=\"40\" alt=\"\" loading=\"lazy\"><span><b>{}</b>{}</span></a></th>", esc(s(&c["key"])), esc(s(&c["champ"])), esc(s(&c["name"])), role_small(s(&c["role"]))) } else { th };
         h.push_str(&format!("<tr><td class=\"n a-rk\">{}</td>{th}<td class=\"c\" data-v=\"{}\">{}</td>", i + 1, f(&c["score"]), tier_badge(s(&c["tier"]))));
         if arena {
             h.push_str(&rate_td(Some(f(&c["top1"])), mt1, ""));
@@ -346,37 +368,74 @@ fn tl_table(caption: &str, l: &[&Value], arena: bool, ex: Option<&Extra>) -> Str
         }
         h.push_str("</tr>");
     }
-    h.push_str("</tbody></table>");
     h
 }
-/// panneau : titre (h2, le texte de la section), tableau, pied facultatif
-fn panel(id: &str, title: &str, table: &str, foot: &str) -> String {
-    let foot = if foot.is_empty() { String::new() } else { format!("<footer class=\"a-panel-f\">{foot}</footer>") };
-    format!("<section class=\"a-panel\" aria-labelledby=\"{id}\"><header class=\"a-panel-h\"><h2 class=\"a-panel-t\" id=\"{id}\">{title}</h2></header><div class=\"a-panel-b\">{table}</div>{foot}</section>")
+/// lignes visibles du tableau unique avant « afficher tout » (r-lists.css .tl-long)
+const TL_FIRST: usize = 50;
+/// panneau d'un classement : titre (h2), portraits par tier facultatifs, tableau. Au-dela de TL_FIRST lignes, la suite est
+/// dans la page mais repliee : une case a cocher la deplie, le filtre par nom cherche dans tout (CSS seul, aucun script).
+fn panel(id: &str, title: &str, board: &str, table: &str, rows: usize) -> String {
+    let long = rows > TL_FIRST + 20;
+    let more = if long { format!("<label class=\"hb-more tl-more\"><input type=\"checkbox\" class=\"sr-only\">{}</label>", t_all_rows(rows)) } else { String::new() };
+    let h = if title.is_empty() { String::new() } else { format!("<h2 class=\"tl-h\" id=\"{id}\">{title}</h2>") };
+    format!("<section class=\"a-panel tl-p{}\"{}>{h}{board}{table}{more}</section>", if long { " tl-long" } else { "" }, if title.is_empty() { String::new() } else { format!(" aria-labelledby=\"{id}\"") })
 }
+/// la tier list d'un coup d'oeil : une ligne par tier, les portraits dans l'ordre du score (jumeau : app.js tlBoard)
+fn board(l: &[&Value], arena: bool) -> String {
+    let rows: String = TIER_BANDS
+        .iter()
+        .filter_map(|(tier, _)| {
+            let li: String = l
+                .iter()
+                .filter(|c| s(&c["tier"]) == *tier)
+                .map(|c| {
+                    let n = esc(s(&c["name"]));
+                    let v = if arena { nf1(f(&c["pl"])) } else { pct(f(&c["wr"])) };
+                    format!("<li><a href=\"/champion/{}\" title=\"{n} · {v}\"><img src=\"/api/img/champion/{}.png\" width=\"52\" height=\"52\" alt=\"{n}\" loading=\"lazy\"></a></li>", esc(s(&c["key"])), esc(s(&c["champ"])))
+                })
+                .collect();
+            (!li.is_empty()).then(|| format!("<li>{}<ul>{li}</ul></li>", tier_shield(tier, true)))
+        })
+        .collect();
+    format!("<ol class=\"tl-b\" aria-label=\"{}\">{rows}</ol>", t("Champions par tier", "Champions by tier"))
+}
+/// cartes a l'image du champion, cinq de front : (ligne du haut, teinte, champion, ligne du bas)
+fn cards(app: &App, l: &[(String, i64, &Value, String)]) -> String {
+    let li: String = l
+        .iter()
+        .map(|(top, h, c, bot)| {
+            format!(
+                "<li style=\"--h:{h}\"><a href=\"/champion/{}\">{}<span class=\"tl-ct\">{top}</span><b>{}</b><span class=\"num\">{bot}</span></a></li>",
+                esc(s(&c["key"])),
+                tile_img(app.dd.champ_by_id(s(&c["champ"])).key),
+                esc(s(&c["name"]))
+            )
+        })
+        .collect();
+    format!("<ul class=\"tl-5\">{li}</ul>")
+}
+fn wr_b(c: &Value) -> String {
+    format!("<b class=\"{}\">{}</b>", wr_class(f(&c["wr"]), f(&c["g"])), pct(f(&c["wr"])))
+}
+
 /// barre de controles : modes et postes sont des liens (pages du serveur) ; rang, patch et filtre sont rendus
 /// desactives et actives par le script (ils recalculent la vue interactive), pour que rien ne bouge au chargement.
 fn controls(app: &App, mode: &str, role: Option<&str>, sc: &Value, _patch: &str, rank: Option<&str>, exact: bool) -> String {
     let cur = |b: bool| if b { " aria-current=\"page\"" } else { "" };
-    let mut c = format!("<div class=\"a-controls\" data-tl-controls><nav class=\"a-tabs\" aria-label=\"{}\">", t("Mode de jeu", "Game mode"));
-    // maquette : un seul groupe « Classé | Tous les postes » (ARAM et Arena sont dans la barre du haut)
-    for m in ["ranked", "aram", "arena", "mayhem"] {
-        if m == mode || (m == "ranked" && mode != "ranked" && indexable_mode(app, mode)) {
-            let href = if m == "ranked" { "/tierlist".to_string() } else { format!("/tierlist/{m}") };
-            c.push_str(&format!("<a href=\"{href}\"{}>{}</a>", cur(m == mode), if m == "ranked" { t("Classé", "Ranked") } else { mode_fr(m) }));
-        }
-    }
+    let mut c = String::from("<div class=\"a-controls\" data-tl-controls>");
     let rq = rank.map(|r| format!("?rank={r}")).unwrap_or_default();
-    if mode == "ranked" {
-        c.push_str(&format!("<a href=\"/tierlist{rq}\"{}>{}</a>", cur(role.is_none()), t("Tous les postes", "All roles")));
-    }
-    c.push_str("</nav>");
-    if mode == "ranked" {
-        c.push_str(&format!("<nav class=\"a-seg\" aria-label=\"{}\">", t("Poste", "Role")));
+    if mode != "ranked" {
+        c.push_str(&format!("<nav class=\"a-tabs\" aria-label=\"{}\"><a href=\"/tierlist\">{}</a>", t("Mode de jeu", "Game mode"), t("Classé", "Ranked")));
+        for m in ["aram", "arena", "mayhem"].into_iter().filter(|m| *m == mode || (*m != "mayhem" && !arr(&app.tier.tierlist(m, None, &app.dd)["champs"]).is_empty())) {
+            c.push_str(&format!("<a href=\"/tierlist/{m}\"{}>{}</a>", cur(m == mode), mode_fr(m)));
+        }
+        c.push_str("</nav>");
+    } else {
+        // un seul groupe : tous les postes, puis chaque poste (ARAM et Arena sont dans le menu)
+        c.push_str(&format!("<nav class=\"a-seg\" aria-label=\"{}\"><a href=\"/tierlist{rq}\"{}>{}</a>", t("Poste", "Role"), cur(role.is_none()), t("Tous<span> les postes</span>", "All<span> roles</span>")));
         for (r, rn) in ROLES {
-            // icone seule (design d'origine), le poste en texte accessible et en bulle
             let l = if r == "BOTTOM" { "ADC" } else { rn };
-            c.push_str(&format!("<a class=\"a-rb\" href=\"/tierlist/ranked/{r}{rq}\" data-l=\"{l}\"{}>{}</a>", cur(role == Some(r)), role_btn_inner(r, l)));
+            c.push_str(&format!("<a href=\"/tierlist/ranked/{r}{rq}\"{}>{}<span>{l}</span></a>", cur(role == Some(r)), role_svg(r)));
         }
         c.push_str("</nav>");
     }
@@ -412,12 +471,11 @@ fn controls(app: &App, mode: &str, role: Option<&str>, sc: &Value, _patch: &str,
                 )
             })
             .collect();
-        let cur_l = groups.iter().find(|g| g.0 == cur_r).map(|g| g.1).unwrap_or(first);
+        let (cur_l, cur_i) = groups.iter().find(|g| g.0 == cur_r).map(|g| (g.1, g.2[0])).unwrap_or((first, "EMERALD"));
         c.push_str(&format!(
-            "<details class=\"a-pill a-pill-rk\"><summary>{} <b>{cur_l}</b></summary><div class=\"a-rankf\" id=\"tlrank\" role=\"group\" aria-label=\"{}\">{chips}</div></details><label class=\"a-pill\"><span>{}</span><select class=\"a-select\" id=\"tlpatch\" aria-label=\"Patch\" disabled><option>{p}</option></select></label>",
+            "<details class=\"a-pill a-pill-rk\"><summary><img src=\"/ranks/mini/{cur_i}.svg\" alt=\"\" width=\"22\" height=\"20\"><span class=\"sr-only\">{}</span> <b>{cur_l}</b></summary><div class=\"a-rankf\" id=\"tlrank\" role=\"group\" aria-label=\"{}\">{chips}</div></details><label class=\"a-pill\"><select class=\"a-select\" id=\"tlpatch\" aria-label=\"Patch\" disabled><option>{p}</option></select></label>",
             t("Rang :", "Rank:"),
-            t("Rang", "Rank"),
-            t("Patch :", "Patch:")
+            t("Rang", "Rank")
         ));
     }
     let fq = t("Filtrer un champion", "Filter champions");
@@ -441,11 +499,17 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
     let t = app.tier.tierlist(mode, rank.as_deref(), &app.dd);
     let patch = s(&t["patch"]).to_string();
     let games = f(&t["matches"]);
-    let sc = scope_in(&t["scope"]);
+    // les chiffres affiches sont ceux du rang choisi : la phrase, la ligne de donnees et la description le disent
+    let mut scope = t["scope"].clone();
+    if let Some(r) = &rank {
+        scope["band"] = json!(r);
+    }
+    let sc = scope_in(&scope);
     let champs: Vec<&Value> = arr(&t["champs"]).iter().collect();
     let names = |l: &[&Value]| -> Vec<String> { l.iter().take(3).map(|c| esc(s(&c["name"]))).collect() };
     let min_g = (games * 0.002).max(30.0);
     let mut b = String::new();
+    let mut tiles = String::new();
     let (path, title, desc, h1, answer);
     match &role {
         Some(r) => {
@@ -467,25 +531,20 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
             climb.truncate(5);
             answer = t_answer_role(at, &heads, l.len(), splus, games, &sc);
             b.push_str(&controls(&app, mode, Some(r), &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
-            b.push_str(&panel("tl-role", &h_role_table(&rl), &tl_table(&h_role_table(&rl), &l, false, Some(&extra(&app, &l))), ""));
-            if !rare.is_empty() {
-                b.push_str(&t_rare(at, &rare));
-            }
+            let tbl = h_role_table(&rl);
+            b.push_str(&panel("tl-role", &tbl, &board(&l, false), &tl_table(&tbl, &l, false, Some(&extra(&app, &l))), l.len()));
+            let rare = if rare.is_empty() { String::new() } else { t_rare(at, &rare) };
             if !climb.is_empty() {
-                b.push_str(&format!("<h2>{}</h2>{}", h_climb(at), t_climb(at, med)));
-                let rows: String = climb
+                let cs: Vec<(String, i64, &Value, String)> = climb
                     .iter()
-                    .map(|c| format!("<tr>{}<td class=\"c\">{}</td>{}<td class=\"n a-g\">{}</td></tr>", champ_th(s(&c["champ"]), s(&c["key"]), s(&c["name"])), tier_badge(s(&c["tier"])), wr_td(f(&c["wr"]), f(&c["g"]), None), int(f(&c["g"]))))
+                    .map(|c| (tier_badge(s(&c["tier"])), tone(s(&c["champ"])), *c, format!("{} <small>{}</small>", wr_b(c), l!("{} parties", "{} games", int(f(&c["g"]))))))
                     .collect();
-                b.push_str(&l!(
-                    "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>{}</caption><thead><tr><th scope=\"col\">Champion</th><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\" class=\"n\">Victoires</th><th scope=\"col\" class=\"n\">Parties</th></tr></thead><tbody>{rows}</tbody></table></div>",
-                    "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>{}</caption><thead><tr><th scope=\"col\">Champion</th><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\" class=\"n\">Win rate</th><th scope=\"col\" class=\"n\">Games</th></tr></thead><tbody>{rows}</tbody></table></div>",
-                    h_climb(at)
-                ));
+                b.push_str(&format!("<section class=\"band\" style=\"--h:{}\"><div class=\"band-h\"><h2>{}</h2>{}</div>{}{rare}</section>", role_tone(r), h_climb(at), t_climb(at, med), cards(&app, &cs)));
+            } else {
+                b.push_str(&rare);
             }
             let links: Vec<String> = ROLES.iter().filter(|x| x.0 != r).map(|x| l!("<a href=\"/tierlist/ranked/{}\">tier list {}</a>", "<a href=\"/tierlist/ranked/{}\">{} tier list</a>", x.0, if crate::i18n::en() { x.1.to_string() } else { x.1.to_lowercase() })).collect();
-            b.push_str(&t_other_roles(&links));
-            b.push_str(&t_role_method(at, l.len(), min_g));
+            b.push_str(&format!("<section class=\"band wb tone-white\" style=\"--h:{}\"><div class=\"wb-t\"><div>{}</div><div>{}</div></div></section>", role_tone(r), t_other_roles(&links), t_role_method(at, l.len(), min_g)));
             path = format!("/tierlist/ranked/{r}");
             title = t_title_role(r, &pn(&t["scope"]["patch"]));
             desc = t_desc_role(&rl, games, &names(&heads), &sc);
@@ -494,41 +553,74 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
         None if mode == "ranked" => {
             let best: Vec<String> = ROLES.iter().filter_map(|(r, _)| champs.iter().find(|c| s(&c["role"]) == *r && headline(c)).map(|c| format!("{} {}", wr_n(c), role_at(r)))).collect();
             answer = t_answer_all(&best, games, &sc);
-            // bande de la maquette : le meilleur champion de chaque poste (portrait, poste, nom, winrate)
-            let strip: String = ROLES
+            // le meilleur champion de chaque poste (image, poste, nom, winrate), pose sur le bas du bandeau
+            let cs: Vec<(String, i64, &Value, String)> = ROLES
                 .iter()
-                .filter_map(|(r, _)| champs.iter().find(|c| s(&c["role"]) == *r && headline(c)).map(|c| (r, c)))
-                .map(|(r, c)| {
-                    format!(
-                        "<li><a href=\"/champion/{}\"><img src=\"/api/img/champion/{}.png\" width=\"44\" height=\"44\" alt=\"\" loading=\"lazy\"><span><small>{}{}</small><b>{}</b><small class=\"num\">{} WR</small></span></a></li>",
-                        esc(s(&c["key"])),
-                        esc(s(&c["champ"])),
-                        role_svg(r),
-                        if *r == "BOTTOM" { "ADC" } else { role_title(r) },
-                        esc(s(&c["name"])),
-                        pct(f(&c["wr"]))
-                    )
+                .filter_map(|(r, _)| champs.iter().find(|c| s(&c["role"]) == *r && headline(c)).map(|c| (*r, *c)))
+                .map(|(r, c)| (format!("{}{}", role_svg(r), role_title(r)), role_tone(r), c, format!("{} <small>WR</small>", wr_b(c))))
+                .collect();
+            tiles = format!("<section class=\"tl-top\" aria-label=\"{}\">{}</section>", crate::i18n::t("Meilleur champion de chaque poste", "Best champion in each role"), cards(&app, &cs));
+            b.push_str(&controls(&app, mode, None, &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
+            // un seul classement, tous postes (Edwin, 2026-12-24) ; le detail par poste suit en colonnes
+            let all = global_order(&champs);
+            let cap = h_all_table().replace("<em>", "").replace("</em>", "");
+            b.push_str(&panel("tl-all", h_all_table(), "", &tl_table(&cap, &all, false, Some(&extra(&app, &all))), all.len()));
+            let cols: String = ROLES
+                .iter()
+                .map(|(r, rn)| {
+                    let rl = if crate::i18n::en() { rn.to_string() } else { rn.to_lowercase() };
+                    let rl = if *r == "BOTTOM" { "ADC".to_string() } else { rl };
+                    let l: Vec<&Value> = all.iter().copied().filter(|c| s(&c["role"]) == *r).collect();
+                    let li: String = l
+                        .iter()
+                        .take(10)
+                        .map(|c| {
+                            format!(
+                                "<li><a href=\"/champion/{}\">{}<span><b>{}</b><small>{}<span class=\"num {}\">{}</span></small></span></a></li>",
+                                esc(s(&c["key"])),
+                                icon("champion", s(&c["champ"]), 40, ""),
+                                esc(s(&c["name"])),
+                                tier_badge(s(&c["tier"])),
+                                wr_class(f(&c["wr"]), f(&c["g"])),
+                                pct(f(&c["wr"]))
+                            )
+                        })
+                        .collect();
+                    format!("<li style=\"--h:{}\"><h3>{}<span>{}</span></h3><ol>{li}</ol><p>{}</p></li>", role_tone(r), role_svg(r), h_role_top(&rl), t_role_more(r, &rl, l.len()))
                 })
                 .collect();
-            b.push_str(&format!("<section class=\"a-tl-strip\" aria-label=\"{}\"><ul>{strip}</ul></section>", crate::i18n::t("Meilleur champion de chaque poste", "Best champion in each role")));
-            b.push_str(&controls(&app, mode, None, &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
-            // un tableau de dix par poste (maquette du 2026-12-16, remplace le classement unique du 2026-12-13)
-            for (r, rn) in ROLES {
-                let rl = if crate::i18n::en() { rn.to_string() } else { rn.to_lowercase() };
-                let rl = if r == "BOTTOM" { "ADC".to_string() } else { rl };
-                let l: Vec<&Value> = global_order(&champs.iter().copied().filter(|c| s(&c["role"]) == r).collect::<Vec<_>>());
-                let top = &l[..l.len().min(10)];
-                b.push_str(&panel(&format!("tl-{r}"), &h_role_top(&rl), &tl_table(&h_role_top(&rl), top, false, Some(&extra(&app, top))), &t_role_more(r, &rl, l.len())));
-            }
-            b.push_str(&format!("<h2>{}</h2>{}", h_method(), t_method(min_g)));
+            b.push_str(&format!("<section class=\"band\" style=\"--h:328\"><div class=\"band-h\"><h2>{}</h2><p>{}</p></div><ul class=\"ro-g tl-ro\">{cols}</ul></section>", h_by_role(), t_by_role()));
             let tb = if crate::i18n::en() { &TIER_BANDS_EN } else { &TIER_BANDS };
-            let bands: String = tb.iter().map(|(a, z)| format!("<tr><td class=\"c\">{}</td><td>{z}</td></tr>", tier_badge(a))).collect();
-            b.push_str(&l!(
-                "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>Tiers et place dans le poste</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Place dans le poste</th></tr></thead><tbody>{bands}</tbody></table></div>",
-                "<div class=\"a-panel a-fit\"><table class=\"a-tbl\"><caption>Tiers and position within the role</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Position in the role</th></tr></thead><tbody>{bands}</tbody></table></div>"
+            // part de chaque tier : la barre est a l'echelle (6, 12, 22, 30, 20, 10 % du poste)
+            let bands: String = tb.iter().zip([6, 12, 22, 30, 20, 10]).map(|((a, z), w)| format!("<tr><td class=\"c\">{}</td><td><span class=\"tl-ds\" style=\"--w:{w}\">{z}</span></td></tr>", tier_badge(a))).collect();
+            b.push_str(&format!(
+                "<section class=\"band wb tone-white\" style=\"--h:308\"><h2>{}</h2><div class=\"wb-t\"><div>{}{}</div><table class=\"a-tbl tl-d\">{}<tbody>{bands}</tbody></table></div></section>",
+                h_method(),
+                t_method(min_g),
+                t_method_scope(s(&t["scope"]["band"]) == "emerald_plus"),
+                crate::i18n::t(
+                    "<caption>Tiers et place dans le poste</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Place dans le poste</th></tr></thead>",
+                    "<caption>Tiers and position within the role</caption><thead><tr><th scope=\"col\" class=\"c\">Tier</th><th scope=\"col\">Position in the role</th></tr></thead>"
+                )
             ));
-            b.push_str(&t_method_scope(s(&t["scope"]["band"]) == "emerald_plus"));
-            b.push_str(&format!("<h2>{}</h2>{}", h_modes(), t_modes()));
+            // ARAM et Arena : une image par mode, son champion de tete
+            let md: String = ["aram", "arena"]
+                .iter()
+                .filter_map(|m| {
+                    let x = app.tier.tierlist(m, None, &app.dd);
+                    let c = arr(&x["champs"]).iter().find(|c| f(&c["g"]) >= MODE_MIN_G)?;
+                    let id = s(&c["champ"]);
+                    let v = if *m == "arena" { l!("{} de 1re place", "{} first place", pct(f(&c["top1"]))) } else { format!("{} WR", pct(f(&c["wr"]))) };
+                    Some(format!(
+                        "<li style=\"--h:{}\"><a href=\"/tierlist/{m}\"><img src=\"{}\" width=\"1215\" height=\"717\" alt=\"\" loading=\"lazy\"><b>{}</b><span>{} · <span class=\"num\">{v}</span></span></a></li>",
+                        tone(id),
+                        rf_splash(id),
+                        l!("Tier list {}", "{} tier list", mode_fr(m)),
+                        esc(s(&c["name"]))
+                    ))
+                })
+                .collect();
+            b.push_str(&format!("<section class=\"band\" style=\"--h:312\"><div class=\"band-h\"><h2>{}</h2>{}</div><ul class=\"tl-md\">{md}</ul></section>", h_modes(), t_modes()));
             path = "/tierlist".into();
             title = t_title_all(&pn(&t["scope"]["patch"]));
             desc = t_desc_all(games, champs.len(), &sc);
@@ -549,9 +641,8 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
             };
             answer = t_answer_mode(mf, &top, l.len(), games, arena);
             b.push_str(&controls(&app, mode, None, &t["scope"], &patch, rank.as_deref(), t["exact"] == true));
-            b.push_str(&format!("<div class=\"a-panel\">{}</div>", tl_table(&l!("Tier list {mf}", "{mf} tier list"), &l, arena, None)));
-            b.push_str(&t_mode_method(arena));
-            b.push_str(t_mode_back());
+            b.push_str(&panel("", "", &board(&l, arena), &tl_table(&l!("Tier list {mf}", "{mf} tier list"), &l, arena, None), l.len()));
+            b.push_str(&format!("<section class=\"band wb tone-white\" style=\"--h:308\">{}{}</section>", t_mode_method(arena), t_mode_back()));
             path = format!("/tierlist/{mode}");
             title = t_title_mode(mf);
             desc = t_desc_mode(mf, games, l.len());
@@ -561,7 +652,7 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
     let mut m = Meta::new(path, title, desc);
     m.h1 = h1;
     m.answer = answer;
-    m.fresh = if mode == "ranked" { fresh_ranked(&t["scope"], games) } else { fresh_line(&patch, games) };
+    m.fresh = if mode == "ranked" { fresh_ranked(&scope, games) } else { fresh_line(&patch, games) };
     m.crumbs = vec![("Tier list".into(), "/tierlist".into())];
     if m.path != "/tierlist" {
         let label = match &role {
@@ -571,6 +662,14 @@ pub async fn tierlist(State(app): St, h: HeaderMap, p: Option<Path<Vec<(String, 
         m.crumbs.push((label, m.path.clone()));
     }
     m.image = champs.iter().find(|c| role.as_deref().map_or(true, |r| s(&c["role"]) == r) && (mode != "ranked" || headline(c))).map(|c| format!("/api/splash/{}", esc(s(&c["champ"])))).unwrap_or_default();
+    // bandeau : le meme champion que l'image de partage
+    if !m.image.is_empty() {
+        m.amb = format!("{}?v={DDV}", m.image);
+    }
+    m.hero = true;
+    // liste d'un poste : la teinte du poste ; tous les postes : celle du site ; mode : celle du champion de tete
+    m.hue = if mode == "ranked" { Some(role_tone(role.as_deref().unwrap_or(""))) } else { None };
+    m.tiles = tiles;
     m.updated = stamp(&app);
     m.body = b;
     m.index = rank.is_none() && (mode == "ranked" || indexable_mode(&app, mode));

@@ -2145,11 +2145,9 @@ async fn public_guard(req: axum::extract::Request, next: axum::middleware::Next)
     next.run(req).await
 }
 
-/// Les feuilles de style en une seule requete : les jetons (tokens.css) puis les composants (ui.css)
+/// Les feuilles de style en une seule requete (seo::css_bundle)
 async fn site_css(State(app): St) -> Response {
-    let css: String = seo::CSS_FILES.iter().map(|f| std::fs::read_to_string(app.web.join(f)).unwrap_or_default()).collect::<Vec<_>>().join("
-");
-    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], css).into_response()
+    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], seo::css_bundle(&app.web)).into_response()
 }
 /// /favicon.ico demande d'office par les navigateurs et les robots : la meme image que /favicon.png
 async fn favicon_ico(State(app): St) -> Response {
